@@ -153,11 +153,12 @@ class LinearNDInterpolatorLOSExtrapolator:
         self._calibrating_center = np.mean(points,axis=0)
         self.linear_interpolator(self._calibrating_center)
         self._convex_hull = spatial.ConvexHull(self.linear_interpolator.tri.points[np.unique(self.linear_interpolator.tri.convex_hull)])
-        self._mask_hull_faces = np.all((
-            self._convex_hull.simplices
-            if not self._spherical else
-            self._convex_hull.points[:,0][self._convex_hull.simplices]
-            ) != 0, axis=1)
+        # flag hull vertices located at the center (origin if cartesian, r=0 if spherical)...
+        hull_vertex_is_center = (np.all(self._convex_hull.points == 0, axis=1)
+                                 if not self._spherical else
+                                 self._convex_hull.points[:,0] == 0)
+        # ... and keep only the hull faces that do not touch any of them
+        self._mask_hull_faces = ~np.any(hull_vertex_is_center[self._convex_hull.simplices], axis=1)
         self._hull_vertices = self._convex_hull.points[self._convex_hull.simplices[self._mask_hull_faces]]
         # self._hull_circumcone_axes, self._hull_circumcone_angles = self._get_circumcone_axes_and_angles_of_simplices(self._convex_hull.points[self._convex_hull.simplices[self._mask_hull_faces]])
         # self._hull_circumcircle_centers, self._hull_circumcircle_radii = self._get_circumcircle_center_and_radii_of_simplices(self._convex_hull.points[self._convex_hull.simplices[self._mask_hull_faces],1:])
