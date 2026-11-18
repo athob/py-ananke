@@ -380,8 +380,8 @@ class LinearNDInterpolatorLOSExtrapolator:
 
     @staticmethod    
     def _determine_smallest_cone_containing_points(points: NDArray) -> Tuple[NDArray,float]:
-        # normalize points to unit sphere
-        points /= np.linalg.norm(points, axis=1)[:, np.newaxis]
+        # normalize points to unit sphere (in a new float array, leaving the caller's untouched)
+        points = points / np.linalg.norm(points, axis=1)[:, np.newaxis]
         # objective function: maximum angle for a given axis
         def objective(axis_vector):
             axis_vector = axis_vector / np.linalg.norm(axis_vector)
