@@ -133,6 +133,23 @@ def nextafter_n_times(start_value: Union[float,NDArray],
     return current_value
 
 
+def clipped_arccos(x: Union[float,NDArray]) -> Union[float,NDArray]:
+    """
+    Computes numpy.arccos after clipping its argument to [-1, 1].
+
+    Cosines obtained from dot products of unit vectors can exceed 1 in
+    absolute value by a few ulps due to rounding, for which numpy.arccos
+    would return nan instead of the angle.
+
+    Args:
+        x (float or np.ndarray): The cosine value(s).
+
+    Returns:
+        float or np.ndarray: The corresponding angle(s) in radians.
+    """
+    return np.arccos(np.clip(x, -1., 1.))
+
+
 class LinearNDInterpolatorLOSExtrapolator:
     def __init__(self, points: NDArray, values: NDArray, value_at_center: float = 0., spherical: bool = False, extrapolator: bool = True, **kwargs):
         """
@@ -286,7 +303,7 @@ class LinearNDInterpolatorLOSExtrapolator:
     def _mask_hull_faces_likely_to_interest(self, data_vectors: NDArray) -> NDArray:
         if not self._spherical:
             data_cone_axis, data_cone_angle = self._determine_smallest_cone_containing_points(data_vectors)
-            return np.arccos(np.dot(self._hull_circumcone_axes, data_cone_axis)) < self._hull_circumcone_angles + data_cone_angle
+            return clipped_arccos(np.dot(self._hull_circumcone_axes, data_cone_axis)) < self._hull_circumcone_angles + data_cone_angle
         else:
             data_circle_center, data_circle_radius = self._determine_smallest_circle_enclosing_points(data_vectors[:,1:])
             return np.linalg.norm(self._hull_circumcircle_centers - data_circle_center, axis=1) < self._hull_circumcircle_radii + data_circle_radius
@@ -375,7 +392,7 @@ class LinearNDInterpolatorLOSExtrapolator:
         # normalize and orient cone axes towards the hull faces
         cone_axes *= np.sign(cone_axes[:,np.newaxis] @ simplices[:,0][...,np.newaxis])[..., 0] / np.linalg.norm(cone_axes, axis=1)[..., np.newaxis]
         # find cone angle as the largest possible angle among all 3 angles between uveci and cone axes (should all be equal anyway)
-        cone_angles = np.arccos(np.min((cone_axes[:,np.newaxis,np.newaxis] @ unit_temp[...,np.newaxis])[...,0,0], axis=1))
+        cone_angles = clipped_arccos(np.min((cone_axes[:,np.newaxis,np.newaxis] @ unit_temp[...,np.newaxis])[...,0,0], axis=1))
         return cone_axes, cone_angles
 
     @staticmethod    
@@ -385,7 +402,7 @@ class LinearNDInterpolatorLOSExtrapolator:
         # objective function: maximum angle for a given axis
         def objective(axis_vector):
             axis_vector = axis_vector / np.linalg.norm(axis_vector)
-            return np.max(np.arccos(np.dot(points, axis_vector)))
+            return np.max(clipped_arccos(np.dot(points, axis_vector)))
         # initial guess: mean direction
         cone_axis_0 = np.mean(points, axis=0)
         cone_axis_0 /= np.linalg.norm(cone_axis_0)
