@@ -295,9 +295,9 @@ class LinearNDInterpolatorLOSExtrapolator:
                     t[t_is_nan] = extrap_t
                 else:
                     t[t_is_nan] = 0.  # TODO should be value_at_center: consider removing value_at_center and hardcoding 0. ?
-            # return the right format
-            if t.size == 1:
-                return t.item(0)
+        # return the right format
+        if t.size == 1:
+            return t.item(0)
         return t
     
     def _mask_hull_faces_likely_to_interest(self, data_vectors: NDArray) -> NDArray:
