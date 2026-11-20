@@ -357,8 +357,8 @@ class LinearNDInterpolatorLOSExtrapolator:
             top_edge_centroids[:,1] = box_limits[1,1]
             # make sure no latitude is duplicated on -+180 longitude edge
             if (box_limits[0,0] == -180)&(box_limits[1,0] == 180):
-                left_edge_centroids = left_edge_centroids[~np.in1d(left_edge_centroids[:,1], right_edge_centroids[:,1])]
-                right_edge_centroids = right_edge_centroids[~np.in1d(right_edge_centroids[:,1], left_edge_centroids[:,1])]
+                left_edge_centroids = left_edge_centroids[~np.isin(left_edge_centroids[:,1], right_edge_centroids[:,1])]
+                right_edge_centroids = right_edge_centroids[~np.isin(right_edge_centroids[:,1], left_edge_centroids[:,1])]
             # establish new corresponding border points
             border_centroids = np.vstack([left_edge_centroids, bottom_edge_centroids, top_edge_centroids, right_edge_centroids])
             border_centroids = np.hstack([np.zeros(border_centroids.shape[0])[:,np.newaxis], border_centroids])
@@ -373,7 +373,7 @@ class LinearNDInterpolatorLOSExtrapolator:
             # values = np.hstack([values[points_right_mask], values, values[points_left_mask]])
             # add corner points if those are missing
             temp = points.tolist()
-            corners = np.array([foo for l in box_limits[:,0] for b in box_limits[:,1] if not (foo:=[0.,l,b]) in temp])
+            corners = np.array([foo for l in box_limits[:,0] for b in box_limits[:,1] if not (foo:=[0.,l,b]) in temp]).reshape(-1, 3)  # keeps 2D shape when no corner is missing
             points = np.vstack([corners, points])
             values = np.hstack([value_at_center*np.ones(corners.shape[0]), values])
         return points, values
