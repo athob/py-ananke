@@ -161,6 +161,13 @@ class LinearNDInterpolatorLOSExtrapolator:
         - https://stackoverflow.com/a/75327466
         - https://stackoverflow.com/a/30654855
         """
+        if extrapolator:
+            # extrapolation relies on the linear interpolator returning nan outside the hull,
+            # and on its triangulation being expressed in the original (unscaled) coordinates
+            if kwargs.get('rescale', False):
+                raise ValueError("rescale=True is not supported when extrapolator=True")
+            if not np.isnan(kwargs.get('fill_value', np.nan)):
+                raise ValueError("fill_value must be nan (the default) when extrapolator=True")
         self._spherical: bool = spherical
         self._extrapolator: bool = extrapolator
         points = np.asarray(points)
