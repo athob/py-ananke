@@ -151,7 +151,7 @@ def clipped_arccos(x: Union[float,NDArray]) -> Union[float,NDArray]:
 
 
 class LinearNDInterpolatorLOSExtrapolator:
-    def __init__(self, points: NDArray, values: NDArray, value_at_center: float = 0., spherical: bool = False, extrapolator: bool = True, **kwargs):
+    def __init__(self, points: NDArray, values: NDArray, value_at_center: float = 0., spherical: bool = False, extrapolator: bool = True, miss_value: Optional[float] = None, **kwargs):
         """
         Use ND-linear interpolation over the convex hull of points, and line-of-sight last neighbor
         outside (for extrapolation)
@@ -170,6 +170,8 @@ class LinearNDInterpolatorLOSExtrapolator:
                 raise ValueError("fill_value must be nan (the default) when extrapolator=True")
         self._spherical: bool = spherical
         self._extrapolator: bool = extrapolator
+        # value returned when a line-of-sight does not reach the hull (defaults to the value at the center)
+        self._miss_value: float = value_at_center if miss_value is None else miss_value
         points = np.asarray(points)
         values = np.asarray(values)
         points, values = self._complete_points_values_with_center(points, values, value_at_center, self._spherical)
@@ -269,9 +271,9 @@ class LinearNDInterpolatorLOSExtrapolator:
                     # compute run linear interpolator on corresponding positions
                     # TODO pre-allocate extrap_t?
                     extrap_t = self.linear_interpolator(intersection)
-                    extrap_t[intersection_is_outside_face] = 0.  # TODO should be value_at_center: consider removing value_at_center and hardcoding 0. ?
-                    # assess if any is still nan (due to machine precision)
-                    extrap_t_is_nan = np.isnan(extrap_t)
+                    extrap_t[intersection_is_outside_face] = self._miss_value
+                    # assess if any is still nan (due to machine precision), ignoring misses as miss_value may be nan
+                    extrap_t_is_nan = np.isnan(extrap_t) & ~intersection_is_outside_face
                     # search the alpha values that will return a value and not a nan (with galloping when unsuccessful search)
                     while extrap_t_is_nan.any():
                         galloping_index = 0
@@ -297,11 +299,11 @@ class LinearNDInterpolatorLOSExtrapolator:
                                 alphas_on_hull[extrap_t_is_nan] = temp_alphas
                                 extrap_t[extrap_t_is_nan] = temp_extrap
                         # re-assess if still nan, and reloop if needed
-                        extrap_t_is_nan = np.isnan(extrap_t)
+                        extrap_t_is_nan = np.isnan(extrap_t) & ~intersection_is_outside_face
                     # once loop is done, fill the nan that required extrapolation
                     t[t_is_nan] = extrap_t
                 else:
-                    t[t_is_nan] = 0.  # TODO should be value_at_center: consider removing value_at_center and hardcoding 0. ?
+                    t[t_is_nan] = self._miss_value
         return t
     
     def _mask_hull_faces_likely_to_interest(self, data_vectors: NDArray) -> NDArray:
