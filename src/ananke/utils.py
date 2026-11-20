@@ -220,8 +220,8 @@ class LinearNDInterpolatorLOSExtrapolator:
         # first run linear interpolator
         t = self.linear_interpolator(xi)
         if self._extrapolator:
-            # assess if any value is nan and requires extrapolation
-            t_is_nan = np.isnan(t)
+            # assess if any value is nan and requires extrapolation (queries with non-finite coordinates are left as nan)
+            t_is_nan = np.isnan(t) & np.all(np.isfinite(xi), axis=-1)
             if t_is_nan.any():
                 # convert args to xi
                 xi_where_nan_t = xi[t_is_nan].T
