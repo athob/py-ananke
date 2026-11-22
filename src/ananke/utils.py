@@ -227,85 +227,89 @@ class LinearNDInterpolatorLOSExtrapolator:
             if t_is_nan.any():
                 # convert args to xi
                 xi_where_nan_t = xi[t_is_nan].T
-                hull_mask = self._mask_hull_faces_likely_to_interest(xi_where_nan_t.T)
-                if sum(hull_mask):
-                    hull_vertices = self._hull_vertices[hull_mask]
-                    hull_offsets = self._hull_offsets[hull_mask]
-                    hull_normals = self._hull_normals.T[hull_mask]
-                    # determine corresponding unitary LOS vectors
-                    u_xi_where_nan_t = (xi_where_nan_t / np.linalg.norm(xi_where_nan_t, axis=0)
-                                        if not self._spherical else
-                                        np.array(xi_where_nan_t.shape[1]*[[1,0,0]]).T)
-                    # compute alphas from LOS intersecting with all hull planes
-                    if self._spherical:
-                        shift = ([0,1,1]*xi_where_nan_t.T).T
-                    offset = (hull_offsets
-                            if not self._spherical else
-                            hull_offsets+np.dot(hull_normals, shift).T)
-                    alphas = -offset/np.dot(hull_normals, u_xi_where_nan_t).T
-                    # force negative alphas to infinity...
-                    alphas[alphas<=0] = np.inf
-                    # ... to get the alphas we want as the minimum positive ones
-                    intersecting_hull_face = np.argmin(alphas, axis=1)
-                    alphas_on_hull = alphas[np.arange(alphas.shape[0]),intersecting_hull_face]
-                    intersecting_hull_face_vertices = hull_vertices[intersecting_hull_face]
-                    intersecting_hull_face_normals = hull_normals[intersecting_hull_face]
-                    intersection = ((alphas_on_hull*u_xi_where_nan_t).T
+                # determine corresponding unitary LOS vectors, starting from the center (r=0 at same lon/lat if spherical)
+                u_xi_where_nan_t = (xi_where_nan_t / np.linalg.norm(xi_where_nan_t, axis=0)
                                     if not self._spherical else
-                                    (alphas_on_hull*u_xi_where_nan_t+shift).T)
-                    intersection_is_outside_face = np.any(  # if any difference of signs is not null, the point is outside the hull face
-                        np.diff( # differentiate signs, to check if any difference is non-null
-                            np.sign(np.sum(  # determine dot products between cross products and face normals, and return their sign
-                                np.cross(  # compute cross products between vertice-to-intersection vectors and triangle side vectors 
-                                    intersection[:,np.newaxis]-intersecting_hull_face_vertices,
-                                    np.diff(intersecting_hull_face_vertices[:,[0,1,2,0]],axis=1),
-                                    axis=2
-                                )*intersecting_hull_face_normals[:,np.newaxis],
-                                axis=2)).astype('int'),
-                            axis=1)!=0,
-                        axis=1)
-                    # if not self._spherical:
-                    #     intersection[intersection_is_outside_face] = 0.
-                    # else:
-                    #     intersection[intersection_is_outside_face, 0] = 0.
-                    # compute run linear interpolator on corresponding positions
-                    # TODO pre-allocate extrap_t?
-                    extrap_t = self.linear_interpolator(intersection)
-                    extrap_t[intersection_is_outside_face] = self._miss_value
-                    # assess if any is still nan (due to machine precision), ignoring misses as miss_value may be nan
-                    extrap_t_is_nan = np.isnan(extrap_t) & ~intersection_is_outside_face
-                    # search the alpha values that will return a value and not a nan (with galloping when unsuccessful search)
-                    while extrap_t_is_nan.any():
-                        galloping_index = 0
-                        while galloping_index >= 0:
-                            # find new alphas as their previous values in machine precision (next towards 0)
-                            temp_alphas = nextafter_n_times(alphas_on_hull[extrap_t_is_nan], 0, 2**galloping_index)  # TODO the galloping
-                            # re-run linear interpolator
-                            temp_extrap = (
-                                self.linear_interpolator((temp_alphas*u_xi_where_nan_t[:,extrap_t_is_nan]).T)
-                                if not self._spherical else
-                                self.linear_interpolator((temp_alphas*u_xi_where_nan_t[:,extrap_t_is_nan]+shift[:,extrap_t_is_nan]).T) 
-                                )
-                            if np.isnan(temp_extrap).all():
-                                galloping_index += 1
-                                save_step = True
-                            elif galloping_index == 0:
-                                galloping_index = -1
-                                save_step = True
-                            else:
-                                galloping_index = -1
-                                save_step = False
-                            if save_step:
-                                alphas_on_hull[extrap_t_is_nan] = temp_alphas
-                                extrap_t[extrap_t_is_nan] = temp_extrap
-                        # re-assess if still nan, and reloop if needed
-                        extrap_t_is_nan = np.isnan(extrap_t) & ~intersection_is_outside_face
-                    # once loop is done, fill the nan that required extrapolation
-                    t[t_is_nan] = extrap_t
-                else:
-                    t[t_is_nan] = self._miss_value
+                                    np.array(xi_where_nan_t.shape[1]*[[1,0,0]]).T)
+                shift = (np.zeros_like(u_xi_where_nan_t)
+                         if not self._spherical else
+                         ([0,1,1]*xi_where_nan_t.T).T)
+                # candidate hull faces: those touching the center, which bound any LOS starting there, and
+                # among the others, those likely to be crossed by the LOS (in first approximation)
+                candidate_faces = ~self._mask_hull_faces
+                candidate_faces[self._mask_hull_faces] = self._mask_hull_faces_likely_to_interest(xi_where_nan_t.T)
+                # find where each LOS exits the hull, and whether it reaches the hull at all
+                alphas_on_hull, los_reaches_hull = self._clip_lines_of_sight_to_hull(shift.T, u_xi_where_nan_t.T, candidate_faces)
+                los_misses_hull = ~los_reaches_hull
+                alphas_on_hull[los_misses_hull] = 0.  # placeholder, misses are given miss_value below
+                intersection = (alphas_on_hull*u_xi_where_nan_t+shift).T
+                # compute run linear interpolator on corresponding positions
+                # TODO pre-allocate extrap_t?
+                extrap_t = self.linear_interpolator(intersection)
+                extrap_t[los_misses_hull] = self._miss_value
+                # assess if any is still nan (due to machine precision), ignoring misses as miss_value may be nan
+                extrap_t_is_nan = np.isnan(extrap_t) & ~los_misses_hull
+                # search the alpha values that will return a value and not a nan (with galloping when unsuccessful search)
+                while extrap_t_is_nan.any():
+                    galloping_index = 0
+                    while galloping_index >= 0:
+                        # find new alphas as their previous values in machine precision (next towards 0)
+                        temp_alphas = nextafter_n_times(alphas_on_hull[extrap_t_is_nan], 0, 2**galloping_index)  # TODO the galloping
+                        # re-run linear interpolator
+                        temp_extrap = (
+                            self.linear_interpolator((temp_alphas*u_xi_where_nan_t[:,extrap_t_is_nan]).T)
+                            if not self._spherical else
+                            self.linear_interpolator((temp_alphas*u_xi_where_nan_t[:,extrap_t_is_nan]+shift[:,extrap_t_is_nan]).T)
+                            )
+                        if np.isnan(temp_extrap).all():
+                            galloping_index += 1
+                            save_step = True
+                        elif galloping_index == 0:
+                            galloping_index = -1
+                            save_step = True
+                        else:
+                            galloping_index = -1
+                            save_step = False
+                        if save_step:
+                            alphas_on_hull[extrap_t_is_nan] = temp_alphas
+                            extrap_t[extrap_t_is_nan] = temp_extrap
+                    # re-assess if still nan, and reloop if needed
+                    extrap_t_is_nan = np.isnan(extrap_t) & ~los_misses_hull
+                # once loop is done, fill the nan that required extrapolation
+                t[t_is_nan] = extrap_t
         return t
     
+    def _clip_lines_of_sight_to_hull(self, origins: NDArray, directions: NDArray, faces: NDArray) -> Tuple[NDArray, NDArray]:
+        """
+        Clips lines of sight origins + alpha*directions (alpha >= 0) against the convex hull,
+        following the Cyrus-Beck algorithm: the hull is the intersection of the half-spaces
+        n.x + d <= 0 of its faces, so each face either bounds alpha from above (if n.directions > 0,
+        the line of sight exits through its plane) or from below (if n.directions < 0, it enters).
+        Only a subset of faces may be used, as long as it includes the faces through which lines of
+        sight enter and exit the hull, as well as those touching their origins.
+
+        Args:
+            origins (np.ndarray): Starting points of the lines of sight, shape (N, 3).
+            directions (np.ndarray): Directions of the lines of sight, shape (N, 3).
+            faces (np.ndarray): Boolean mask of the hull faces to use, shape (F,).
+
+        Returns:
+            np.ndarray: Alpha at which each line of sight exits the hull, shape (N,).
+            np.ndarray: Whether each line of sight reaches the hull at all, shape (N,).
+        """
+        equations = self._convex_hull.equations[faces]
+        normals, offsets = equations[:,:-1], equations[:,-1]
+        numerators = -(origins @ normals.T + offsets)  # positive if origin is inside the face half-space
+        denominators = directions @ normals.T
+        with np.errstate(divide='ignore', invalid='ignore'):
+            alphas = numerators / denominators
+        alpha_exit = np.min(np.where(denominators > 0, alphas, np.inf), axis=1)
+        alpha_enter = np.max(np.where(denominators < 0, alphas, -np.inf), axis=1)
+        # lines of sight parallel to a face plane, while on its outer side, never enter the hull
+        parallel_outside = np.any((denominators == 0) & (numerators < 0), axis=1)
+        reaches_hull = (alpha_enter <= alpha_exit) & (alpha_exit > 0) & np.isfinite(alpha_exit) & ~parallel_outside
+        return alpha_exit, reaches_hull
+
     def _mask_hull_faces_likely_to_interest(self, data_vectors: NDArray) -> NDArray:
         if not self._spherical:
             data_cone_axis, data_cone_angle = self._determine_smallest_cone_containing_points(data_vectors)
