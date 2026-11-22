@@ -113,26 +113,6 @@ class LinearNDInterpolatorNNExtrapolator:
         #     return t.item(0)
         return t
 
-def nextafter_n_times(start_value: Union[float,NDArray],
-                      direction_value: Union[float,NDArray],
-                      num_steps: int) -> Union[float,NDArray]:
-    """
-    Applies numpy.nextafter n times to a start_value in the direction of direction_value.
-
-    Args:
-        start_value (float or np.ndarray): The initial floating-point value(s).
-        direction_value (float or np.ndarray): The value(s) indicating the direction.
-        num_steps (int): The number of times to apply nextafter.
-
-    Returns:
-        float or np.ndarray: The value(s) after applying nextafter num_steps times.
-    """
-    current_value = start_value
-    for _ in range(num_steps):
-        current_value = np.nextafter(current_value, direction_value)
-    return current_value
-
-
 def clipped_arccos(x: Union[float,NDArray]) -> Union[float,NDArray]:
     """
     Computes numpy.arccos after clipping its argument to [-1, 1].
@@ -243,39 +223,16 @@ class LinearNDInterpolatorLOSExtrapolator:
                 los_misses_hull = ~los_reaches_hull
                 alphas_on_hull[los_misses_hull] = 0.  # placeholder, misses are given miss_value below
                 intersection = (alphas_on_hull*u_xi_where_nan_t+shift).T
-                # compute run linear interpolator on corresponding positions
-                # TODO pre-allocate extrap_t?
+                # run linear interpolator on the points where LOS exit the hull
                 extrap_t = self.linear_interpolator(intersection)
                 extrap_t[los_misses_hull] = self._miss_value
-                # assess if any is still nan (due to machine precision), ignoring misses as miss_value may be nan
-                extrap_t_is_nan = np.isnan(extrap_t) & ~los_misses_hull
-                # search the alpha values that will return a value and not a nan (with galloping when unsuccessful search)
-                while extrap_t_is_nan.any():
-                    galloping_index = 0
-                    while galloping_index >= 0:
-                        # find new alphas as their previous values in machine precision (next towards 0)
-                        temp_alphas = nextafter_n_times(alphas_on_hull[extrap_t_is_nan], 0, 2**galloping_index)  # TODO the galloping
-                        # re-run linear interpolator
-                        temp_extrap = (
-                            self.linear_interpolator((temp_alphas*u_xi_where_nan_t[:,extrap_t_is_nan]).T)
-                            if not self._spherical else
-                            self.linear_interpolator((temp_alphas*u_xi_where_nan_t[:,extrap_t_is_nan]+shift[:,extrap_t_is_nan]).T)
-                            )
-                        if np.isnan(temp_extrap).all():
-                            galloping_index += 1
-                            save_step = True
-                        elif galloping_index == 0:
-                            galloping_index = -1
-                            save_step = True
-                        else:
-                            galloping_index = -1
-                            save_step = False
-                        if save_step:
-                            alphas_on_hull[extrap_t_is_nan] = temp_alphas
-                            extrap_t[extrap_t_is_nan] = temp_extrap
-                    # re-assess if still nan, and reloop if needed
-                    extrap_t_is_nan = np.isnan(extrap_t) & ~los_misses_hull
-                # once loop is done, fill the nan that required extrapolation
+                # some exit points fall just outside the hull due to machine precision: step those back along
+                # their LOS to the first representable point where the linear interpolator returns a value
+                exit_is_nan = np.isnan(extrap_t) & los_reaches_hull
+                if exit_is_nan.any():
+                    alphas_on_hull[exit_is_nan], extrap_t[exit_is_nan] = self._step_back_inside_hull(
+                        alphas_on_hull[exit_is_nan], u_xi_where_nan_t.T[exit_is_nan], shift.T[exit_is_nan])
+                # fill the nan that required extrapolation
                 t[t_is_nan] = extrap_t
         return t
     
@@ -309,6 +266,47 @@ class LinearNDInterpolatorLOSExtrapolator:
         parallel_outside = np.any((denominators == 0) & (numerators < 0), axis=1)
         reaches_hull = (alpha_enter <= alpha_exit) & (alpha_exit > 0) & np.isfinite(alpha_exit) & ~parallel_outside
         return alpha_exit, reaches_hull
+
+    def _step_back_inside_hull(self, alphas: NDArray, directions: NDArray, origins: NDArray) -> Tuple[NDArray, NDArray]:
+        """
+        Steps exit points origins + alphas*directions, found just outside the hull due to machine
+        precision, back along their lines of sight to the largest representable alphas for which the
+        linear interpolator returns a value. As consecutive positive floats have consecutive integer
+        representations, this searches the number of steps (ulps) to move back: exponentially to
+        bracket it, then by bisection, which only takes a few interpolator calls.
+
+        Args:
+            alphas (np.ndarray): Positive alphas of the exit points, shape (N,).
+            directions (np.ndarray): Directions of the lines of sight, shape (N, 3).
+            origins (np.ndarray): Starting points of the lines of sight, shape (N, 3).
+
+        Returns:
+            np.ndarray: Stepped back alphas, shape (N,).
+            np.ndarray: Linear interpolator values at the corresponding points, shape (N,).
+        """
+        alphas_as_int = np.ascontiguousarray(alphas, dtype=np.float64).view(np.int64)
+        def interpolate_stepped_back(ulps: NDArray, mask: NDArray) -> NDArray:
+            stepped_alphas = np.maximum(alphas_as_int[mask] - ulps, 0).view(np.float64)
+            return self.linear_interpolator(stepped_alphas[:,np.newaxis]*directions[mask] + origins[mask])
+        # bracket the number of ulps between one still outside (lower) and one inside (upper) the hull,
+        # doubling the upper one until inside, or until alpha reaches 0 (upper == alphas_as_int)
+        lower = np.zeros_like(alphas_as_int)
+        upper = np.ones_like(alphas_as_int)
+        values = interpolate_stepped_back(upper, np.ones(alphas.shape, dtype=bool))
+        while (doubling := np.isnan(values) & (upper < alphas_as_int)).any():  # at most 63 iterations
+            lower[doubling] = upper[doubling]
+            upper[doubling] += np.minimum(upper[doubling], alphas_as_int[doubling] - upper[doubling])
+            values[doubling] = interpolate_stepped_back(upper[doubling], doubling)
+        # narrow the bracket down to consecutive floats by bisection
+        while (bisecting := ~np.isnan(values) & (upper - lower > 1)).any():  # at most 63 iterations
+            middle = (lower[bisecting] + upper[bisecting]) // 2
+            middle_values = interpolate_stepped_back(middle, bisecting)
+            middle_is_inside = ~np.isnan(middle_values)
+            indices = np.flatnonzero(bisecting)
+            upper[indices[middle_is_inside]] = middle[middle_is_inside]
+            values[indices[middle_is_inside]] = middle_values[middle_is_inside]
+            lower[indices[~middle_is_inside]] = middle[~middle_is_inside]
+        return np.maximum(alphas_as_int - upper, 0).view(np.float64), values
 
     def _mask_hull_faces_likely_to_interest(self, data_vectors: NDArray) -> NDArray:
         if not self._spherical:
