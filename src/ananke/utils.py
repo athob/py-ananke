@@ -233,7 +233,8 @@ class LinearNDInterpolatorLOSExtrapolator:
                          if not self._spherical else
                          ([0,1,1]*xi_where_nan_t.T).T)
                 # find where each LOS exits the hull, and whether it reaches the hull at all
-                alphas_on_hull, los_reaches_hull = self._clip_lines_of_sight_by_groups(xi_where_nan_t.T, shift.T, u_xi_where_nan_t.T)
+                alphas_on_hull, los_reaches_hull = self._clip_lines_of_sight_by_groups(
+                    xi_where_nan_t.T, shift.T if self._spherical else None, u_xi_where_nan_t.T)
                 los_misses_hull = ~los_reaches_hull
                 alphas_on_hull[los_misses_hull] = 0.  # placeholder, misses are given miss_value below
                 intersection = (alphas_on_hull*u_xi_where_nan_t+shift).T
@@ -250,7 +251,7 @@ class LinearNDInterpolatorLOSExtrapolator:
                 t[t_is_nan] = extrap_t
         return t
     
-    def _clip_lines_of_sight_by_groups(self, queries: NDArray, origins: NDArray, directions: NDArray) -> Tuple[NDArray, NDArray]:
+    def _clip_lines_of_sight_by_groups(self, queries: NDArray, origins: Optional[NDArray], directions: NDArray) -> Tuple[NDArray, NDArray]:
         """
         Clips the lines of sight of the given queries against the convex hull, grouping them by cells of
         longitude and latitude so that the prefilter retains only the few hull faces each group of
@@ -259,7 +260,8 @@ class LinearNDInterpolatorLOSExtrapolator:
 
         Args:
             queries (np.ndarray): Query points, shape (N, 3).
-            origins (np.ndarray): Starting points of their lines of sight, shape (N, 3).
+            origins (np.ndarray or None): Starting points of their lines of sight, shape (N, 3), or None if all
+                                          start at the origin of coordinates.
             directions (np.ndarray): Directions of their lines of sight, shape (N, 3).
 
         Returns:
@@ -284,10 +286,11 @@ class LinearNDInterpolatorLOSExtrapolator:
             candidate_faces[self._mask_hull_faces] = self._mask_hull_faces_likely_to_interest(queries[group])
             chunk_size = max(1, self._LOS_CHUNK_MAX_ELEMENTS // max(1, np.count_nonzero(candidate_faces)))
             for chunk in np.split(group, np.arange(chunk_size, group.size, chunk_size)):
-                alpha_exit[chunk], reaches_hull[chunk] = self._clip_lines_of_sight_to_hull(origins[chunk], directions[chunk], candidate_faces)
+                alpha_exit[chunk], reaches_hull[chunk] = self._clip_lines_of_sight_to_hull(
+                    None if origins is None else origins[chunk], directions[chunk], candidate_faces)
         return alpha_exit, reaches_hull
 
-    def _clip_lines_of_sight_to_hull(self, origins: NDArray, directions: NDArray, faces: NDArray) -> Tuple[NDArray, NDArray]:
+    def _clip_lines_of_sight_to_hull(self, origins: Optional[NDArray], directions: NDArray, faces: NDArray) -> Tuple[NDArray, NDArray]:
         """
         Clips lines of sight origins + alpha*directions (alpha >= 0) against the convex hull,
         following the Cyrus-Beck algorithm: the hull is the intersection of the half-spaces
@@ -297,7 +300,8 @@ class LinearNDInterpolatorLOSExtrapolator:
         sight enter and exit the hull, as well as those touching their origins.
 
         Args:
-            origins (np.ndarray): Starting points of the lines of sight, shape (N, 3).
+            origins (np.ndarray or None): Starting points of the lines of sight, shape (N, 3), or None if all start
+                                          at the origin of coordinates.
             directions (np.ndarray): Directions of the lines of sight, shape (N, 3).
             faces (np.ndarray): Boolean mask of the hull faces to use, shape (F,).
 
@@ -307,15 +311,21 @@ class LinearNDInterpolatorLOSExtrapolator:
         """
         equations = self._convex_hull.equations[faces]
         normals, offsets = equations[:,:-1], equations[:,-1]
-        numerators = -(origins @ normals.T + offsets)  # positive if origin is inside the face half-space
+        # positive if origin is inside the face half-space (a single row shared by all if they start at the origin)
+        numerators = -offsets[np.newaxis] if origins is None else -(origins @ normals.T + offsets)
         denominators = directions @ normals.T
         with np.errstate(divide='ignore', invalid='ignore'):
             alphas = numerators / denominators
         # (initial values make an empty set of faces yield no exit, hence a miss, instead of an error)
         alpha_exit = np.min(np.where(denominators > 0, alphas, np.inf), axis=1, initial=np.inf)
-        alpha_enter = np.max(np.where(denominators < 0, alphas, -np.inf), axis=1, initial=-np.inf)
+        # faces whose half-space strictly contains the origin of a line of sight bound its alpha from below by a
+        # negative value at most, which can never prevent a hit: only the other faces need to be considered
+        faces_not_containing = np.any(numerators <= 0, axis=0)
+        bounds_below = (denominators[:,faces_not_containing] < 0) & (numerators[:,faces_not_containing] <= 0)
+        alpha_enter = np.max(np.where(bounds_below, alphas[:,faces_not_containing], -np.inf), axis=1, initial=-np.inf)
         # lines of sight parallel to a face plane, while on its outer side, never enter the hull
-        parallel_outside = np.any((denominators == 0) & (numerators < 0), axis=1)
+        faces_outside = np.any(numerators < 0, axis=0)
+        parallel_outside = np.any((denominators[:,faces_outside] == 0) & (numerators[:,faces_outside] < 0), axis=1)
         reaches_hull = (alpha_enter <= alpha_exit) & (alpha_exit > 0) & np.isfinite(alpha_exit) & ~parallel_outside
         return alpha_exit, reaches_hull
 
