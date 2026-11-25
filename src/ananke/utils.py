@@ -134,6 +134,8 @@ class LinearNDInterpolatorLOSExtrapolator:
     # margin added to the prefilter overlap tests: lines of sight exactly through a hull vertex lie exactly on the
     # circumcone (or circumcircle) of each adjacent face, which rounding could otherwise exclude altogether
     _PREFILTER_MARGIN: float = 1e-9
+    # distance from a hull face plane, relative to the extent of the hull, below which a point is considered on it
+    _HULL_PLANE_RELATIVE_TOLERANCE: float = 1e-12
 
     def __init__(self, points: NDArray, values: NDArray, value_at_center: float = 0., spherical: bool = False, extrapolator: bool = True, miss_value: Optional[float] = None, **kwargs):
         """
@@ -163,12 +165,19 @@ class LinearNDInterpolatorLOSExtrapolator:
         self._calibrating_center = np.mean(points,axis=0)
         self.linear_interpolator(self._calibrating_center)
         self._convex_hull = spatial.ConvexHull(self.linear_interpolator.tri.points[np.unique(self.linear_interpolator.tri.convex_hull)])
-        # flag hull vertices located at the center (origin if cartesian, r=0 if spherical)...
-        hull_vertex_is_center = (np.all(self._convex_hull.points == 0, axis=1)
-                                 if not self._spherical else
-                                 self._convex_hull.points[:,0] == 0)
-        # ... and keep only the hull faces that do not touch any of them
-        self._mask_hull_faces = ~np.any(hull_vertex_is_center[self._convex_hull.simplices], axis=1)
+        # distance below which a point is considered on a hull face plane, given the rounding of the hull equations
+        self._hull_plane_tolerance = self._HULL_PLANE_RELATIVE_TOLERANCE * np.max(np.abs(self._convex_hull.points))
+        # flag hull faces touching the center: if cartesian, those whose plane passes through the origin (which
+        # includes those having it as vertex), if spherical, those having a vertex at r=0...
+        hull_face_touches_center = (np.abs(self._convex_hull.equations[:,-1]) <= self._hull_plane_tolerance
+                                    if not self._spherical else
+                                    np.any(self._convex_hull.points[:,0][self._convex_hull.simplices] == 0, axis=1))
+        # ... and keep only the hull faces that do not
+        self._mask_hull_faces = ~hull_face_touches_center
+        if not self._spherical:
+            # place exactly through the origin the face planes passing through it up to rounding, so that a line of
+            # sight leaving the hull right at the center consistently exits at alpha 0 (a miss)
+            self._convex_hull.equations[hull_face_touches_center, -1] = 0.
         self._hull_vertices = self._convex_hull.points[self._convex_hull.simplices[self._mask_hull_faces]]
         # self._hull_circumcone_axes, self._hull_circumcone_angles = self._get_circumcone_axes_and_angles_of_simplices(self._convex_hull.points[self._convex_hull.simplices[self._mask_hull_faces]])
         # self._hull_circumcircle_centers, self._hull_circumcircle_radii = self._get_circumcircle_center_and_radii_of_simplices(self._convex_hull.points[self._convex_hull.simplices[self._mask_hull_faces],1:])
