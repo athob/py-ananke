@@ -136,6 +136,11 @@ class LinearNDInterpolatorLOSExtrapolator:
     _PREFILTER_MARGIN: float = 1e-9
     # distance from a hull face plane, relative to the extent of the hull, below which a point is considered on it
     _HULL_PLANE_RELATIVE_TOLERANCE: float = 1e-12
+    # lines of sight are clipped against the hull in groups within cells of longitude and latitude of this size
+    # (degrees), each with its own candidate hull faces...
+    _LOS_GROUPING_CELL_SIZE: float = 20.
+    # ... and in chunks of at most this many (lines of sight) x (candidate hull faces) intermediate array elements
+    _LOS_CHUNK_MAX_ELEMENTS: int = 2**22
 
     def __init__(self, points: NDArray, values: NDArray, value_at_center: float = 0., spherical: bool = False, extrapolator: bool = True, miss_value: Optional[float] = None, **kwargs):
         """
@@ -227,12 +232,8 @@ class LinearNDInterpolatorLOSExtrapolator:
                 shift = (np.zeros_like(u_xi_where_nan_t)
                          if not self._spherical else
                          ([0,1,1]*xi_where_nan_t.T).T)
-                # candidate hull faces: those touching the center, which bound any LOS starting there, and
-                # among the others, those likely to be crossed by the LOS (in first approximation)
-                candidate_faces = ~self._mask_hull_faces
-                candidate_faces[self._mask_hull_faces] = self._mask_hull_faces_likely_to_interest(xi_where_nan_t.T)
                 # find where each LOS exits the hull, and whether it reaches the hull at all
-                alphas_on_hull, los_reaches_hull = self._clip_lines_of_sight_to_hull(shift.T, u_xi_where_nan_t.T, candidate_faces)
+                alphas_on_hull, los_reaches_hull = self._clip_lines_of_sight_by_groups(xi_where_nan_t.T, shift.T, u_xi_where_nan_t.T)
                 los_misses_hull = ~los_reaches_hull
                 alphas_on_hull[los_misses_hull] = 0.  # placeholder, misses are given miss_value below
                 intersection = (alphas_on_hull*u_xi_where_nan_t+shift).T
@@ -249,6 +250,43 @@ class LinearNDInterpolatorLOSExtrapolator:
                 t[t_is_nan] = extrap_t
         return t
     
+    def _clip_lines_of_sight_by_groups(self, queries: NDArray, origins: NDArray, directions: NDArray) -> Tuple[NDArray, NDArray]:
+        """
+        Clips the lines of sight of the given queries against the convex hull, grouping them by cells of
+        longitude and latitude so that the prefilter retains only the few hull faces each group of
+        neighboring lines of sight is likely to cross, and processing each group in chunks that bound
+        the size of the intermediate arrays.
+
+        Args:
+            queries (np.ndarray): Query points, shape (N, 3).
+            origins (np.ndarray): Starting points of their lines of sight, shape (N, 3).
+            directions (np.ndarray): Directions of their lines of sight, shape (N, 3).
+
+        Returns:
+            np.ndarray: Alpha at which each line of sight exits the hull, shape (N,).
+            np.ndarray: Whether each line of sight reaches the hull at all, shape (N,).
+        """
+        # longitudes and latitudes of the lines of sight, in degrees
+        lonlat = (queries[:,1:]
+                  if self._spherical else
+                  np.degrees(np.c_[np.arctan2(directions[:,1], directions[:,0]), np.arcsin(np.clip(directions[:,2], -1, 1))]))
+        # sort lines of sight by cell, and split them in groups of identical cells
+        cells = np.floor((lonlat + [180., 90.]) / self._LOS_GROUPING_CELL_SIZE).astype(np.int64)
+        cell_keys = cells[:,0] * (int(180. / self._LOS_GROUPING_CELL_SIZE) + 1) + cells[:,1]
+        order = np.argsort(cell_keys, kind='stable')
+        groups = np.split(order, np.flatnonzero(np.diff(cell_keys[order])) + 1)
+        alpha_exit = np.empty(queries.shape[0])
+        reaches_hull = np.empty(queries.shape[0], dtype=bool)
+        for group in groups:
+            # candidate hull faces: those touching the center, which bound any LOS starting there, and
+            # among the others, those likely to be crossed by the LOS of the group (in first approximation)
+            candidate_faces = ~self._mask_hull_faces
+            candidate_faces[self._mask_hull_faces] = self._mask_hull_faces_likely_to_interest(queries[group])
+            chunk_size = max(1, self._LOS_CHUNK_MAX_ELEMENTS // max(1, np.count_nonzero(candidate_faces)))
+            for chunk in np.split(group, np.arange(chunk_size, group.size, chunk_size)):
+                alpha_exit[chunk], reaches_hull[chunk] = self._clip_lines_of_sight_to_hull(origins[chunk], directions[chunk], candidate_faces)
+        return alpha_exit, reaches_hull
+
     def _clip_lines_of_sight_to_hull(self, origins: NDArray, directions: NDArray, faces: NDArray) -> Tuple[NDArray, NDArray]:
         """
         Clips lines of sight origins + alpha*directions (alpha >= 0) against the convex hull,
