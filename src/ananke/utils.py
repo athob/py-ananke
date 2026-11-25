@@ -22,7 +22,7 @@ from functools import cached_property
 import re
 import docstring_parser as DS_parser
 import numpy as np
-from scipy import interpolate, spatial, optimize
+from scipy import interpolate, spatial
 from astropy import units, coordinates
 import pandas as pd
 import vaex
@@ -310,7 +310,7 @@ class LinearNDInterpolatorLOSExtrapolator:
 
     def _mask_hull_faces_likely_to_interest(self, data_vectors: NDArray) -> NDArray:
         if not self._spherical:
-            data_cone_axis, data_cone_angle = self._determine_smallest_cone_containing_points(data_vectors)
+            data_cone_axis, data_cone_angle = self._determine_cone_containing_points(data_vectors)
             return clipped_arccos(np.dot(self._hull_circumcone_axes, data_cone_axis)) < self._hull_circumcone_angles + data_cone_angle
         else:
             data_circle_center, data_circle_radius = self._determine_smallest_circle_enclosing_points(data_vectors[:,1:])
@@ -404,21 +404,27 @@ class LinearNDInterpolatorLOSExtrapolator:
         return cone_axes, cone_angles
 
     @staticmethod    
-    def _determine_smallest_cone_containing_points(points: NDArray) -> Tuple[NDArray,float]:
-        # normalize points to unit sphere (in a new float array, leaving the caller's untouched)
-        points = points / np.linalg.norm(points, axis=1)[:, np.newaxis]
-        # objective function: maximum angle for a given axis
-        def objective(axis_vector):
-            axis_vector = axis_vector / np.linalg.norm(axis_vector)
-            return np.max(clipped_arccos(np.dot(points, axis_vector)))
-        # initial guess: mean direction
-        cone_axis_0 = np.mean(points, axis=0)
-        cone_axis_0 /= np.linalg.norm(cone_axis_0)
-        # optimize
-        res = optimize.minimize(objective, cone_axis_0)
-        cone_axis_opt = res.x / np.linalg.norm(res.x)
-        cone_angle = objective(cone_axis_opt)
-        return cone_axis_opt, cone_angle
+    def _determine_cone_containing_points(points: NDArray) -> Tuple[NDArray,float]:
+        """
+        Determines a cone (axis and half-angle) containing the directions of the given points, using
+        their mean direction as axis. For grouped directions, this is close to the smallest such cone,
+        at a fraction of the cost of optimizing the axis. Falls back to the whole sky (half-angle pi)
+        when the directions average out to no particular one.
+
+        Args:
+            points (np.ndarray): Points whose directions from the origin the cone must contain, shape (N, 3).
+
+        Returns:
+            np.ndarray: Unit vector of the cone axis, shape (3,).
+            float: Half-angle of the cone in radians.
+        """
+        unit_vectors = points / np.linalg.norm(points, axis=1)[:, np.newaxis]
+        cone_axis = np.mean(unit_vectors, axis=0)
+        norm = np.linalg.norm(cone_axis)
+        if norm < 1e-12:
+            return np.array([1., 0., 0.]), np.pi
+        cone_axis /= norm
+        return cone_axis, np.max(clipped_arccos(unit_vectors @ cone_axis))
 
     @staticmethod
     def _get_circumcircle_center_and_radii_of_simplices(triangles: NDArray) -> Tuple[NDArray,NDArray]:
