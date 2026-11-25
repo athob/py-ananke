@@ -131,6 +131,10 @@ def clipped_arccos(x: Union[float,NDArray]) -> Union[float,NDArray]:
 
 
 class LinearNDInterpolatorLOSExtrapolator:
+    # margin added to the prefilter overlap tests: lines of sight exactly through a hull vertex lie exactly on the
+    # circumcone (or circumcircle) of each adjacent face, which rounding could otherwise exclude altogether
+    _PREFILTER_MARGIN: float = 1e-9
+
     def __init__(self, points: NDArray, values: NDArray, value_at_center: float = 0., spherical: bool = False, extrapolator: bool = True, miss_value: Optional[float] = None, **kwargs):
         """
         Use ND-linear interpolation over the convex hull of points, and line-of-sight last neighbor
@@ -260,8 +264,9 @@ class LinearNDInterpolatorLOSExtrapolator:
         denominators = directions @ normals.T
         with np.errstate(divide='ignore', invalid='ignore'):
             alphas = numerators / denominators
-        alpha_exit = np.min(np.where(denominators > 0, alphas, np.inf), axis=1)
-        alpha_enter = np.max(np.where(denominators < 0, alphas, -np.inf), axis=1)
+        # (initial values make an empty set of faces yield no exit, hence a miss, instead of an error)
+        alpha_exit = np.min(np.where(denominators > 0, alphas, np.inf), axis=1, initial=np.inf)
+        alpha_enter = np.max(np.where(denominators < 0, alphas, -np.inf), axis=1, initial=-np.inf)
         # lines of sight parallel to a face plane, while on its outer side, never enter the hull
         parallel_outside = np.any((denominators == 0) & (numerators < 0), axis=1)
         reaches_hull = (alpha_enter <= alpha_exit) & (alpha_exit > 0) & np.isfinite(alpha_exit) & ~parallel_outside
@@ -311,10 +316,10 @@ class LinearNDInterpolatorLOSExtrapolator:
     def _mask_hull_faces_likely_to_interest(self, data_vectors: NDArray) -> NDArray:
         if not self._spherical:
             data_cone_axis, data_cone_angle = self._determine_cone_containing_points(data_vectors)
-            return clipped_arccos(np.dot(self._hull_circumcone_axes, data_cone_axis)) < self._hull_circumcone_angles + data_cone_angle
+            return clipped_arccos(np.dot(self._hull_circumcone_axes, data_cone_axis)) < self._hull_circumcone_angles + data_cone_angle + self._PREFILTER_MARGIN
         else:
             data_circle_center, data_circle_radius = self._determine_smallest_circle_enclosing_points(data_vectors[:,1:])
-            return np.linalg.norm(self._hull_circumcircle_centers - data_circle_center, axis=1) < self._hull_circumcircle_radii + data_circle_radius
+            return np.linalg.norm(self._hull_circumcircle_centers - data_circle_center, axis=1) < self._hull_circumcircle_radii + data_circle_radius + self._PREFILTER_MARGIN
 
     @classmethod
     def _complete_points_values_with_center(cls, points: NDArray, values: NDArray,
