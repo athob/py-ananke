@@ -390,58 +390,17 @@ class LinearNDInterpolatorLOSExtrapolator:
         else:
             # if spherical, transform points coordinates to [radius, lon, lat]
             points = cls._convert_cartesian_points_to_spherical(points)
+            # the center being the r=0 plane, add a floor of points there with value_at_center, directly below the
+            # vertices of the downward-facing hull faces (normal pointing towards r<0): it covers exactly the footprint
+            # of the data in longitude and latitude, and each LOS goes from the floor to the data right above it
             convex_hull = spatial.ConvexHull(points)
-            # find hull faces that are almost parallel & nearest r=0 plane
-            nearzero_faces = (np.abs(convex_hull.equations.T[0]) > np.linalg.norm(convex_hull.equations.T[[1,2]],axis=0)) & (convex_hull.equations.T[0] < 0)
-            # find corresponding faces centroids
-            nearzero_centroids = np.average(convex_hull.points[convex_hull.simplices[nearzero_faces]],axis=1)
-            nearzero_centroids = nearzero_centroids[nearzero_centroids[:,0]!=0]
-            # project them on r=0 plane
-            nearzero_centroids[:,0] = 0.
-            zero_convex_hull = spatial.ConvexHull(nearzero_centroids[:,1:])
-            # mask border edges that are near parallel to actual -+180,-+90 box
-            left_edges = (np.abs(zero_convex_hull.equations.T[0]) > np.abs(zero_convex_hull.equations.T[1])) & (zero_convex_hull.equations.T[0] < 0)
-            right_edges = (np.abs(zero_convex_hull.equations.T[0]) > np.abs(zero_convex_hull.equations.T[1])) & (zero_convex_hull.equations.T[0] > 0)
-            bottom_edges = (np.abs(zero_convex_hull.equations.T[0]) < np.abs(zero_convex_hull.equations.T[1])) & (zero_convex_hull.equations.T[1] < 0)
-            top_edges = (np.abs(zero_convex_hull.equations.T[0]) < np.abs(zero_convex_hull.equations.T[1])) & (zero_convex_hull.equations.T[1] > 0)
-            # find corresponding edge centroids
-            left_edge_centroids = np.average(zero_convex_hull.points[zero_convex_hull.simplices[left_edges]],axis=1)
-            right_edge_centroids = np.average(zero_convex_hull.points[zero_convex_hull.simplices[right_edges]],axis=1)
-            bottom_edge_centroids = np.average(zero_convex_hull.points[zero_convex_hull.simplices[bottom_edges]],axis=1)
-            top_edge_centroids = np.average(zero_convex_hull.points[zero_convex_hull.simplices[top_edges]],axis=1)
-            # define ideal box (not necessarily -+180,-+90)
-            box_limits = np.percentile(points[:,1:], [0,100], axis=0)
-            # cut centroids already on box
-            left_edge_centroids = left_edge_centroids[left_edge_centroids[:,0]!=box_limits[0,0]]
-            right_edge_centroids = right_edge_centroids[right_edge_centroids[:,0]!=box_limits[1,0]]
-            bottom_edge_centroids = bottom_edge_centroids[bottom_edge_centroids[:,1]!=box_limits[0,1]]
-            top_edge_centroids = top_edge_centroids[top_edge_centroids[:,1]!=box_limits[1,1]]
-            # project them onto corresponding box edge
-            left_edge_centroids[:,0] = box_limits[0,0]
-            right_edge_centroids[:,0] = box_limits[1,0]
-            bottom_edge_centroids[:,1] = box_limits[0,1]
-            top_edge_centroids[:,1] = box_limits[1,1]
-            # make sure no latitude is duplicated on -+180 longitude edge
-            if (box_limits[0,0] == -180)&(box_limits[1,0] == 180):
-                left_edge_centroids = left_edge_centroids[~np.isin(left_edge_centroids[:,1], right_edge_centroids[:,1])]
-                right_edge_centroids = right_edge_centroids[~np.isin(right_edge_centroids[:,1], left_edge_centroids[:,1])]
-            # establish new corresponding border points
-            border_centroids = np.vstack([left_edge_centroids, bottom_edge_centroids, top_edge_centroids, right_edge_centroids])
-            border_centroids = np.hstack([np.zeros(border_centroids.shape[0])[:,np.newaxis], border_centroids])
-            # establish complete set of points on r=0 plane, and append points and values accordingly
-            zeros_centroids = np.vstack([nearzero_centroids, border_centroids])
-            points = np.vstack([zeros_centroids, points])
-            values = np.hstack([value_at_center*np.ones(zeros_centroids.shape[0]), values])
-            # # extend & duplicate points beyond -+180 towards -+360 in longitude
-            # points_left_mask = points[:,1] <= 0
-            # points_right_mask = points[:,1] >= 0
-            # points = np.vstack([points[points_right_mask]-[0,360,0], points, points[points_left_mask]+[0,360,0]])
-            # values = np.hstack([values[points_right_mask], values, values[points_left_mask]])
-            # add corner points if those are missing
-            temp = points.tolist()
-            corners = np.array([foo for l in box_limits[:,0] for b in box_limits[:,1] if not (foo:=[0.,l,b]) in temp]).reshape(-1, 3)  # keeps 2D shape when no corner is missing
-            points = np.vstack([corners, points])
-            values = np.hstack([value_at_center*np.ones(corners.shape[0]), values])
+            lower_vertices = np.unique(convex_hull.simplices[convex_hull.equations[:,0] < 0])
+            floor = np.unique(points[lower_vertices] * [0, 1, 1], axis=0)
+            # data points already at r=0 are kept as such, their values superseding value_at_center there
+            lonlat_at_r_zero = {tuple(lonlat) for lonlat in points[points[:,0] == 0, 1:]}
+            floor = floor[[tuple(lonlat) not in lonlat_at_r_zero for lonlat in floor[:,1:]]].reshape(-1, 3)
+            points = np.vstack([floor, points])
+            values = np.hstack([value_at_center*np.ones(floor.shape[0]), values])
         return points, values
 
     @staticmethod
