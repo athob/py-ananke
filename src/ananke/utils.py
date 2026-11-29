@@ -213,7 +213,7 @@ class LinearNDInterpolatorLOSExtrapolator:
         return self.__hull_circumcircle[1]
 
     def __call__(self, *args) -> Union[float, NDArray]:
-        xi = interpolate._interpolate._ndim_coords_from_arrays(args, ndim=self.linear_interpolator.points.shape[1])
+        xi = self._query_points_from_args(args, self.linear_interpolator.points.shape[1])
         if self._spherical:  # if spherical, transform xi coordinates to [radius, lon, lat]
             xi = self._convert_cartesian_points_to_spherical(xi)
         # first run linear interpolator
@@ -250,6 +250,27 @@ class LinearNDInterpolatorLOSExtrapolator:
                 t[t_is_nan] = extrap_t
         return t
     
+    @staticmethod
+    def _query_points_from_args(args: tuple, ndim: int) -> NDArray:
+        """
+        Gathers the query points given to __call__ into an array, accepting them the same ways as
+        scipy.interpolate.LinearNDInterpolator: as one array of points (a flat one being reshaped to
+        rows of ndim coordinates), or as one array per coordinate, broadcast together and stacked
+        along a last axis.
+
+        Args:
+            args (tuple): Positional arguments given to __call__.
+            ndim (int): Number of coordinates of a point.
+
+        Returns:
+            np.ndarray: Query points, shape (..., ndim).
+        """
+        points = args[0] if len(args) == 1 else args
+        if isinstance(points, tuple):  # one array per coordinate
+            return np.stack(np.broadcast_arrays(*points), axis=-1).astype(float)
+        points = np.asanyarray(points)
+        return points.reshape(-1, ndim) if points.ndim == 1 else points
+
     def _clip_lines_of_sight_by_groups(self, queries: NDArray, origins: Optional[NDArray], directions: NDArray) -> Tuple[NDArray, NDArray]:
         """
         Clips the lines of sight of the given queries against the convex hull, grouping them by cells of
