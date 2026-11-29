@@ -165,6 +165,8 @@ class LinearNDInterpolatorLOSExtrapolator:
         self._miss_value: float = value_at_center if miss_value is None else miss_value
         points = np.asarray(points)
         values = np.asarray(values)
+        if self._spherical:  # if spherical, transform points coordinates to [radius, lon, lat]
+            points = self._convert_cartesian_points_to_spherical(points)
         points, values = self._complete_points_values_with_center(points, values, value_at_center, self._spherical)
         self.linear_interpolator: interpolate.LinearNDInterpolator = interpolate.LinearNDInterpolator(points, values, **kwargs)
         self._calibrating_center = np.mean(points,axis=0)
@@ -378,18 +380,33 @@ class LinearNDInterpolatorLOSExtrapolator:
             data_circle_center, data_circle_radius = self._determine_smallest_circle_enclosing_points(data_vectors[:,1:])
             return np.linalg.norm(self._hull_circumcircle_centers - data_circle_center, axis=1) < self._hull_circumcircle_radii + data_circle_radius + self._PREFILTER_MARGIN
 
-    @classmethod
-    def _complete_points_values_with_center(cls, points: NDArray, values: NDArray,
-                                                 value_at_center: float,
-                                                 spherical: bool) -> Tuple[NDArray,NDArray]:
+    @staticmethod
+    def _complete_points_values_with_center(points: NDArray, values: NDArray,
+                                            value_at_center: float,
+                                            spherical: bool) -> Tuple[NDArray,NDArray]:
+        """
+        Adds to the data the points standing for the center, where lines of sight start, with value
+        value_at_center: the origin if cartesian, or a floor at r=0 if spherical. The floor points lie
+        right below the vertices of the downward-facing hull faces of the data, so that they cover
+        exactly its footprint in longitude and latitude, and lines of sight outside of it miss the hull.
+        Data points already at the center are kept, their values superseding value_at_center there.
+
+        Args:
+            points (np.ndarray): Data points, shape (N, 3), as [r, lon, lat] if spherical.
+            values (np.ndarray): Data values, shape (N,).
+            value_at_center (float): Value of the added center points.
+            spherical (bool): Whether points are spherical coordinates [r, lon, lat] rather than cartesian.
+
+        Returns:
+            np.ndarray: Completed points, the added center points first, shape (M, 3).
+            np.ndarray: Corresponding values, shape (M,).
+        """
         if not spherical:
             # add the center (origin), unless the data already has it, in which case its value supersedes value_at_center
             if not np.any(np.all(points == 0, axis=1)):
                 points = np.vstack([np.zeros(points.shape[1]), points])
                 values = np.hstack([value_at_center, values])
         else:
-            # if spherical, transform points coordinates to [radius, lon, lat]
-            points = cls._convert_cartesian_points_to_spherical(points)
             # the center being the r=0 plane, add a floor of points there with value_at_center, directly below the
             # vertices of the downward-facing hull faces (normal pointing towards r<0): it covers exactly the footprint
             # of the data in longitude and latitude, and each LOS goes from the floor to the data right above it
