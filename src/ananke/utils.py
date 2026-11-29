@@ -212,8 +212,12 @@ class LinearNDInterpolatorLOSExtrapolator:
     def _hull_circumcircle_radii(self) -> NDArray:
         return self.__hull_circumcircle[1]
 
-    def __call__(self, *args) -> Union[float, NDArray]:
+    def __call__(self, *args) -> NDArray:
         xi = self._query_points_from_args(args, self.linear_interpolator.points.shape[1])
+        # work on a flat list of query points, giving their original shape back to the result at the end
+        # (so that a query given as scalar coordinates returns a 0-d array, like scipy interpolators do)
+        query_shape = xi.shape[:-1]
+        xi = xi.reshape(-1, xi.shape[-1])
         if self._spherical:  # if spherical, transform xi coordinates to [radius, lon, lat]
             xi = self._convert_cartesian_points_to_spherical(xi)
         # first run linear interpolator
@@ -248,7 +252,7 @@ class LinearNDInterpolatorLOSExtrapolator:
                         alphas_on_hull[exit_is_nan], u_xi_where_nan_t.T[exit_is_nan], shift.T[exit_is_nan])
                 # fill the nan that required extrapolation
                 t[t_is_nan] = extrap_t
-        return t
+        return t.reshape(query_shape)
     
     @staticmethod
     def _query_points_from_args(args: tuple, ndim: int) -> NDArray:
