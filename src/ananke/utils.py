@@ -383,9 +383,9 @@ class LinearNDInterpolatorLOSExtrapolator:
                                                  value_at_center: float,
                                                  spherical: bool) -> Tuple[NDArray,NDArray]:
         if not spherical:
-            center = points.shape[1]*[0.]
-            if not center in points.tolist():
-                points = np.vstack([center, points])
+            # add the center (origin), unless the data already has it, in which case its value supersedes value_at_center
+            if not np.any(np.all(points == 0, axis=1)):
+                points = np.vstack([np.zeros(points.shape[1]), points])
                 values = np.hstack([value_at_center, values])
         else:
             # if spherical, transform points coordinates to [radius, lon, lat]
