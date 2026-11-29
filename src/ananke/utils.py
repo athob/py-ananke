@@ -169,8 +169,9 @@ class LinearNDInterpolatorLOSExtrapolator:
             points = self._convert_cartesian_points_to_spherical(points)
         points, values = self._complete_points_values_with_center(points, values, value_at_center, self._spherical)
         self.linear_interpolator: interpolate.LinearNDInterpolator = interpolate.LinearNDInterpolator(points, values, **kwargs)
-        self._calibrating_center = np.mean(points,axis=0)
-        self.linear_interpolator(self._calibrating_center)
+        # a first call makes scipy compute and cache the barycentric transforms of the triangulation now, rather
+        # than during the first actual query (which can take seconds for large data)
+        self.linear_interpolator(np.mean(points, axis=0))
         self._convex_hull = spatial.ConvexHull(self.linear_interpolator.tri.points[np.unique(self.linear_interpolator.tri.convex_hull)])
         # distance below which a point is considered on a hull face plane, given the rounding of the hull equations
         self._hull_plane_tolerance = self._HULL_PLANE_RELATIVE_TOLERANCE * np.max(np.abs(self._convex_hull.points))
@@ -186,10 +187,6 @@ class LinearNDInterpolatorLOSExtrapolator:
             # sight leaving the hull right at the center consistently exits at alpha 0 (a miss)
             self._convex_hull.equations[hull_face_touches_center, -1] = 0.
         self._hull_vertices = self._convex_hull.points[self._convex_hull.simplices[self._mask_hull_faces]]
-        # self._hull_circumcone_axes, self._hull_circumcone_angles = self._get_circumcone_axes_and_angles_of_simplices(self._convex_hull.points[self._convex_hull.simplices[self._mask_hull_faces]])
-        # self._hull_circumcircle_centers, self._hull_circumcircle_radii = self._get_circumcircle_center_and_radii_of_simplices(self._convex_hull.points[self._convex_hull.simplices[self._mask_hull_faces],1:])
-        self._hull_equations = self._convex_hull.equations[self._mask_hull_faces].T
-        self._hull_normals, self._hull_offsets = self._hull_equations[:-1], self._hull_equations[-1]
 
     @cached_property
     def __hull_circumcone(self) -> Tuple[NDArray,NDArray]:
