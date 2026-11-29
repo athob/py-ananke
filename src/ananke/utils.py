@@ -165,6 +165,15 @@ class LinearNDInterpolatorLOSExtrapolator:
         self._miss_value: float = value_at_center if miss_value is None else miss_value
         points = np.asarray(points)
         values = np.asarray(values)
+        if points.ndim != 2:
+            raise ValueError(f"points must be a 2-D array of shape (N, ndim), got shape {points.shape}")
+        if (extrapolator or spherical) and points.shape[1] != 3:
+            raise ValueError(f"points must have 3 coordinates when extrapolator=True or spherical=True, got {points.shape[1]}")
+        if values.shape != (points.shape[0],):
+            raise ValueError(f"values must have shape ({points.shape[0]},) to match points, got shape {values.shape}")
+        if extrapolator and not np.all(np.isfinite(values)):
+            # (a nan value would make nearby queries look outside the hull, and get extrapolated values instead)
+            raise ValueError("values must be finite when extrapolator=True")
         if self._spherical:  # if spherical, transform points coordinates to [radius, lon, lat]
             points = self._convert_cartesian_points_to_spherical(points)
         points, values = self._complete_points_values_with_center(points, values, value_at_center, self._spherical)
