@@ -144,8 +144,45 @@ class LinearNDInterpolatorLOSExtrapolator:
 
     def __init__(self, points: NDArray, values: NDArray, value_at_center: float = 0., spherical: bool = False, extrapolator: bool = True, miss_value: Optional[float] = None, **kwargs):
         """
-        Use ND-linear interpolation over the convex hull of points, and line-of-sight last neighbor
-        outside (for extrapolation)
+        Linear interpolation over the convex hull of the points, with line-of-sight extrapolation
+        outside of it: a query outside the hull takes the interpolated value where its line of sight,
+        coming from the center, exits the hull (the last neighbor along the line of sight).
+
+        The center, where lines of sight start, is the origin in cartesian coordinates. With
+        spherical=True, points and queries are converted to spherical coordinates [r, lon, lat] (in
+        degrees), lines of sight run along r at fixed longitude and latitude, and the center is the
+        r=0 plane below the footprint of the data in longitude and latitude. Points of value
+        value_at_center are added at the center (unless the data already has points there, whose
+        values then supersede it), so that values along lines of sight go from value_at_center to the
+        data. Lines of sight that do not reach the hull at all (in spherical coordinates, those outside
+        the footprint of the data) take miss_value.
+
+        Parameters
+        ----------
+        points : array_like, shape (N, 3)
+            Cartesian coordinates of the data points (any number of coordinates is accepted if
+            extrapolator=False and spherical=False).
+        values : array_like, shape (N,)
+            Data values at the points, which must be finite if extrapolator=True.
+        value_at_center : float, optional
+            Value at the center, where lines of sight start. Default is 0.
+        spherical : bool, optional
+            Whether to interpolate in spherical coordinates [r, lon, lat] rather than in cartesian
+            ones. Default is False.
+        extrapolator : bool, optional
+            Whether to extrapolate outside the hull. If False, queries outside of it return nan, as
+            with scipy.interpolate.LinearNDInterpolator. Default is True.
+        miss_value : float, optional
+            Value of queries whose line of sight does not reach the hull. Default is value_at_center.
+        **kwargs
+            Passed to scipy.interpolate.LinearNDInterpolator, except for rescale=True and a fill_value
+            other than nan, which extrapolation does not support.
+
+        Notes
+        -----
+        Instances are called like scipy.interpolate.LinearNDInterpolator: with an array of query
+        points of shape (..., 3), or with one array per coordinate, returning an array of shape (...).
+        Scalar coordinates return a 0-d array, and queries with non-finite coordinates return nan.
 
         Idea adapted from
         - https://stackoverflow.com/questions/20516762/extrapolate-with-linearndinterpolator
