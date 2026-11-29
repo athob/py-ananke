@@ -444,6 +444,16 @@ class LinearNDInterpolatorLOSExtrapolator:
 
     @staticmethod
     def _convert_cartesian_points_to_spherical(points: NDArray) -> NDArray:
+        """
+        Converts cartesian points to spherical coordinates [r, lon, lat], with longitude in [-180, 180)
+        and latitude in [-90, 90] degrees.
+
+        Args:
+            points (np.ndarray): Cartesian points, shape (N, 3).
+
+        Returns:
+            np.ndarray: Spherical coordinates [r, lon, lat] of the points, shape (N, 3).
+        """
         r,lat,lon = coordinates.cartesian_to_spherical(*tuple(points.T))
         return np.array([
             r,
