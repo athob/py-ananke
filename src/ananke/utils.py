@@ -213,6 +213,10 @@ class LinearNDInterpolatorLOSExtrapolator:
             raise ValueError("values must be finite when extrapolator=True")
         if self._spherical:  # if spherical, transform points coordinates to [radius, lon, lat]
             points = self._convert_cartesian_points_to_spherical(points)
+            # rotate longitudes so that the seam at lon=+-180 falls in the largest gap between data longitudes,
+            # where it cannot separate data lying on both sides of it
+            self._longitude_offset = self._longitude_offset_to_largest_gap(points[:,1])
+            points = self._rotate_longitudes(points, self._longitude_offset)
         points, values = self._complete_points_values_with_center(points, values, value_at_center, self._spherical)
         self.linear_interpolator: interpolate.LinearNDInterpolator = interpolate.LinearNDInterpolator(points, values, **kwargs)
         # a first call makes scipy compute and cache the barycentric transforms of the triangulation now, rather
@@ -264,8 +268,8 @@ class LinearNDInterpolatorLOSExtrapolator:
         # (so that a query given as scalar coordinates returns a 0-d array, like scipy interpolators do)
         query_shape = xi.shape[:-1]
         xi = xi.reshape(-1, xi.shape[-1])
-        if self._spherical:  # if spherical, transform xi coordinates to [radius, lon, lat]
-            xi = self._convert_cartesian_points_to_spherical(xi)
+        if self._spherical:  # if spherical, transform xi coordinates to [radius, lon, lat], with longitudes rotated as the data
+            xi = self._rotate_longitudes(self._convert_cartesian_points_to_spherical(xi), self._longitude_offset)
         # first run linear interpolator
         t = self.linear_interpolator(xi)
         if self._extrapolator:
@@ -487,6 +491,40 @@ class LinearNDInterpolatorLOSExtrapolator:
             points = np.vstack([floor, points])
             values = np.hstack([value_at_center*np.ones(floor.shape[0]), values])
         return points, values
+
+    @staticmethod
+    def _longitude_offset_to_largest_gap(longitudes: NDArray) -> float:
+        """
+        Determines the longitude offset that moves the seam at lon=+-180 to the middle of the largest gap
+        between the given longitudes, going around the full circle.
+
+        Args:
+            longitudes (np.ndarray): Longitudes in degrees within [-180, 180), shape (N,).
+
+        Returns:
+            float: Longitude offset in degrees, to be subtracted from longitudes.
+        """
+        longitudes = np.unique(longitudes)
+        gaps = np.diff(np.append(longitudes, longitudes[0] + 360.))
+        largest = np.argmax(gaps)
+        return longitudes[largest] + gaps[largest]/2 - 180.
+
+    @staticmethod
+    def _rotate_longitudes(points: NDArray, offset: float) -> NDArray:
+        """
+        Subtracts an offset from the longitudes of spherical coordinates [r, lon, lat], wrapping the
+        result back into [-180, 180) degrees.
+
+        Args:
+            points (np.ndarray): Spherical coordinates [r, lon, lat], shape (N, 3).
+            offset (float): Longitude offset in degrees.
+
+        Returns:
+            np.ndarray: Spherical coordinates with rotated longitudes, shape (N, 3).
+        """
+        rotated = points.copy()
+        rotated[:,1] = (points[:,1] - offset + 180.) % 360. - 180.
+        return rotated
 
     @staticmethod
     def _convert_cartesian_points_to_spherical(points: NDArray) -> NDArray:
