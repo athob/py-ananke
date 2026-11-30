@@ -253,7 +253,15 @@ class LinearNDInterpolatorLOSExtrapolator:
             boundary_touches_center = (np.abs(np.einsum('ij,ij->i', normals / np.linalg.norm(normals, axis=1)[:,np.newaxis], corners[:,0])) <= self._hull_plane_tolerance
                                        if not self._spherical else
                                        np.any(corners[:,:,0] == 0, axis=1))
-        self._boundary_triangles = boundary[~boundary_touches_center]
+        boundary = boundary[~boundary_touches_center]
+        # sort them by the plane of hull faces they lie in (coplanar hull faces sharing the same equation), for the exit
+        # point of a LOS to only be looked for among the triangles in the plane of the face it exits through
+        planes, self._hull_face_planes = np.unique(self._convex_hull.equations, axis=0, return_inverse=True)
+        self._hull_face_planes = self._hull_face_planes.ravel()
+        boundary_planes = self._find_planes_of_triangles(self.linear_interpolator.tri.points[boundary], planes)
+        order = np.argsort(boundary_planes, kind='stable')
+        self._boundary_triangles = boundary[order]
+        self._boundary_triangle_starts = np.searchsorted(boundary_planes[order], np.arange(planes.shape[0]+1))
 
     @cached_property
     def __hull_circumcone(self) -> Tuple[NDArray,NDArray]:
@@ -304,7 +312,7 @@ class LinearNDInterpolatorLOSExtrapolator:
             origins, distances = None, np.linalg.norm(queries, axis=1)
             directions = queries / np.where(distances > 0, distances, 1.)[:,np.newaxis]
         # find where each LOS exits the hull, and whether it reaches the hull at all
-        alphas, reaches_hull = self._clip_lines_of_sight_by_groups(queries, origins, directions)
+        alphas, reaches_hull, exit_faces = self._clip_lines_of_sight_by_groups(queries, origins, directions)
         # queries up to where their LOS exits the hull are inside of it, and interpolated linearly (those exactly on
         # the boundary may still fall outside by rounding, and are then treated as beyond it)
         values = np.full(queries.shape[0], self._miss_value, dtype=float)
@@ -315,7 +323,7 @@ class LinearNDInterpolatorLOSExtrapolator:
         beyond = reaches_hull & ~inside
         if beyond.any():
             exits = alphas[beyond,np.newaxis] * directions[beyond] + (0. if origins is None else origins[beyond])
-            values[beyond] = self._interpolate_on_hull_boundary(queries[beyond], exits, directions[beyond])
+            values[beyond] = self._interpolate_on_hull_boundary(exits, exit_faces[beyond])
             # where no boundary triangle was found for an exit point (if ever), fall back to the linear interpolator,
             # stepping back along the LOS to the first representable point where it returns a value
             exit_is_nan = np.zeros_like(beyond)
@@ -369,34 +377,55 @@ class LinearNDInterpolatorLOSExtrapolator:
         order = np.argsort(cell_keys, kind='stable')
         return np.split(order, np.flatnonzero(np.diff(cell_keys[order])) + 1)
 
-    def _interpolate_on_hull_boundary(self, queries: NDArray, exits: NDArray, directions: NDArray) -> NDArray:
+    def _find_planes_of_triangles(self, triangles: NDArray, planes: NDArray) -> NDArray:
+        """
+        Finds, for each triangle, the plane among the given ones that its vertices lie in (the closest one, -1 if
+        none is within the hull plane tolerance), processing the triangles in chunks.
+
+        Args:
+            triangles (np.ndarray): Vertices of the triangles, shape (M, 3, 3).
+            planes (np.ndarray): Plane equations [normal, offset], shape (P, 4).
+
+        Returns:
+            np.ndarray: Index of the plane of each triangle, shape (M,).
+        """
+        found = np.empty(triangles.shape[0], dtype=int)
+        chunk_size = max(1, self._LOS_CHUNK_MAX_ELEMENTS // (3*planes.shape[0]))
+        for start in range(0, triangles.shape[0], chunk_size):
+            corners = triangles[start:start+chunk_size]
+            distances = np.max(np.abs(corners @ planes[:,:-1].T + planes[:,-1]), axis=1)  # farthest vertex from each plane
+            closest = np.argmin(distances, axis=1)
+            found[start:start+chunk_size] = np.where(distances[np.arange(corners.shape[0]),closest] <= self._hull_plane_tolerance, closest, -1)
+        return found
+
+    def _interpolate_on_hull_boundary(self, exits: NDArray, exit_faces: NDArray) -> NDArray:
         """
         Interpolates at points on the hull from the triangle of the triangulation boundary containing each of
         them, combining its vertex values with barycentric weights: the value the linear interpolator gives
-        there, without locating the points in the whole triangulation, which is slow next to its boundary. The
-        points are grouped like their lines of sight, and each group is matched against the boundary triangles
-        likely to be crossed by them, in chunks that bound the size of the intermediate arrays.
+        there, without locating the points in the whole triangulation, which is slow next to its boundary. Each
+        point is only matched against the boundary triangles lying in the plane of the hull face it is on, in
+        chunks that bound the size of the intermediate arrays.
 
         Args:
-            queries (np.ndarray): Query points whose lines of sight exit the hull, shape (N, 3).
-            exits (np.ndarray): Points where they exit it, shape (N, 3).
-            directions (np.ndarray): Directions of their lines of sight, shape (N, 3).
+            exits (np.ndarray): Points on the hull, shape (N, 3).
+            exit_faces (np.ndarray): Indices of the hull faces they are on, shape (N,).
 
         Returns:
             np.ndarray: Interpolated values, nan where no boundary triangle contains the point, shape (N,).
         """
         points, data_values = self.linear_interpolator.tri.points, self.linear_interpolator.values.ravel()
         values = np.full(exits.shape[0], np.nan)
-        if exits.shape[0] == 0:
-            return values
-        for group in self._group_lines_of_sight(queries, directions):
-            triangles = self._boundary_triangles[self._likely_to_interest(queries[group], *self.__boundary_circumshapes)]
+        planes = self._hull_face_planes[exit_faces]
+        order = np.argsort(planes, kind='stable')
+        for group in np.split(order, np.flatnonzero(np.diff(planes[order])) + 1):
+            if group.size == 0:
+                continue
+            plane = planes[group[0]]
+            triangles = self._boundary_triangles[self._boundary_triangle_starts[plane]:self._boundary_triangle_starts[plane+1]]
             if triangles.shape[0] == 0:
                 continue
             a, b, c = points[triangles[:,0]], points[triangles[:,1]], points[triangles[:,2]]
             ab, ac = b - a, c - a
-            normals = np.cross(ab, ac)
-            normals /= np.linalg.norm(normals, axis=1)[:,np.newaxis]
             ab_ab, ab_ac, ac_ac = np.einsum('ij,ij->i', ab, ab), np.einsum('ij,ij->i', ab, ac), np.einsum('ij,ij->i', ac, ac)
             with np.errstate(divide='ignore', invalid='ignore'):
                 inverse_determinant = 1. / (ab_ab*ac_ac - ab_ac**2)
@@ -408,9 +437,8 @@ class LinearNDInterpolatorLOSExtrapolator:
                     weight_b = (ac_ac*ax_ab - ab_ac*ax_ac) * inverse_determinant
                     weight_c = (ab_ab*ax_ac - ab_ac*ax_ab) * inverse_determinant
                     weight_a = 1. - weight_b - weight_c
-                    # how far inside each triangle (in barycentric terms) a point is, for those lying in its plane
+                    # how far inside each triangle (in barycentric terms) a point is
                     insideness = np.minimum(np.minimum(weight_a, weight_b), weight_c)
-                    insideness[~(np.abs(np.einsum('nmk,mk->nm', ax, normals)) <= self._hull_plane_tolerance)] = -np.inf
                 insideness[np.isnan(insideness)] = -np.inf
                 best = np.argmax(insideness, axis=1)
                 rows = np.arange(chunk.size)
@@ -421,7 +449,7 @@ class LinearNDInterpolatorLOSExtrapolator:
                                               + weight_c[rows,best]*data_values[best_triangles[:,2]], np.nan)
         return values
 
-    def _clip_lines_of_sight_by_groups(self, queries: NDArray, origins: Optional[NDArray], directions: NDArray) -> Tuple[NDArray, NDArray]:
+    def _clip_lines_of_sight_by_groups(self, queries: NDArray, origins: Optional[NDArray], directions: NDArray) -> Tuple[NDArray, NDArray, NDArray]:
         """
         Clips the lines of sight of the given queries against the convex hull, grouping them by cells of
         longitude and latitude so that the prefilter retains only the few hull faces each group of
@@ -437,9 +465,11 @@ class LinearNDInterpolatorLOSExtrapolator:
         Returns:
             np.ndarray: Alpha at which each line of sight exits the hull, shape (N,).
             np.ndarray: Whether each line of sight reaches the hull at all, shape (N,).
+            np.ndarray: Index of the hull face through which each line of sight exits, shape (N,).
         """
         alpha_exit = np.empty(queries.shape[0])
         reaches_hull = np.empty(queries.shape[0], dtype=bool)
+        exit_face = np.empty(queries.shape[0], dtype=int)
         for group in self._group_lines_of_sight(queries, directions):
             # candidate hull faces: those touching the center, which bound any LOS starting there, and
             # among the others, those likely to be crossed by the LOS of the group (in first approximation)
@@ -447,11 +477,11 @@ class LinearNDInterpolatorLOSExtrapolator:
             candidate_faces[self._mask_hull_faces] = self._mask_hull_faces_likely_to_interest(queries[group])
             chunk_size = max(1, self._LOS_CHUNK_MAX_ELEMENTS // max(1, np.count_nonzero(candidate_faces)))
             for chunk in np.split(group, np.arange(chunk_size, group.size, chunk_size)):
-                alpha_exit[chunk], reaches_hull[chunk] = self._clip_lines_of_sight_to_hull(
+                alpha_exit[chunk], reaches_hull[chunk], exit_face[chunk] = self._clip_lines_of_sight_to_hull(
                     None if origins is None else origins[chunk], directions[chunk], candidate_faces)
-        return alpha_exit, reaches_hull
+        return alpha_exit, reaches_hull, exit_face
 
-    def _clip_lines_of_sight_to_hull(self, origins: Optional[NDArray], directions: NDArray, faces: NDArray) -> Tuple[NDArray, NDArray]:
+    def _clip_lines_of_sight_to_hull(self, origins: Optional[NDArray], directions: NDArray, faces: NDArray) -> Tuple[NDArray, NDArray, NDArray]:
         """
         Clips lines of sight origins + alpha*directions (alpha >= 0) against the convex hull,
         following the Cyrus-Beck algorithm: the hull is the intersection of the half-spaces
@@ -469,6 +499,7 @@ class LinearNDInterpolatorLOSExtrapolator:
         Returns:
             np.ndarray: Alpha at which each line of sight exits the hull, shape (N,).
             np.ndarray: Whether each line of sight reaches the hull at all, shape (N,).
+            np.ndarray: Index of the hull face through which each line of sight exits, shape (N,).
         """
         equations = self._convex_hull.equations[faces]
         normals, offsets = equations[:,:-1], equations[:,-1]
@@ -478,7 +509,9 @@ class LinearNDInterpolatorLOSExtrapolator:
         with np.errstate(divide='ignore', invalid='ignore'):
             alphas = numerators / denominators
         # (initial values make an empty set of faces yield no exit, hence a miss, instead of an error)
-        alpha_exit = np.min(np.where(denominators > 0, alphas, np.inf), axis=1, initial=np.inf)
+        exit_alphas = np.where(denominators > 0, alphas, np.inf)
+        alpha_exit = np.min(exit_alphas, axis=1, initial=np.inf)
+        exit_face = np.flatnonzero(faces)[np.argmin(exit_alphas, axis=1)] if exit_alphas.shape[1] else np.full(alpha_exit.shape, -1)
         # faces whose half-space strictly contains the origin of a line of sight bound its alpha from below by a
         # negative value at most, which can never prevent a hit: only the other faces need to be considered
         faces_not_containing = np.any(numerators <= 0, axis=0)
@@ -488,7 +521,7 @@ class LinearNDInterpolatorLOSExtrapolator:
         faces_outside = np.any(numerators < 0, axis=0)
         parallel_outside = np.any((denominators[:,faces_outside] == 0) & (numerators[:,faces_outside] < 0), axis=1)
         reaches_hull = (alpha_enter <= alpha_exit) & (alpha_exit > 0) & np.isfinite(alpha_exit) & ~parallel_outside
-        return alpha_exit, reaches_hull
+        return alpha_exit, reaches_hull, exit_face
 
     def _step_back_inside_hull(self, alphas: NDArray, directions: NDArray, origins: NDArray) -> Tuple[NDArray, NDArray]:
         """
@@ -546,12 +579,6 @@ class LinearNDInterpolatorLOSExtrapolator:
             data_circle_center, data_circle_radius = self._determine_smallest_circle_enclosing_points(data_vectors[:,1:])
             return np.linalg.norm(centers - data_circle_center, axis=1) < radii + data_circle_radius + self._PREFILTER_MARGIN
 
-    @cached_property
-    def __boundary_circumshapes(self) -> Tuple[NDArray,NDArray]:
-        corners = self.linear_interpolator.tri.points[self._boundary_triangles]
-        return (self._get_circumcone_axes_and_angles_of_simplices(corners)
-                if not self._spherical else
-                self._get_circumcircle_center_and_radii_of_simplices(corners[...,1:]))
 
     @staticmethod
     def _complete_points_values_with_center(points: NDArray, values: NDArray,
