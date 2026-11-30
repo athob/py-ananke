@@ -141,6 +141,9 @@ class LinearNDInterpolatorLOSExtrapolator:
     _LOS_GROUPING_CELL_SIZE: float = 20.
     # ... and in chunks of at most this many (lines of sight) x (candidate hull faces) intermediate array elements
     _LOS_CHUNK_MAX_ELEMENTS: int = 2**22
+    # in spherical coordinates, width of the margin within which points are duplicated across the longitude seam
+    # (for data without a gap in longitude), in units of the typical spacing between neighboring data points
+    _SEAM_MARGIN_IN_SPACINGS: float = 3.
 
     def __init__(self, points: NDArray, values: NDArray, value_at_center: float = 0., spherical: bool = False, extrapolator: bool = True, miss_value: Optional[float] = None, **kwargs):
         """
@@ -217,6 +220,8 @@ class LinearNDInterpolatorLOSExtrapolator:
             # where it cannot separate data lying on both sides of it
             self._longitude_offset = self._longitude_offset_to_largest_gap(points[:,1])
             points = self._rotate_longitudes(points, self._longitude_offset)
+            # if the data has no such gap (e.g. all-sky data), join both sides of the seam across it
+            points, values = self._duplicate_across_longitude_seam(points, values)
         points, values = self._complete_points_values_with_center(points, values, value_at_center, self._spherical)
         self.linear_interpolator: interpolate.LinearNDInterpolator = interpolate.LinearNDInterpolator(points, values, **kwargs)
         # a first call makes scipy compute and cache the barycentric transforms of the triangulation now, rather
@@ -508,6 +513,34 @@ class LinearNDInterpolatorLOSExtrapolator:
         gaps = np.diff(np.append(longitudes, longitudes[0] + 360.))
         largest = np.argmax(gaps)
         return longitudes[largest] + gaps[largest]/2 - 180.
+
+    @classmethod
+    def _duplicate_across_longitude_seam(cls, points: NDArray, values: NDArray) -> Tuple[NDArray,NDArray]:
+        """
+        If the data has no significant gap in longitude at the seam (lon=+-180), as is the case of all-sky
+        data, duplicates the points within a margin of the seam on its other side (lon -/+ 360), so that
+        the interpolation joins both sides. The margin is a few times the typical spacing between
+        neighboring data points in longitude and latitude, and a gap counts as significant if wider.
+
+        Args:
+            points (np.ndarray): Spherical coordinates [r, lon, lat] of the data, the seam being in the
+                                 largest gap between their longitudes, shape (N, 3).
+            values (np.ndarray): Data values, shape (N,).
+
+        Returns:
+            np.ndarray: Points completed with their duplicates, shape (M, 3).
+            np.ndarray: Corresponding values, shape (M,).
+        """
+        lonlat = np.unique(points[:,1:], axis=0)  # (several points may share a line of sight)
+        if lonlat.shape[0] < 2:
+            return points, values
+        spacing = np.median(spatial.cKDTree(lonlat).query(lonlat, k=2)[0][:,1])
+        margin = cls._SEAM_MARGIN_IN_SPACINGS * spacing
+        if 360. + lonlat[:,0].min() - lonlat[:,0].max() >= margin:  # gap at the seam
+            return points, values
+        near_east, near_west = points[:,1] >= 180. - margin, points[:,1] < -180. + margin
+        return (np.vstack([points, points[near_east] - [0., 360., 0.], points[near_west] + [0., 360., 0.]]),
+                np.hstack([values, values[near_east], values[near_west]]))
 
     @staticmethod
     def _rotate_longitudes(points: NDArray, offset: float) -> NDArray:
