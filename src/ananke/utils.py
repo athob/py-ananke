@@ -136,8 +136,6 @@ class LinearNDInterpolatorLOSExtrapolator:
     _PREFILTER_MARGIN: float = 1e-9
     # distance from a hull face plane, relative to the extent of the hull, below which a point is considered on it
     _HULL_PLANE_RELATIVE_TOLERANCE: float = 1e-12
-    # margin below which a point counts as inside a triangle, in barycentric coordinates
-    _BARYCENTRIC_TOLERANCE: float = 1e-9
     # lines of sight are clipped against the hull in groups within cells of longitude and latitude of this size
     # (degrees), each with its own candidate hull faces...
     _LOS_GROUPING_CELL_SIZE: float = 20.
@@ -244,24 +242,16 @@ class LinearNDInterpolatorLOSExtrapolator:
             # sight leaving the hull right at the center consistently exits at alpha 0 (a miss)
             self._convex_hull.equations[hull_face_touches_center, -1] = 0.
         self._hull_vertices = self._convex_hull.points[self._convex_hull.simplices[self._mask_hull_faces]]
-        # triangles of the triangulation boundary on which LOS exit values are interpolated (leaving out those touching
-        # the center, through which LOS leave the hull only at their origin)
-        boundary = self.linear_interpolator.tri.convex_hull
-        corners = self.linear_interpolator.tri.points[boundary]
-        normals = np.cross(corners[:,1] - corners[:,0], corners[:,2] - corners[:,0])
-        with np.errstate(invalid='ignore'):
-            boundary_touches_center = (np.abs(np.einsum('ij,ij->i', normals / np.linalg.norm(normals, axis=1)[:,np.newaxis], corners[:,0])) <= self._hull_plane_tolerance
-                                       if not self._spherical else
-                                       np.any(corners[:,:,0] == 0, axis=1))
-        boundary = boundary[~boundary_touches_center]
-        # sort them by the plane of hull faces they lie in (coplanar hull faces sharing the same equation), for the exit
-        # point of a LOS to only be looked for among the triangles in the plane of the face it exits through
-        planes, self._hull_face_planes = np.unique(self._convex_hull.equations, axis=0, return_inverse=True)
+        # values on the hull are interpolated within each plane of its faces (coplanar faces sharing the same equation),
+        # from the points of the triangulation boundary lying in that plane
+        self._hull_planes, self._hull_face_planes = np.unique(self._convex_hull.equations, axis=0, return_inverse=True)
         self._hull_face_planes = self._hull_face_planes.ravel()
-        boundary_planes = self._find_planes_of_triangles(self.linear_interpolator.tri.points[boundary], planes)
-        order = np.argsort(boundary_planes, kind='stable')
-        self._boundary_triangles = boundary[order]
-        self._boundary_triangle_starts = np.searchsorted(boundary_planes[order], np.arange(planes.shape[0]+1))
+        boundary_points = np.unique(self.linear_interpolator.tri.convex_hull)
+        members, member_planes = self._find_points_in_planes(self.linear_interpolator.tri.points[boundary_points], self._hull_planes)
+        order = np.argsort(member_planes, kind='stable')
+        self._hull_plane_points = boundary_points[members[order]]
+        self._hull_plane_starts = np.searchsorted(member_planes[order], np.arange(self._hull_planes.shape[0]+1))
+        self._hull_plane_interpolators = {}
 
     @cached_property
     def __hull_circumcone(self) -> Tuple[NDArray,NDArray]:
@@ -323,8 +313,8 @@ class LinearNDInterpolatorLOSExtrapolator:
         beyond = reaches_hull & ~inside
         if beyond.any():
             exits = alphas[beyond,np.newaxis] * directions[beyond] + (0. if origins is None else origins[beyond])
-            values[beyond] = self._interpolate_on_hull_boundary(exits, exit_faces[beyond])
-            # where no boundary triangle was found for an exit point (if ever), fall back to the linear interpolator,
+            values[beyond] = self._interpolate_on_hull_planes(exits, exit_faces[beyond])
+            # where an exit point falls just outside of its plane interpolator (if ever), fall back to the linear interpolator,
             # stepping back along the LOS to the first representable point where it returns a value
             exit_is_nan = np.zeros_like(beyond)
             exit_is_nan[beyond] = np.isnan(values[beyond])
@@ -377,76 +367,78 @@ class LinearNDInterpolatorLOSExtrapolator:
         order = np.argsort(cell_keys, kind='stable')
         return np.split(order, np.flatnonzero(np.diff(cell_keys[order])) + 1)
 
-    def _find_planes_of_triangles(self, triangles: NDArray, planes: NDArray) -> NDArray:
+    def _find_points_in_planes(self, points: NDArray, planes: NDArray) -> Tuple[NDArray,NDArray]:
         """
-        Finds, for each triangle, the plane among the given ones that its vertices lie in (the closest one, -1 if
-        none is within the hull plane tolerance), processing the triangles in chunks.
+        Finds the planes among the given ones that each point lies in (within the hull plane tolerance), a point on
+        an edge or a corner of the hull lying in several of them, processing the points in chunks.
 
         Args:
-            triangles (np.ndarray): Vertices of the triangles, shape (M, 3, 3).
+            points (np.ndarray): Points, shape (M, 3).
             planes (np.ndarray): Plane equations [normal, offset], shape (P, 4).
 
         Returns:
-            np.ndarray: Index of the plane of each triangle, shape (M,).
+            np.ndarray: Index of the point of each (point, plane) pair found, shape (K,).
+            np.ndarray: Index of the plane of each pair, shape (K,).
         """
-        found = np.empty(triangles.shape[0], dtype=int)
-        chunk_size = max(1, self._LOS_CHUNK_MAX_ELEMENTS // (3*planes.shape[0]))
-        for start in range(0, triangles.shape[0], chunk_size):
-            corners = triangles[start:start+chunk_size]
-            distances = np.max(np.abs(corners @ planes[:,:-1].T + planes[:,-1]), axis=1)  # farthest vertex from each plane
-            closest = np.argmin(distances, axis=1)
-            found[start:start+chunk_size] = np.where(distances[np.arange(corners.shape[0]),closest] <= self._hull_plane_tolerance, closest, -1)
-        return found
+        found_points, found_planes = [], []
+        chunk_size = max(1, self._LOS_CHUNK_MAX_ELEMENTS // planes.shape[0])
+        for start in range(0, points.shape[0], chunk_size):
+            in_plane = np.abs(points[start:start+chunk_size] @ planes[:,:-1].T + planes[:,-1]) <= self._hull_plane_tolerance
+            point_indices, plane_indices = np.nonzero(in_plane)
+            found_points.append(start + point_indices)
+            found_planes.append(plane_indices)
+        return np.concatenate(found_points), np.concatenate(found_planes)
 
-    def _interpolate_on_hull_boundary(self, exits: NDArray, exit_faces: NDArray) -> NDArray:
+    def _hull_plane_interpolator(self, plane: int) -> Tuple[Optional[interpolate.LinearNDInterpolator],NDArray,NDArray]:
         """
-        Interpolates at points on the hull from the triangle of the triangulation boundary containing each of
-        them, combining its vertex values with barycentric weights: the value the linear interpolator gives
-        there, without locating the points in the whole triangulation, which is slow next to its boundary. Each
-        point is only matched against the boundary triangles lying in the plane of the hull face it is on, in
-        chunks that bound the size of the intermediate arrays.
+        Returns the linear interpolator within a plane of hull faces, over the points of the triangulation boundary
+        lying in it, set in 2D coordinates of that plane (built on first use, and kept for later ones).
+
+        Args:
+            plane (int): Index of the plane.
+
+        Returns:
+            scipy.interpolate.LinearNDInterpolator or None: Interpolator in plane coordinates (None if the points
+                                                              of the plane cannot be triangulated).
+            np.ndarray: Origin of the plane coordinates, shape (3,).
+            np.ndarray: Unit vectors of the plane coordinates, shape (2, 3).
+        """
+        if plane not in self._hull_plane_interpolators:
+            indices = self._hull_plane_points[self._hull_plane_starts[plane]:self._hull_plane_starts[plane+1]]
+            in_plane = self.linear_interpolator.tri.points[indices]
+            normal = self._hull_planes[plane,:-1]
+            first_axis = np.cross(normal, np.eye(3)[np.argmin(np.abs(normal))])
+            first_axis /= np.linalg.norm(first_axis)
+            axes = np.array([first_axis, np.cross(normal, first_axis)])
+            try:
+                interpolator = interpolate.LinearNDInterpolator((in_plane - in_plane[0]) @ axes.T,
+                                                                self.linear_interpolator.values.ravel()[indices])
+            except (spatial.QhullError, ValueError):
+                interpolator = None
+            self._hull_plane_interpolators[plane] = interpolator, in_plane[0], axes
+        return self._hull_plane_interpolators[plane]
+
+    def _interpolate_on_hull_planes(self, exits: NDArray, exit_faces: NDArray) -> NDArray:
+        """
+        Interpolates at points on the hull within the plane of the hull face each lies on: the value the linear
+        interpolator gives there, without locating the points in the whole triangulation, which is slow next to
+        its boundary.
 
         Args:
             exits (np.ndarray): Points on the hull, shape (N, 3).
             exit_faces (np.ndarray): Indices of the hull faces they are on, shape (N,).
 
         Returns:
-            np.ndarray: Interpolated values, nan where no boundary triangle contains the point, shape (N,).
+            np.ndarray: Interpolated values, nan where a point falls outside of its plane interpolator, shape (N,).
         """
-        points, data_values = self.linear_interpolator.tri.points, self.linear_interpolator.values.ravel()
         values = np.full(exits.shape[0], np.nan)
         planes = self._hull_face_planes[exit_faces]
         order = np.argsort(planes, kind='stable')
         for group in np.split(order, np.flatnonzero(np.diff(planes[order])) + 1):
-            if group.size == 0:
-                continue
-            plane = planes[group[0]]
-            triangles = self._boundary_triangles[self._boundary_triangle_starts[plane]:self._boundary_triangle_starts[plane+1]]
-            if triangles.shape[0] == 0:
-                continue
-            a, b, c = points[triangles[:,0]], points[triangles[:,1]], points[triangles[:,2]]
-            ab, ac = b - a, c - a
-            ab_ab, ab_ac, ac_ac = np.einsum('ij,ij->i', ab, ab), np.einsum('ij,ij->i', ab, ac), np.einsum('ij,ij->i', ac, ac)
-            with np.errstate(divide='ignore', invalid='ignore'):
-                inverse_determinant = 1. / (ab_ab*ac_ac - ab_ac**2)
-            chunk_size = max(1, self._LOS_CHUNK_MAX_ELEMENTS // (3*triangles.shape[0]))
-            for chunk in np.split(group, np.arange(chunk_size, group.size, chunk_size)):
-                ax = exits[chunk][:,np.newaxis] - a  # vectors from the first vertex of each triangle to the points
-                ax_ab, ax_ac = np.einsum('nmk,mk->nm', ax, ab), np.einsum('nmk,mk->nm', ax, ac)
-                with np.errstate(invalid='ignore'):
-                    weight_b = (ac_ac*ax_ab - ab_ac*ax_ac) * inverse_determinant
-                    weight_c = (ab_ab*ax_ac - ab_ac*ax_ab) * inverse_determinant
-                    weight_a = 1. - weight_b - weight_c
-                    # how far inside each triangle (in barycentric terms) a point is
-                    insideness = np.minimum(np.minimum(weight_a, weight_b), weight_c)
-                insideness[np.isnan(insideness)] = -np.inf
-                best = np.argmax(insideness, axis=1)
-                rows = np.arange(chunk.size)
-                found = insideness[rows,best] >= -self._BARYCENTRIC_TOLERANCE
-                best_triangles = triangles[best]
-                values[chunk] = np.where(found, weight_a[rows,best]*data_values[best_triangles[:,0]]
-                                              + weight_b[rows,best]*data_values[best_triangles[:,1]]
-                                              + weight_c[rows,best]*data_values[best_triangles[:,2]], np.nan)
+            if group.size:
+                interpolator, origin, axes = self._hull_plane_interpolator(planes[group[0]])
+                if interpolator is not None:
+                    values[group] = interpolator((exits[group] - origin) @ axes.T)
         return values
 
     def _clip_lines_of_sight_by_groups(self, queries: NDArray, origins: Optional[NDArray], directions: NDArray) -> Tuple[NDArray, NDArray, NDArray]:
