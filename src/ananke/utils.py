@@ -136,6 +136,8 @@ class LinearNDInterpolatorLOSExtrapolator:
     _PREFILTER_MARGIN: float = 1e-9
     # distance from a hull face plane, relative to the extent of the hull, below which a point is considered on it
     _HULL_PLANE_RELATIVE_TOLERANCE: float = 1e-12
+    # margin below which a point counts as inside a triangle, in barycentric coordinates
+    _BARYCENTRIC_TOLERANCE: float = 1e-9
     # lines of sight are clipped against the hull in groups within cells of longitude and latitude of this size
     # (degrees), each with its own candidate hull faces...
     _LOS_GROUPING_CELL_SIZE: float = 20.
@@ -242,6 +244,16 @@ class LinearNDInterpolatorLOSExtrapolator:
             # sight leaving the hull right at the center consistently exits at alpha 0 (a miss)
             self._convex_hull.equations[hull_face_touches_center, -1] = 0.
         self._hull_vertices = self._convex_hull.points[self._convex_hull.simplices[self._mask_hull_faces]]
+        # triangles of the triangulation boundary on which LOS exit values are interpolated (leaving out those touching
+        # the center, through which LOS leave the hull only at their origin)
+        boundary = self.linear_interpolator.tri.convex_hull
+        corners = self.linear_interpolator.tri.points[boundary]
+        normals = np.cross(corners[:,1] - corners[:,0], corners[:,2] - corners[:,0])
+        with np.errstate(invalid='ignore'):
+            boundary_touches_center = (np.abs(np.einsum('ij,ij->i', normals / np.linalg.norm(normals, axis=1)[:,np.newaxis], corners[:,0])) <= self._hull_plane_tolerance
+                                       if not self._spherical else
+                                       np.any(corners[:,:,0] == 0, axis=1))
+        self._boundary_triangles = boundary[~boundary_touches_center]
 
     @cached_property
     def __hull_circumcone(self) -> Tuple[NDArray,NDArray]:
@@ -296,11 +308,12 @@ class LinearNDInterpolatorLOSExtrapolator:
                 los_misses_hull = ~los_reaches_hull
                 alphas_on_hull[los_misses_hull] = 0.  # placeholder, misses are given miss_value below
                 intersection = (alphas_on_hull*u_xi_where_nan_t+shift).T
-                # run linear interpolator on the points where LOS exit the hull
-                extrap_t = self.linear_interpolator(intersection)
-                extrap_t[los_misses_hull] = self._miss_value
-                # some exit points fall just outside the hull due to machine precision: step those back along
-                # their LOS to the first representable point where the linear interpolator returns a value
+                # interpolate on the hull where LOS exit it
+                extrap_t = np.full(alphas_on_hull.shape, self._miss_value, dtype=float)
+                extrap_t[los_reaches_hull] = self._interpolate_on_hull_boundary(
+                    xi_where_nan_t.T[los_reaches_hull], intersection[los_reaches_hull], u_xi_where_nan_t.T[los_reaches_hull])
+                # where no boundary triangle was found for an exit point (if ever), fall back to the linear interpolator,
+                # stepping back along the LOS to the first representable point where it returns a value
                 exit_is_nan = np.isnan(extrap_t) & los_reaches_hull
                 if exit_is_nan.any():
                     alphas_on_hull[exit_is_nan], extrap_t[exit_is_nan] = self._step_back_inside_hull(
@@ -330,6 +343,79 @@ class LinearNDInterpolatorLOSExtrapolator:
         points = np.asanyarray(points)
         return points.reshape(-1, ndim) if points.ndim == 1 else points
 
+    def _group_lines_of_sight(self, queries: NDArray, directions: NDArray) -> List[NDArray]:
+        """
+        Groups the lines of sight of the given queries by cells of longitude and latitude.
+
+        Args:
+            queries (np.ndarray): Query points, shape (N, 3).
+            directions (np.ndarray): Directions of their lines of sight, shape (N, 3).
+
+        Returns:
+            list of np.ndarray: Indices of the queries in each group.
+        """
+        # longitudes and latitudes of the lines of sight, in degrees
+        lonlat = (queries[:,1:]
+                  if self._spherical else
+                  np.degrees(np.c_[np.arctan2(directions[:,1], directions[:,0]), np.arcsin(np.clip(directions[:,2], -1, 1))]))
+        # sort lines of sight by cell, and split them in groups of identical cells
+        cells = np.floor((lonlat + [180., 90.]) / self._LOS_GROUPING_CELL_SIZE).astype(np.int64)
+        cell_keys = cells[:,0] * (int(180. / self._LOS_GROUPING_CELL_SIZE) + 1) + cells[:,1]
+        order = np.argsort(cell_keys, kind='stable')
+        return np.split(order, np.flatnonzero(np.diff(cell_keys[order])) + 1)
+
+    def _interpolate_on_hull_boundary(self, queries: NDArray, exits: NDArray, directions: NDArray) -> NDArray:
+        """
+        Interpolates at points on the hull from the triangle of the triangulation boundary containing each of
+        them, combining its vertex values with barycentric weights: the value the linear interpolator gives
+        there, without locating the points in the whole triangulation, which is slow next to its boundary. The
+        points are grouped like their lines of sight, and each group is matched against the boundary triangles
+        likely to be crossed by them, in chunks that bound the size of the intermediate arrays.
+
+        Args:
+            queries (np.ndarray): Query points whose lines of sight exit the hull, shape (N, 3).
+            exits (np.ndarray): Points where they exit it, shape (N, 3).
+            directions (np.ndarray): Directions of their lines of sight, shape (N, 3).
+
+        Returns:
+            np.ndarray: Interpolated values, nan where no boundary triangle contains the point, shape (N,).
+        """
+        points, data_values = self.linear_interpolator.tri.points, self.linear_interpolator.values.ravel()
+        values = np.full(exits.shape[0], np.nan)
+        if exits.shape[0] == 0:
+            return values
+        for group in self._group_lines_of_sight(queries, directions):
+            triangles = self._boundary_triangles[self._likely_to_interest(queries[group], *self.__boundary_circumshapes)]
+            if triangles.shape[0] == 0:
+                continue
+            a, b, c = points[triangles[:,0]], points[triangles[:,1]], points[triangles[:,2]]
+            ab, ac = b - a, c - a
+            normals = np.cross(ab, ac)
+            normals /= np.linalg.norm(normals, axis=1)[:,np.newaxis]
+            ab_ab, ab_ac, ac_ac = np.einsum('ij,ij->i', ab, ab), np.einsum('ij,ij->i', ab, ac), np.einsum('ij,ij->i', ac, ac)
+            with np.errstate(divide='ignore', invalid='ignore'):
+                inverse_determinant = 1. / (ab_ab*ac_ac - ab_ac**2)
+            chunk_size = max(1, self._LOS_CHUNK_MAX_ELEMENTS // (3*triangles.shape[0]))
+            for chunk in np.split(group, np.arange(chunk_size, group.size, chunk_size)):
+                ax = exits[chunk][:,np.newaxis] - a  # vectors from the first vertex of each triangle to the points
+                ax_ab, ax_ac = np.einsum('nmk,mk->nm', ax, ab), np.einsum('nmk,mk->nm', ax, ac)
+                with np.errstate(invalid='ignore'):
+                    weight_b = (ac_ac*ax_ab - ab_ac*ax_ac) * inverse_determinant
+                    weight_c = (ab_ab*ax_ac - ab_ac*ax_ab) * inverse_determinant
+                    weight_a = 1. - weight_b - weight_c
+                    # how far inside each triangle (in barycentric terms) a point is, for those lying in its plane
+                    insideness = np.minimum(np.minimum(weight_a, weight_b), weight_c)
+                    insideness[~(np.abs(np.einsum('nmk,mk->nm', ax, normals)) <= self._hull_plane_tolerance)] = -np.inf
+                insideness[np.isnan(insideness)] = -np.inf
+                best = np.argmax(insideness, axis=1)
+                rows = np.arange(chunk.size)
+                found = insideness[rows,best] >= -self._BARYCENTRIC_TOLERANCE
+                best_triangles = triangles[best]
+                values[chunk] = np.where(found, weight_a[rows,best]*data_values[best_triangles[:,0]]
+                                              + weight_b[rows,best]*data_values[best_triangles[:,1]]
+                                              + weight_c[rows,best]*data_values[best_triangles[:,2]], np.nan)
+        return values
+
     def _clip_lines_of_sight_by_groups(self, queries: NDArray, origins: Optional[NDArray], directions: NDArray) -> Tuple[NDArray, NDArray]:
         """
         Clips the lines of sight of the given queries against the convex hull, grouping them by cells of
@@ -347,18 +433,9 @@ class LinearNDInterpolatorLOSExtrapolator:
             np.ndarray: Alpha at which each line of sight exits the hull, shape (N,).
             np.ndarray: Whether each line of sight reaches the hull at all, shape (N,).
         """
-        # longitudes and latitudes of the lines of sight, in degrees
-        lonlat = (queries[:,1:]
-                  if self._spherical else
-                  np.degrees(np.c_[np.arctan2(directions[:,1], directions[:,0]), np.arcsin(np.clip(directions[:,2], -1, 1))]))
-        # sort lines of sight by cell, and split them in groups of identical cells
-        cells = np.floor((lonlat + [180., 90.]) / self._LOS_GROUPING_CELL_SIZE).astype(np.int64)
-        cell_keys = cells[:,0] * (int(180. / self._LOS_GROUPING_CELL_SIZE) + 1) + cells[:,1]
-        order = np.argsort(cell_keys, kind='stable')
-        groups = np.split(order, np.flatnonzero(np.diff(cell_keys[order])) + 1)
         alpha_exit = np.empty(queries.shape[0])
         reaches_hull = np.empty(queries.shape[0], dtype=bool)
-        for group in groups:
+        for group in self._group_lines_of_sight(queries, directions):
             # candidate hull faces: those touching the center, which bound any LOS starting there, and
             # among the others, those likely to be crossed by the LOS of the group (in first approximation)
             candidate_faces = ~self._mask_hull_faces
@@ -450,12 +527,26 @@ class LinearNDInterpolatorLOSExtrapolator:
         return np.maximum(alphas_as_int - upper, 0).view(np.float64), values
 
     def _mask_hull_faces_likely_to_interest(self, data_vectors: NDArray) -> NDArray:
+        return self._likely_to_interest(data_vectors, *(self.__hull_circumcone if not self._spherical else self.__hull_circumcircle))
+
+    def _likely_to_interest(self, data_vectors: NDArray, centers: NDArray, radii: NDArray) -> NDArray:
+        """
+        Flags the triangles whose circumcones (axes and half-angles, if cartesian) or circumcircles in longitude
+        and latitude (centers and radii, if spherical) overlap with those enclosing the given points.
+        """
         if not self._spherical:
             data_cone_axis, data_cone_angle = self._determine_cone_containing_points(data_vectors)
-            return clipped_arccos(np.dot(self._hull_circumcone_axes, data_cone_axis)) < self._hull_circumcone_angles + data_cone_angle + self._PREFILTER_MARGIN
+            return clipped_arccos(np.dot(centers, data_cone_axis)) < radii + data_cone_angle + self._PREFILTER_MARGIN
         else:
             data_circle_center, data_circle_radius = self._determine_smallest_circle_enclosing_points(data_vectors[:,1:])
-            return np.linalg.norm(self._hull_circumcircle_centers - data_circle_center, axis=1) < self._hull_circumcircle_radii + data_circle_radius + self._PREFILTER_MARGIN
+            return np.linalg.norm(centers - data_circle_center, axis=1) < radii + data_circle_radius + self._PREFILTER_MARGIN
+
+    @cached_property
+    def __boundary_circumshapes(self) -> Tuple[NDArray,NDArray]:
+        corners = self.linear_interpolator.tri.points[self._boundary_triangles]
+        return (self._get_circumcone_axes_and_angles_of_simplices(corners)
+                if not self._spherical else
+                self._get_circumcircle_center_and_radii_of_simplices(corners[...,1:]))
 
     @staticmethod
     def _complete_points_values_with_center(points: NDArray, values: NDArray,
