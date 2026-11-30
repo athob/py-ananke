@@ -287,39 +287,44 @@ class LinearNDInterpolatorLOSExtrapolator:
         xi = xi.reshape(-1, xi.shape[-1])
         if self._spherical:  # if spherical, transform xi coordinates to [radius, lon, lat], with longitudes rotated as the data
             xi = self._rotate_longitudes(self._convert_cartesian_points_to_spherical(xi), self._longitude_offset)
-        # first run linear interpolator
-        t = self.linear_interpolator(xi)
-        if self._extrapolator:
-            # assess if any value is nan and requires extrapolation (queries with non-finite coordinates are left as nan)
-            t_is_nan = np.isnan(t) & np.all(np.isfinite(xi), axis=-1)
-            if t_is_nan.any():
-                # convert args to xi
-                xi_where_nan_t = xi[t_is_nan].T
-                # determine corresponding unitary LOS vectors, starting from the center (r=0 at same lon/lat if spherical)
-                u_xi_where_nan_t = (xi_where_nan_t / np.linalg.norm(xi_where_nan_t, axis=0)
-                                    if not self._spherical else
-                                    np.array(xi_where_nan_t.shape[1]*[[1,0,0]]).T)
-                shift = (np.zeros_like(u_xi_where_nan_t)
-                         if not self._spherical else
-                         ([0,1,1]*xi_where_nan_t.T).T)
-                # find where each LOS exits the hull, and whether it reaches the hull at all
-                alphas_on_hull, los_reaches_hull = self._clip_lines_of_sight_by_groups(
-                    xi_where_nan_t.T, shift.T if self._spherical else None, u_xi_where_nan_t.T)
-                los_misses_hull = ~los_reaches_hull
-                alphas_on_hull[los_misses_hull] = 0.  # placeholder, misses are given miss_value below
-                intersection = (alphas_on_hull*u_xi_where_nan_t+shift).T
-                # interpolate on the hull where LOS exit it
-                extrap_t = np.full(alphas_on_hull.shape, self._miss_value, dtype=float)
-                extrap_t[los_reaches_hull] = self._interpolate_on_hull_boundary(
-                    xi_where_nan_t.T[los_reaches_hull], intersection[los_reaches_hull], u_xi_where_nan_t.T[los_reaches_hull])
-                # where no boundary triangle was found for an exit point (if ever), fall back to the linear interpolator,
-                # stepping back along the LOS to the first representable point where it returns a value
-                exit_is_nan = np.isnan(extrap_t) & los_reaches_hull
-                if exit_is_nan.any():
-                    alphas_on_hull[exit_is_nan], extrap_t[exit_is_nan] = self._step_back_inside_hull(
-                        alphas_on_hull[exit_is_nan], u_xi_where_nan_t.T[exit_is_nan], shift.T[exit_is_nan])
-                # fill the nan that required extrapolation
-                t[t_is_nan] = extrap_t
+        if not self._extrapolator:
+            return self.linear_interpolator(xi).reshape(query_shape)
+        # queries with non-finite coordinates are left as nan
+        t = np.full(xi.shape[0], np.nan)
+        finite = np.flatnonzero(np.all(np.isfinite(xi), axis=-1))
+        if finite.size == 0:
+            return t.reshape(query_shape)
+        queries = xi[finite]
+        # LOS of the queries, starting from the center (r=0 at same lon/lat if spherical), with unit directions, and
+        # distances of the queries along them
+        if self._spherical:
+            origins, distances = queries * [0., 1., 1.], queries[:,0]
+            directions = np.broadcast_to([1., 0., 0.], queries.shape)
+        else:
+            origins, distances = None, np.linalg.norm(queries, axis=1)
+            directions = queries / np.where(distances > 0, distances, 1.)[:,np.newaxis]
+        # find where each LOS exits the hull, and whether it reaches the hull at all
+        alphas, reaches_hull = self._clip_lines_of_sight_by_groups(queries, origins, directions)
+        # queries up to where their LOS exits the hull are inside of it, and interpolated linearly (those exactly on
+        # the boundary may still fall outside by rounding, and are then treated as beyond it)
+        values = np.full(queries.shape[0], self._miss_value, dtype=float)
+        inside = (distances == 0) | (reaches_hull & (distances <= alphas))
+        values[inside] = self.linear_interpolator(queries[inside])
+        inside[inside] = ~np.isnan(values[inside])
+        # queries beyond it take the value where their LOS exits it (those whose LOS do not reach it keep miss_value)
+        beyond = reaches_hull & ~inside
+        if beyond.any():
+            exits = alphas[beyond,np.newaxis] * directions[beyond] + (0. if origins is None else origins[beyond])
+            values[beyond] = self._interpolate_on_hull_boundary(queries[beyond], exits, directions[beyond])
+            # where no boundary triangle was found for an exit point (if ever), fall back to the linear interpolator,
+            # stepping back along the LOS to the first representable point where it returns a value
+            exit_is_nan = np.zeros_like(beyond)
+            exit_is_nan[beyond] = np.isnan(values[beyond])
+            if exit_is_nan.any():
+                _, values[exit_is_nan] = self._step_back_inside_hull(
+                    alphas[exit_is_nan], directions[exit_is_nan],
+                    np.zeros((np.count_nonzero(exit_is_nan), 3)) if origins is None else origins[exit_is_nan])
+        t[finite] = values
         return t.reshape(query_shape)
     
     @staticmethod
