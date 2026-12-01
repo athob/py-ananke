@@ -144,12 +144,19 @@ class LinearNDInterpolatorLOSExtrapolator:
     # in spherical coordinates, width of the margin within which points are duplicated across the longitude seam
     # (for data without a gap in longitude), in units of the typical spacing between neighboring data points
     _SEAM_MARGIN_IN_SPACINGS: float = 3.
+    # number of nearest neighbors in direction among which a data point must be the farthest from the center to count
+    # as an outer point, whose value is carried out to the hull...
+    _OUTER_POINT_NEIGHBORS: int = 4
+    # ... and minimum depth below the hull along its line of sight, relative to the distance of the hull there
+    _OUTER_POINT_MIN_RELATIVE_DEPTH: float = 0.01
 
     def __init__(self, points: NDArray, values: NDArray, value_at_center: float = 0., spherical: bool = False, extrapolator: bool = True, miss_value: Optional[float] = None, **kwargs):
         """
         Linear interpolation over the convex hull of the points, with line-of-sight extrapolation
         outside of it: a query outside the hull takes the interpolated value where its line of sight,
-        coming from the center, exits the hull (the last neighbor along the line of sight).
+        coming from the center, exits the hull. So that this is the value of the last data point along
+        the line of sight, the values of the outer data points (the farthest from the center among their
+        neighbors in direction) are carried out to the hull along their own lines of sight.
 
         The center, where lines of sight start, is the origin in cartesian coordinates. With
         spherical=True, points and queries are converted to spherical coordinates [r, lon, lat] (in
@@ -223,11 +230,7 @@ class LinearNDInterpolatorLOSExtrapolator:
             # if the data has no such gap (e.g. all-sky data), join both sides of the seam across it
             points, values = self._duplicate_across_longitude_seam(points, values)
         points, values = self._complete_points_values_with_center(points, values, value_at_center, self._spherical)
-        self.linear_interpolator: interpolate.LinearNDInterpolator = interpolate.LinearNDInterpolator(points, values, **kwargs)
-        # a first call makes scipy compute and cache the barycentric transforms of the triangulation now, rather
-        # than during the first actual query (which can take seconds for large data)
-        self.linear_interpolator(np.mean(points, axis=0))
-        self._convex_hull = spatial.ConvexHull(self.linear_interpolator.tri.points[np.unique(self.linear_interpolator.tri.convex_hull)])
+        self._convex_hull = spatial.ConvexHull(points)
         # distance below which a point is considered on a hull face plane, given the rounding of the hull equations
         self._hull_plane_tolerance = self._HULL_PLANE_RELATIVE_TOLERANCE * np.max(np.abs(self._convex_hull.points))
         # flag hull faces touching the center: if cartesian, those whose plane passes through the origin (which
@@ -242,14 +245,27 @@ class LinearNDInterpolatorLOSExtrapolator:
             # sight leaving the hull right at the center consistently exits at alpha 0 (a miss)
             self._convex_hull.equations[hull_face_touches_center, -1] = 0.
         self._hull_vertices = self._convex_hull.points[self._convex_hull.simplices[self._mask_hull_faces]]
+        # carry the values of the outer data points out to the hull, so that lines of sight beyond the data take the
+        # value of their last data point, rather than values interpolated across large hull faces
+        added_faces = np.empty(0, dtype=int)
+        if extrapolator:
+            points, values, added_faces = self._add_outer_values_on_hull(points, values)
+        self.linear_interpolator: interpolate.LinearNDInterpolator = interpolate.LinearNDInterpolator(points, values, **kwargs)
+        # a first call makes scipy compute and cache the barycentric transforms of the triangulation now, rather
+        # than during the first actual query (which can take seconds for large data)
+        self.linear_interpolator(np.mean(points, axis=0))
         # values on the hull are interpolated within each plane of its faces (coplanar faces sharing the same equation),
         # from the points of the triangulation boundary lying in that plane
         self._hull_planes, self._hull_face_planes = np.unique(self._convex_hull.equations, axis=0, return_inverse=True)
         self._hull_face_planes = self._hull_face_planes.ravel()
+        # (including the points added on the hull, which rounding can leave just inside the triangulation boundary)
         boundary_points = np.unique(self.linear_interpolator.tri.convex_hull)
         members, member_planes = self._find_points_in_planes(self.linear_interpolator.tri.points[boundary_points], self._hull_planes)
+        added_points = np.arange(points.shape[0] - added_faces.size, points.shape[0])
+        members, member_planes = np.unique(np.c_[np.append(boundary_points[members], added_points),
+                                                 np.append(member_planes, self._hull_face_planes[added_faces])], axis=0).T
         order = np.argsort(member_planes, kind='stable')
-        self._hull_plane_points = boundary_points[members[order]]
+        self._hull_plane_points = members[order]
         self._hull_plane_starts = np.searchsorted(member_planes[order], np.arange(self._hull_planes.shape[0]+1))
         self._hull_plane_interpolators = {}
 
@@ -366,6 +382,54 @@ class LinearNDInterpolatorLOSExtrapolator:
         cell_keys = cells[:,0] * (int(180. / self._LOS_GROUPING_CELL_SIZE) + 1) + cells[:,1]
         order = np.argsort(cell_keys, kind='stable')
         return np.split(order, np.flatnonzero(np.diff(cell_keys[order])) + 1)
+
+    def _add_outer_values_on_hull(self, points: NDArray, values: NDArray) -> Tuple[NDArray,NDArray]:
+        """
+        Adds points on the hull carrying the values of the outer data points, most of which lie below the hull:
+        each of them is moved out along its line of sight to where that line of sight exits the hull. A data
+        point counts as outer if it is the farthest from the center among its nearest neighbors in direction,
+        which for data along lines of sight is the last point of each line of sight. Where several outer
+        points land on the same spot, the value of the farthest one is kept, and spots already holding a data
+        point are left as they are, as are the points just below the hull, already well represented there.
+
+        Args:
+            points (np.ndarray): Data points completed with the center points, shape (N, 3).
+            values (np.ndarray): Corresponding values, shape (N,).
+
+        Returns:
+            np.ndarray: Points completed with those on the hull, shape (M, 3).
+            np.ndarray: Corresponding values, shape (M,).
+            np.ndarray: Hull faces on which the added points lie, shape (M-N,).
+        """
+        # distances from the center and unit directions of the lines of sight through the points
+        if self._spherical:
+            distances = points[:,0]
+            lon, lat = np.radians(points[:,1]), np.radians(points[:,2])
+            directions = np.stack([np.cos(lat)*np.cos(lon), np.cos(lat)*np.sin(lon), np.sin(lat)], axis=-1)
+        else:
+            distances = np.linalg.norm(points, axis=1)
+            directions = points / np.where(distances > 0, distances, 1.)[:,np.newaxis]
+        # outer points, among the data (leaving out the center points)
+        data = np.flatnonzero(distances > 0)
+        if data.size == 0:
+            return points, values, np.empty(0, dtype=int)
+        neighbors = spatial.cKDTree(directions[data]).query(directions[data], k=min(self._OUTER_POINT_NEIGHBORS, data.size))[1]
+        outer = data[distances[data] >= distances[data][neighbors.reshape(data.size, -1)].max(axis=1)]
+        # where their lines of sight exit the hull
+        origins = points[outer] * [0., 1., 1.] if self._spherical else None
+        los_directions = np.broadcast_to([1., 0., 0.], (outer.size, 3)) if self._spherical else directions[outer]
+        alphas, reaches_hull, exit_faces = self._clip_lines_of_sight_by_groups(points[outer], origins, los_directions)
+        # (only for points hidden well below the hull: those just below it are already well represented there)
+        hidden = reaches_hull & (alphas - distances[outer] > self._OUTER_POINT_MIN_RELATIVE_DEPTH * alphas)
+        exits = (alphas[:,np.newaxis] * los_directions + (0. if origins is None else origins))[hidden]
+        exit_values, exit_distances, exit_faces = values[outer][hidden], distances[outer][hidden], exit_faces[hidden]
+        # keep the farthest outer point where several land on the same spot (up to rounding)...
+        order = np.argsort(-exit_distances, kind='stable')
+        _, first = np.unique(np.round(exits[order] / self._hull_plane_tolerance), axis=0, return_index=True)
+        exits, exit_values, exit_faces = exits[order[first]], exit_values[order[first]], exit_faces[order[first]]
+        # ... and leave out spots already holding a data point
+        new = spatial.cKDTree(points).query(exits)[0] > self._hull_plane_tolerance
+        return np.vstack([points, exits[new]]), np.hstack([values, exit_values[new]]), exit_faces[new]
 
     def _find_points_in_planes(self, points: NDArray, planes: NDArray) -> Tuple[NDArray,NDArray]:
         """
