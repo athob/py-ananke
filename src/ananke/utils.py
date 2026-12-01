@@ -888,6 +888,9 @@ class LinearLOSGridInterpolatorExtrapolator:
     _QUERY_CHUNK_SIZE: int = 2**17
     # margin below which a barycentric weight counts as 0
     _BARYCENTRIC_TOLERANCE: float = 1e-9
+    # width of the margin within which sightlines are copied across the longitude seam (for sightlines without a gap
+    # in longitude), in units of the typical spacing between neighboring sightlines
+    _SEAM_MARGIN_IN_SPACINGS: float = 3.
 
     def __init__(self, longitudes: NDArray, latitudes: NDArray, distances: NDArray, values: NDArray,
                  sightlines: Optional[NDArray] = None, value_at_center: float = 0., extrapolator: bool = True,
@@ -897,7 +900,8 @@ class LinearLOSGridInterpolatorExtrapolator:
         maps given as sky pixels times distance bins, with line-of-sight extrapolation beyond the data.
 
         Each sightline is a point in (longitude, latitude), and these points are triangulated (Delaunay) in that
-        plane. Along each sightline, values go linearly from value_at_center at the center through the points of
+        plane, with longitudes rotated so that the seam at lon=+-180 falls in the largest gap between those of the
+        sightlines, or with sightlines copied across it if they have no gap there (e.g. all-sky maps). Along each sightline, values go linearly from value_at_center at the center through the points of
         the sightline, and hold the value of its last point beyond it. A query at a given distance and direction
         takes the values of the three sightlines of the triangle containing its (longitude, latitude) at that
         distance, averaged with its barycentric weights in that triangle. The interpolation is therefore exact
@@ -951,18 +955,27 @@ class LinearLOSGridInterpolatorExtrapolator:
         if np.any(lonlat != lonlat[first_points][numbers.ravel()]):
             raise ValueError("all points of a sightline must have the same longitude and latitude")
         lonlat = lonlat[first_points]
+        # typical spacing between neighboring sightlines in (longitude, latitude)
+        spacing = np.median(spatial.cKDTree(lonlat).query(lonlat, k=2)[0][:,1])
+        # rotate longitudes so that the seam at lon=+-180 falls in the largest gap between sightline longitudes, where
+        # it cannot separate sightlines lying on both sides of it (queries are rotated the same way)...
+        self._longitude_offset = LinearNDInterpolatorLOSExtrapolator._longitude_offset_to_largest_gap(lonlat[:,0])
+        lonlat[:,0] = self._rotate_longitudes(lonlat[:,0], self._longitude_offset)
+        # ... and if no significant gap remains (e.g. all-sky maps), copy the sightlines near the seam to its other
+        # side (lon -/+ 360), so that triangles join both sides across it
+        vertices, vertex_sightlines = self._copy_across_longitude_seam(lonlat, self._SEAM_MARGIN_IN_SPACINGS * spacing)
         # Delaunay triangulation of the sightlines in (longitude, latitude) (made in an order independent of the
         # sightline identifiers, for ties between equivalent triangulations, e.g. of the four corners of a regular
         # grid cell, to be broken the same way whatever these are)
-        order = np.lexsort(lonlat.T)
+        order = np.lexsort(vertices.T)
         try:
-            self._triangulation = spatial.Delaunay(lonlat[order])
+            self._triangulation = spatial.Delaunay(vertices[order])
         except spatial.QhullError as error:
             raise ValueError("sightlines must include at least 3 not all aligned in (longitude, latitude)") from error
-        self._triangle_sightlines = order[self._triangulation.simplices]
+        self._triangle_sightlines = vertex_sightlines[order][self._triangulation.simplices]
         # width of the strips of longitude in which queries are sorted before locating them in the triangulation, so
         # that consecutive queries are close and scipy's search walks only a few triangles from one to the next
-        self._strip_width = np.median(spatial.cKDTree(lonlat).query(lonlat, k=2)[0][:,1])
+        self._strip_width = spacing
 
     def __call__(self, *args) -> NDArray:
         xi = LinearNDInterpolatorLOSExtrapolator._query_points_from_args(args, 3)
@@ -973,7 +986,7 @@ class LinearLOSGridInterpolatorExtrapolator:
         result[distances == 0] = self._value_at_center
         queries = np.flatnonzero(np.isfinite(distances) & (distances > 0))
         for chunk in np.split(queries, np.arange(self._QUERY_CHUNK_SIZE, queries.size, self._QUERY_CHUNK_SIZE)):
-            lonlat = np.c_[(np.degrees(np.arctan2(xi[chunk,1], xi[chunk,0])) + 180.) % 360. - 180.,
+            lonlat = np.c_[self._rotate_longitudes(np.degrees(np.arctan2(xi[chunk,1], xi[chunk,0])), self._longitude_offset),
                            np.degrees(np.arcsin(np.clip(xi[chunk,2] / distances[chunk], -1., 1.)))]
             triangles, weights, found = self._locate(lonlat)
             # (weights within rounding of 0, e.g. of the other vertices for a query along a sightline, are set to
@@ -984,6 +997,36 @@ class LinearLOSGridInterpolatorExtrapolator:
                          for i in range(3))
             result[chunk] = np.where(found, values, self._miss_value)
         return result.reshape(query_shape)
+
+    @staticmethod
+    def _rotate_longitudes(longitudes: NDArray, offset: float) -> NDArray:
+        """
+        Subtracts an offset from longitudes in degrees, wrapping the result back into [-180, 180).
+        """
+        return (longitudes - offset + 180.) % 360. - 180.
+
+    @staticmethod
+    def _copy_across_longitude_seam(lonlat: NDArray, margin: float) -> Tuple[NDArray,NDArray]:
+        """
+        If the sightlines have no gap in longitude at the seam (lon=+-180) at least as wide as the given margin, as
+        is the case of all-sky maps, copies the sightlines within that margin of the seam on its other side
+        (lon -/+ 360).
+
+        Args:
+            lonlat (np.ndarray): Longitudes within [-180, 180) and latitudes of the sightlines in degrees, the seam
+                                 being in the largest gap between their longitudes, shape (N, 2).
+            margin (float): Width of the margin in degrees.
+
+        Returns:
+            np.ndarray: Longitudes and latitudes of the sightlines followed by those of their copies, shape (M, 2).
+            np.ndarray: Number of the sightline of each of these, shape (M,).
+        """
+        sightlines = np.arange(lonlat.shape[0])
+        if 360. + lonlat[:,0].min() - lonlat[:,0].max() >= margin:  # gap at the seam
+            return lonlat, sightlines
+        near_east, near_west = lonlat[:,0] >= 180. - margin, lonlat[:,0] < -180. + margin
+        return (np.vstack([lonlat, lonlat[near_east] - [360., 0.], lonlat[near_west] + [360., 0.]]),
+                np.concatenate([sightlines, sightlines[near_east], sightlines[near_west]]))
 
     def _locate(self, lonlat: NDArray) -> Tuple[NDArray,NDArray,NDArray]:
         """
