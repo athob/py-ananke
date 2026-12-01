@@ -894,7 +894,7 @@ class LinearLOSGridInterpolatorExtrapolator:
 
     def __init__(self, longitudes: NDArray, latitudes: NDArray, distances: NDArray, values: NDArray,
                  sightlines: Optional[NDArray] = None, value_at_center: float = 0., extrapolator: bool = True,
-                 miss_value: Optional[float] = None) -> None:
+                 miss_value: Optional[float] = None, max_edge_in_spacings: Optional[float] = None) -> None:
         """
         Linear interpolation of data organized along lines of sight (sightlines) from the center, as in dust
         maps given as sky pixels times distance bins, with line-of-sight extrapolation beyond the data.
@@ -907,6 +907,11 @@ class LinearLOSGridInterpolatorExtrapolator:
         distance, averaged with its barycentric weights in that triangle. The interpolation is therefore exact
         along the sightlines, continuous, and keeps values that increase along every sightline increasing (e.g.
         column densities). Queries whose (longitude, latitude) is outside every triangle take miss_value.
+
+        By default, the footprint of the data is the convex hull of the sightlines in (longitude, latitude): holes
+        and concave parts of the footprint are covered by the triangles spanning them. With max_edge_in_spacings,
+        triangles with an edge longer than that many times the spacing between the sightlines at their vertices
+        (each to its nearest other sightline) are instead left out of the footprint.
 
         Parameters
         ----------
@@ -930,6 +935,11 @@ class LinearLOSGridInterpolatorExtrapolator:
             outside every triangle return nan. Default is True.
         miss_value : float, optional
             Value of queries whose (longitude, latitude) is outside every triangle. Default is value_at_center.
+        max_edge_in_spacings : float, optional
+            Longest edge of the triangles included in the footprint, in units of the spacing between the
+            sightlines at their vertices (e.g. 3 to leave out holes and concave parts of the footprint wider than
+            about 3 sightline spacings). Default is to include all triangles (the footprint being the convex hull
+            of the sightlines).
 
         Notes
         -----
@@ -955,8 +965,9 @@ class LinearLOSGridInterpolatorExtrapolator:
         if np.any(lonlat != lonlat[first_points][numbers.ravel()]):
             raise ValueError("all points of a sightline must have the same longitude and latitude")
         lonlat = lonlat[first_points]
-        # typical spacing between neighboring sightlines in (longitude, latitude)
-        spacing = np.median(spatial.cKDTree(lonlat).query(lonlat, k=2)[0][:,1])
+        # spacing of each sightline to its nearest other one in (longitude, latitude), and typical spacing
+        spacings = spatial.cKDTree(lonlat).query(lonlat, k=2)[0][:,1]
+        spacing = np.median(spacings)
         # rotate longitudes so that the seam at lon=+-180 falls in the largest gap between sightline longitudes, where
         # it cannot separate sightlines lying on both sides of it (queries are rotated the same way)...
         self._longitude_offset = LinearNDInterpolatorLOSExtrapolator._longitude_offset_to_largest_gap(lonlat[:,0])
@@ -973,6 +984,15 @@ class LinearLOSGridInterpolatorExtrapolator:
         except spatial.QhullError as error:
             raise ValueError("sightlines must include at least 3 not all aligned in (longitude, latitude)") from error
         self._triangle_sightlines = vertex_sightlines[order][self._triangulation.simplices]
+        # triangles left out of the footprint, if their longest edge exceeds max_edge_in_spacings times the spacing of
+        # the sightlines at their vertices
+        self._outside_footprint = np.zeros(self._triangle_sightlines.shape[0], dtype=bool)
+        if max_edge_in_spacings is not None:
+            if not max_edge_in_spacings > 0:
+                raise ValueError("max_edge_in_spacings must be positive")
+            corners = self._triangulation.points[self._triangulation.simplices]
+            longest_edges = np.max(np.linalg.norm(corners - np.roll(corners, 1, axis=1), axis=2), axis=1)
+            self._outside_footprint = longest_edges > max_edge_in_spacings * spacings[self._triangle_sightlines].max(axis=1)
         # width of the strips of longitude in which queries are sorted before locating them in the triangulation, so
         # that consecutive queries are close and scipy's search walks only a few triangles from one to the next
         self._strip_width = spacing
@@ -1038,13 +1058,14 @@ class LinearLOSGridInterpolatorExtrapolator:
         Returns:
             np.ndarray: Sightline numbers of the vertices of the triangle containing each point, shape (M, 3).
             np.ndarray: Barycentric weights of each point in that triangle, shape (M, 3).
-            np.ndarray: Whether each point is inside a triangle, shape (M,).
+            np.ndarray: Whether each point is inside a triangle of the footprint, shape (M,).
         """
         order = np.lexsort((lonlat[:,1], np.floor(lonlat[:,0] / self._strip_width)))
         triangles = np.empty(lonlat.shape[0], dtype=int)
         # (a point within rounding of a triangle, e.g. exactly at a sightline on the edge of the triangulation, counts in it)
         triangles[order] = self._triangulation.find_simplex(lonlat[order], tol=self._BARYCENTRIC_TOLERANCE)
         found = triangles >= 0
+        found[found] = ~self._outside_footprint[triangles[found]]
         transforms = self._triangulation.transform[triangles]
         weights = np.einsum('mij,mj->mi', transforms[:,:2], lonlat - transforms[:,2])
         weights = np.c_[weights, 1. - weights.sum(axis=1)]
