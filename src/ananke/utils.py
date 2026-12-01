@@ -30,7 +30,7 @@ import cv2
 
 from galaxia_ananke import utils as Gutils
 
-__all__ = ['classproperty', 'compare_given_and_required', 'confirm_equal_length_arrays_in_dict', 'PDOrVaexDF', 'RecordingDataFrame', 'extract_parameters_from_docstring', 'extract_notes_from_docstring', 'LinearNDInterpolatorLOSExtrapolator']
+__all__ = ['classproperty', 'compare_given_and_required', 'confirm_equal_length_arrays_in_dict', 'PDOrVaexDF', 'RecordingDataFrame', 'extract_parameters_from_docstring', 'extract_notes_from_docstring', 'LinearNDInterpolatorLOSExtrapolator', 'LinearLOSGridInterpolatorExtrapolator']
 
 classproperty = Gutils.classproperty
 
@@ -882,6 +882,131 @@ class _LinearLOSProfiles:
         result[beyond] = self._values[last[beyond]] if self._extrapolate else np.nan
         return result
 
+
+class LinearLOSGridInterpolatorExtrapolator:
+    # number of queries processed at once, bounding the size of the intermediate arrays
+    _QUERY_CHUNK_SIZE: int = 2**17
+    # margin below which a barycentric weight counts as 0
+    _BARYCENTRIC_TOLERANCE: float = 1e-9
+
+    def __init__(self, longitudes: NDArray, latitudes: NDArray, distances: NDArray, values: NDArray,
+                 sightlines: Optional[NDArray] = None, value_at_center: float = 0., extrapolator: bool = True,
+                 miss_value: Optional[float] = None) -> None:
+        """
+        Linear interpolation of data organized along lines of sight (sightlines) from the center, as in dust
+        maps given as sky pixels times distance bins, with line-of-sight extrapolation beyond the data.
+
+        Each sightline is a point in (longitude, latitude), and these points are triangulated (Delaunay) in that
+        plane. Along each sightline, values go linearly from value_at_center at the center through the points of
+        the sightline, and hold the value of its last point beyond it. A query at a given distance and direction
+        takes the values of the three sightlines of the triangle containing its (longitude, latitude) at that
+        distance, averaged with its barycentric weights in that triangle. The interpolation is therefore exact
+        along the sightlines, continuous, and keeps values that increase along every sightline increasing (e.g.
+        column densities). Queries whose (longitude, latitude) is outside every triangle take miss_value.
+
+        Parameters
+        ----------
+        longitudes : array_like, shape (N,)
+            Longitudes of the data points in degrees, where the longitude of cartesian coordinates (x, y, z) is
+            the angle from the x axis towards the y axis (taken within [-180, 180)).
+        latitudes : array_like, shape (N,)
+            Latitudes of the data points in degrees, towards the z axis.
+        distances : array_like, shape (N,)
+            Distances of the data points from the center.
+        values : array_like, shape (N,)
+            Data values at the points, which must be finite.
+        sightlines : array_like, shape (N,), optional
+            Identifier of the sightline of each point. Default is to identify sightlines by identical longitudes
+            and latitudes.
+        value_at_center : float, optional
+            Value at the center, where sightlines start (superseded on a sightline by any of its points at
+            distance 0). Default is 0.
+        extrapolator : bool, optional
+            Whether to extrapolate beyond the last point of each sightline. If False, queries beyond it and those
+            outside every triangle return nan. Default is True.
+        miss_value : float, optional
+            Value of queries whose (longitude, latitude) is outside every triangle. Default is value_at_center.
+
+        Notes
+        -----
+        Instances are called like scipy.interpolate.LinearNDInterpolator, with cartesian query points relative
+        to the center: an array of points of shape (..., 3), or one array per coordinate, returning an array of
+        shape (...). Scalar coordinates return a 0-d array, queries with non-finite coordinates return nan, and
+        a query at the center returns value_at_center.
+        """
+        longitudes, latitudes = np.asarray(longitudes, dtype=float), np.asarray(latitudes, dtype=float)
+        if not longitudes.shape == latitudes.shape == np.shape(distances) == np.shape(values) or longitudes.ndim != 1:
+            raise ValueError("longitudes, latitudes, distances and values must be 1-D arrays of the same length")
+        if not (np.all(np.isfinite(longitudes)) and np.all(np.abs(latitudes) <= 90)):
+            raise ValueError("longitudes must be finite, and latitudes within [-90, 90] degrees")
+        longitudes = (longitudes + 180.) % 360. - 180.
+        if sightlines is None:
+            sightlines = np.unique(np.c_[longitudes, latitudes], axis=0, return_inverse=True)[1].ravel()
+        self._value_at_center = value_at_center
+        self._miss_value = (value_at_center if miss_value is None else miss_value) if extrapolator else np.nan
+        self._profiles = _LinearLOSProfiles(sightlines, distances, values, value_at_center, extrapolate=extrapolator)
+        # (longitude, latitude) of each sightline (numbered as in the profiles)
+        _, first_points, numbers = np.unique(sightlines, return_index=True, return_inverse=True)
+        lonlat = np.c_[longitudes, latitudes]
+        if np.any(lonlat != lonlat[first_points][numbers.ravel()]):
+            raise ValueError("all points of a sightline must have the same longitude and latitude")
+        lonlat = lonlat[first_points]
+        # Delaunay triangulation of the sightlines in (longitude, latitude) (made in an order independent of the
+        # sightline identifiers, for ties between equivalent triangulations, e.g. of the four corners of a regular
+        # grid cell, to be broken the same way whatever these are)
+        order = np.lexsort(lonlat.T)
+        try:
+            self._triangulation = spatial.Delaunay(lonlat[order])
+        except spatial.QhullError as error:
+            raise ValueError("sightlines must include at least 3 not all aligned in (longitude, latitude)") from error
+        self._triangle_sightlines = order[self._triangulation.simplices]
+        # width of the strips of longitude in which queries are sorted before locating them in the triangulation, so
+        # that consecutive queries are close and scipy's search walks only a few triangles from one to the next
+        self._strip_width = np.median(spatial.cKDTree(lonlat).query(lonlat, k=2)[0][:,1])
+
+    def __call__(self, *args) -> NDArray:
+        xi = LinearNDInterpolatorLOSExtrapolator._query_points_from_args(args, 3)
+        query_shape = xi.shape[:-1]
+        xi = xi.reshape(-1, 3).astype(float)
+        result = np.full(xi.shape[0], np.nan)
+        distances = np.linalg.norm(xi, axis=1)
+        result[distances == 0] = self._value_at_center
+        queries = np.flatnonzero(np.isfinite(distances) & (distances > 0))
+        for chunk in np.split(queries, np.arange(self._QUERY_CHUNK_SIZE, queries.size, self._QUERY_CHUNK_SIZE)):
+            lonlat = np.c_[(np.degrees(np.arctan2(xi[chunk,1], xi[chunk,0])) + 180.) % 360. - 180.,
+                           np.degrees(np.arcsin(np.clip(xi[chunk,2] / distances[chunk], -1., 1.)))]
+            triangles, weights, found = self._locate(lonlat)
+            # (weights within rounding of 0, e.g. of the other vertices for a query along a sightline, are set to
+            # exactly 0, for those sightlines not to matter at all, even where their profile is nan)
+            weights = np.where(weights > self._BARYCENTRIC_TOLERANCE, weights, 0.)
+            weights /= weights.sum(axis=1, keepdims=True)
+            values = sum(np.where(weights[:,i] > 0, weights[:,i] * self._profiles(triangles[:,i], distances[chunk]), 0.)
+                         for i in range(3))
+            result[chunk] = np.where(found, values, self._miss_value)
+        return result.reshape(query_shape)
+
+    def _locate(self, lonlat: NDArray) -> Tuple[NDArray,NDArray,NDArray]:
+        """
+        Locates points of (longitude, latitude) in the triangulation of the sightlines.
+
+        Args:
+            lonlat (np.ndarray): Longitudes and latitudes in degrees, shape (M, 2).
+
+        Returns:
+            np.ndarray: Sightline numbers of the vertices of the triangle containing each point, shape (M, 3).
+            np.ndarray: Barycentric weights of each point in that triangle, shape (M, 3).
+            np.ndarray: Whether each point is inside a triangle, shape (M,).
+        """
+        order = np.lexsort((lonlat[:,1], np.floor(lonlat[:,0] / self._strip_width)))
+        triangles = np.empty(lonlat.shape[0], dtype=int)
+        # (a point within rounding of a triangle, e.g. exactly at a sightline on the edge of the triangulation, counts in it)
+        triangles[order] = self._triangulation.find_simplex(lonlat[order], tol=self._BARYCENTRIC_TOLERANCE)
+        found = triangles >= 0
+        transforms = self._triangulation.transform[triangles]
+        weights = np.einsum('mij,mj->mi', transforms[:,:2], lonlat - transforms[:,2])
+        weights = np.c_[weights, 1. - weights.sum(axis=1)]
+        weights[~found] = np.nan
+        return self._triangle_sightlines[triangles], weights, found
 
 if __name__ == '__main__':
     raise NotImplementedError()
