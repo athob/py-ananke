@@ -1011,8 +1011,8 @@ class LinearLOSGridInterpolatorExtrapolator:
             triangles, weights, found = self._locate(lonlat)
             # (weights within rounding of 0, e.g. of the other vertices for a query along a sightline, are set to
             # exactly 0, for those sightlines not to matter at all, even where their profile is nan)
-            weights = np.where(weights > self._BARYCENTRIC_TOLERANCE, weights, 0.)
-            weights /= weights.sum(axis=1, keepdims=True)
+            weights = np.where(found[:,np.newaxis] & (weights > self._BARYCENTRIC_TOLERANCE), weights, 0.)
+            weights[found] /= weights[found].sum(axis=1, keepdims=True)  # (queries outside every triangle keep weights 0)
             values = sum(np.where(weights[:,i] > 0, weights[:,i] * self._profiles(triangles[:,i], distances[chunk]), 0.)
                          for i in range(3))
             result[chunk] = np.where(found, values, self._miss_value)
