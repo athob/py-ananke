@@ -68,6 +68,13 @@ def __remove_description_from_quantity(quantity):
 
 @cache
 def marshall2006() -> table.Table:
+    """
+    Returns the 3D extinction map of Marshall et al. 2006 (VizieR J/A+A/453/635), as a table with one row per
+    distance bin of each sightline: its galactic longitude GLON (within [-180, 180) degrees) and latitude GLAT,
+    the distance r of the bin, the extinction ext (converted from Ks to V band), the heliocentric galactic
+    cartesian coordinates x, y, z of the bin, and the identifier sightline of its sightline (the row of the
+    catalogue it comes from).
+    """
     # voresource = pyvo.registry.search(ivoid="ivo://CDS.VizieR/J/A+A/453/635")[0]
     # marshall2006 = voresource.get_service("tap").run_sync(f'select * from "{list(voresource.get_tables().keys())[0]}"').to_qtable()
     #
@@ -78,15 +85,22 @@ def marshall2006() -> table.Table:
     )
     catalogs = v.get_catalogs('J/A+A/453/635')
     marshall2006 = table.QTable(catalogs[0])
+    # identify each sightline by its row in the catalogue
+    marshall2006['sightline'] = np.arange(len(marshall2006))
     #
     marshall2006.sort('nb')
     marshall2006 = table.vstack([
             table.vstack([
                 table.QTable({
                     k.replace(f'{i}',''): __remove_description_from_quantity(t[k])
-                    for k in ['GLON', 'GLAT', f'r{i}', f'ext{i}']})
+                    for k in ['sightline', 'GLON', 'GLAT', f'r{i}', f'ext{i}']})
                 for i in range(1,t['nb'][0]+1)])
             for t in marshall2006.group_by('nb').groups])
+    # leave out bins without a measurement, if any (bins beyond nb are never read)
+    without_measurement = np.zeros(len(marshall2006), dtype=bool)
+    for column in ('r', 'ext'):
+        without_measurement |= np.asarray(getattr(marshall2006[column], 'mask', False))
+    marshall2006 = marshall2006[~without_measurement]
     marshall2006 = table.hstack([marshall2006, table.QTable(dict(zip(['x','y','z'], coordinates.Galactic(l=marshall2006['GLON'], b=marshall2006['GLAT'], distance=marshall2006['r']).cartesian.xyz.to('kpc'))))])
     marshall2006['GLON'] = (marshall2006['GLON']+180*units.deg)%(360*units.deg)-180*units.deg
     marshall2006['ext'] /= universal_extinction_law([dict(zip(ph.available_photo_systems['padova/GAIA__0+TYCHO+2MASS'].mag_names, ph.available_photo_systems['padova/GAIA__0+TYCHO+2MASS'].effective_wavelengths))['Ks'].to('micron').value])[0]
