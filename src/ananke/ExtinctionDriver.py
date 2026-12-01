@@ -33,6 +33,7 @@ from ._default_extinction_coeff import *
 from ._constants import *
 
 if TYPE_CHECKING:
+    from astropy import table
     from .Ananke import Ananke
     import galaxia_ananke as Galaxia
 
@@ -75,12 +76,16 @@ class ExtinctionDriver:
             spherical_interpolation : bool
                 Optional, can be used to request the interpolation to be done
                 along spherical coordinates. Default is to keep interpolation
-                in cartesian coordinates.
+                in cartesian coordinates. Only applies to column densities
+                given with the particles: the map of an mw_model is always
+                interpolated along its own sightlines.
             
             no_extrapolation : bool
                 Optional, forces the interpolator to not apply an extrapolation
                 strategy. This will result in NaN extinctions out of the hull
-                of the Delaunay interpolator. Default is to extrapolate.
+                of the Delaunay interpolator, or for an mw_model, beyond the
+                last distance of its sightlines and outside of its footprint.
+                Default is to extrapolate.
             
             extinction_coeff : function [df --> dict(band: coefficient)]
                 Use to specify a function that returns extinction coefficients per
@@ -130,31 +135,42 @@ class ExtinctionDriver:
         # create a mask for the particles that are within the shell
         sel_interp = (rmin<dhel_p) & (dhel_p<rmax)
         # generate the interpolator to use to get the column densities at positions in and around the particles
-        # interpolator = utils.LinearNDInterpolatorLOSExtrapolator(np.vstack([3*[0],xhel_p[sel_interp]]),
-        #                                                          np.hstack([0,10**lognh[sel_interp]]),
-        interpolator = utils.LinearNDInterpolatorLOSExtrapolator(xhel_p[sel_interp],
-                                                                 col_nh[sel_interp],
-                                                                 spherical=spherical_interpolation,
-                                                                 extrapolator=not(no_extrapolation),
-                                                                 rescale=False)
-        calibrating_center = np.mean(xhel_p[sel_interp],axis=0)
-        interpolator(calibrating_center)
-        return interpolator
+        return utils.LinearNDInterpolatorLOSExtrapolator(xhel_p[sel_interp],
+                                                         col_nh[sel_interp],
+                                                         spherical=spherical_interpolation,
+                                                         extrapolator=not(no_extrapolation),
+                                                         rescale=False)
+
+    @classmethod
+    def _make_sightlines_column_density_interpolator(cls, sightlines_table: table.QTable,
+                                                     col_nh: NDArray,
+                                                     no_extrapolation: bool = False) -> utils.LinearLOSGridInterpolatorExtrapolator:
+        # generate the interpolator to use to get the column densities at positions along and around the sightlines of a
+        # map given as a table with one row per distance bin of each sightline (identifier, GLON, GLAT, distance r)
+        return utils.LinearLOSGridInterpolatorExtrapolator(sightlines_table['GLON'].to_value('deg'),
+                                                           sightlines_table['GLAT'].to_value('deg'),
+                                                           sightlines_table['r'].to_value('kpc'),
+                                                           col_nh,
+                                                           sightlines=np.asarray(sightlines_table['sightline']),
+                                                           extrapolator=not(no_extrapolation))
 
     @cached_property
-    def column_density_interpolator(self) -> utils.LinearNDInterpolatorLOSExtrapolator:
+    def column_density_interpolator(self) -> Union[utils.LinearNDInterpolatorLOSExtrapolator, utils.LinearLOSGridInterpolatorExtrapolator]:
         if self.mw_model is None:
             xhel_p = self.ananke.particle_positions - self.ananke.observer_position[:3]
             col_nh = 10**self.particle_column_densities
             rshell = self.ananke.universe_rshell
+            return self._make_column_density_interpolator(xhel_p, col_nh,
+                                                          rshell=rshell,
+                                                          spherical_interpolation=self.spherical_interpolation,
+                                                          no_extrapolation=self.no_extrapolation)
         elif self.mw_model == 'Marshall2006':
-            xhel_p = np.array(marshall2006()['x','y','z'].as_array().tolist())
-            col_nh = marshall2006()['ext'].value.unmasked*self.q_dust/self.total_to_selective
-            rshell = (0, np.inf)
-        return self._make_column_density_interpolator(xhel_p, col_nh,
-                                                      rshell=rshell,
-                                                      spherical_interpolation=self.spherical_interpolation,
-                                                      no_extrapolation=self.no_extrapolation)
+            extinctions = marshall2006()['ext']
+            col_nh = getattr(extinctions, 'unmasked', extinctions).value*self.q_dust/self.total_to_selective
+            return self._make_sightlines_column_density_interpolator(marshall2006(), col_nh,
+                                                                     no_extrapolation=self.no_extrapolation)
+        else:
+            raise ValueError(f"Unknown mw_model {self.mw_model!r}, the only available model is 'Marshall2006'")
 
     @staticmethod
     def _expand_and_apply_extinction_coeff(df, A0, extinction_coeff) -> Dict[str, ArrayLike]:
