@@ -811,5 +811,77 @@ class LinearNDInterpolatorLOSExtrapolator:
         return np.array(center), radius
 
 
+class _LinearLOSProfiles:
+    """
+    Piecewise linear profiles of values along a set of lines of sight (sightlines), each defined by values at
+    given distances from the center, and evaluated at many (sightline, distance) pairs at once.
+
+    Along each sightline, the profile goes linearly from value_at_center at the center to the value of its first
+    point (unless that point is at the center itself, its value then superseding value_at_center), through all
+    of its points in order of distance (in order of value for points at the same distance, making a step there),
+    and holds the value of its last point beyond it (or is nan beyond it if extrapolate is False).
+    """
+    def __init__(self, sightlines: NDArray, distances: NDArray, values: NDArray,
+                 value_at_center: float = 0., extrapolate: bool = True) -> None:
+        """
+        Args:
+            sightlines (array_like): Identifier of the sightline of each point, shape (N,). Identifiers can be of
+                                     any sortable type, and are numbered by sorted order (see sightline_ids).
+            distances (array_like): Distances of the points from the center, shape (N,).
+            values (array_like): Values at the points, shape (N,).
+            value_at_center (float, optional): Value at the center of every sightline. Default is 0.
+            extrapolate (bool, optional): Whether profiles hold their last value beyond their last point, rather
+                                          than being nan there. Default is True.
+        """
+        sightlines, distances, values = np.asarray(sightlines), np.asarray(distances, dtype=float), np.asarray(values, dtype=float)
+        if not sightlines.shape == distances.shape == values.shape or sightlines.ndim != 1:
+            raise ValueError("sightlines, distances and values must be 1-D arrays of the same length")
+        if not (np.all(np.isfinite(distances)) and np.all(distances >= 0) and np.all(np.isfinite(values))):
+            raise ValueError("distances must be finite and non-negative, and values finite")
+        self.sightline_ids, numbers = np.unique(sightlines, return_inverse=True)
+        numbers = numbers.ravel()
+        self._extrapolate = extrapolate
+        # start every sightline at the center, unless it already has a point there
+        starts_at_center = np.zeros(self.sightline_ids.size, dtype=bool)
+        starts_at_center[numbers[distances == 0]] = True
+        missing_center = np.flatnonzero(~starts_at_center)
+        numbers = np.append(numbers, missing_center)
+        distances = np.append(distances, np.zeros(missing_center.size))
+        values = np.append(values, np.full(missing_center.size, value_at_center, dtype=float))
+        # all points sorted by sightline, then distance (then value, for points at the same distance)
+        order = np.lexsort((values, distances, numbers))
+        self._numbers, self._distances, self._values = numbers[order], distances[order], values[order]
+        self._starts = np.searchsorted(self._numbers, np.arange(self.sightline_ids.size + 1))
+        # a single sorted key over all sightlines: distances shifted by a span larger than any distance per sightline
+        self._span = 2. * self._distances.max() + 1.
+        self._keys = self._numbers * self._span + self._distances
+
+    def __call__(self, sightline_numbers: NDArray, distances: NDArray) -> NDArray:
+        """
+        Evaluates the profiles of the given sightlines at the given distances.
+
+        Args:
+            sightline_numbers (array_like): Numbers of the sightlines, i.e. indices into sightline_ids, shape (M,).
+            distances (array_like): Non-negative distances at which to evaluate them, shape (M,).
+
+        Returns:
+            np.ndarray: Values of the profiles, shape (M,).
+        """
+        sightline_numbers, distances = np.asarray(sightline_numbers), np.asarray(distances, dtype=float)
+        first, last = self._starts[sightline_numbers], self._starts[sightline_numbers+1] - 1
+        # index of the first point of the sightline beyond the distance, at most its last point
+        upper = np.clip(np.searchsorted(self._keys, sightline_numbers * self._span + distances, side='right'), first + 1, last)
+        lower = np.maximum(upper - 1, first)  # (a sightline with its center point only has a single point)
+        upper = np.maximum(upper, lower)
+        with np.errstate(divide='ignore', invalid='ignore'):
+            weights = np.clip((distances - self._distances[lower]) / (self._distances[upper] - self._distances[lower]), 0., 1.)
+        weights[~np.isfinite(weights)] = 1.  # (points at the same distance, or a single point)
+        result = (1. - weights) * self._values[lower] + weights * self._values[upper]
+        # beyond the last point: hold its value, or nan
+        beyond = distances > self._distances[last]
+        result[beyond] = self._values[last[beyond]] if self._extrapolate else np.nan
+        return result
+
+
 if __name__ == '__main__':
     raise NotImplementedError()
