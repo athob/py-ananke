@@ -121,11 +121,15 @@ def clipped_arccos(x: Union[float,NDArray]) -> Union[float,NDArray]:
     absolute value by a few ulps due to rounding, for which numpy.arccos
     would return nan instead of the angle.
 
-    Args:
-        x (float or np.ndarray): The cosine value(s).
+    Parameters
+    ----------
+    x : float or np.ndarray
+        The cosine value(s).
 
-    Returns:
-        float or np.ndarray: The corresponding angle(s) in radians.
+    Returns
+    -------
+    float or np.ndarray
+        The corresponding angle(s) in radians.
     """
     return np.arccos(np.clip(x, -1., 1.))
 
@@ -343,12 +347,17 @@ class LinearNDInterpolatorLOSExtrapolator:
         rows of ndim coordinates), or as one array per coordinate, broadcast together and stacked
         along a last axis.
 
-        Args:
-            args (tuple): Positional arguments given to __call__.
-            ndim (int): Number of coordinates of a point.
+        Parameters
+        ----------
+        args : tuple
+            Positional arguments given to __call__.
+        ndim : int
+            Number of coordinates of a point.
 
-        Returns:
-            np.ndarray: Query points, shape (..., ndim).
+        Returns
+        -------
+        np.ndarray
+            Query points, shape (..., ndim).
         """
         points = args[0] if len(args) == 1 else args
         if isinstance(points, tuple):  # one array per coordinate
@@ -360,12 +369,17 @@ class LinearNDInterpolatorLOSExtrapolator:
         """
         Groups the lines of sight of the given queries by cells of longitude and latitude.
 
-        Args:
-            queries (np.ndarray): Query points, shape (N, 3).
-            directions (np.ndarray): Directions of their lines of sight, shape (N, 3).
+        Parameters
+        ----------
+        queries : np.ndarray
+            Query points, shape (N, 3).
+        directions : np.ndarray
+            Directions of their lines of sight, shape (N, 3).
 
-        Returns:
-            list of np.ndarray: Indices of the queries in each group.
+        Returns
+        -------
+        list of np.ndarray
+            Indices of the queries in each group.
         """
         # longitudes and latitudes of the lines of sight, in degrees
         lonlat = (queries[:,1:]
@@ -386,14 +400,21 @@ class LinearNDInterpolatorLOSExtrapolator:
         points land on the same spot, the value of the farthest one is kept, and spots already holding a data
         point are left as they are, as are the points just below the hull, already well represented there.
 
-        Args:
-            points (np.ndarray): Data points completed with the center points, shape (N, 3).
-            values (np.ndarray): Corresponding values, shape (N,).
+        Parameters
+        ----------
+        points : np.ndarray
+            Data points completed with the center points, shape (N, 3).
+        values : np.ndarray
+            Corresponding values, shape (N,).
 
-        Returns:
-            np.ndarray: Points completed with those on the hull, shape (M, 3).
-            np.ndarray: Corresponding values, shape (M,).
-            np.ndarray: Hull faces on which the added points lie, shape (M-N,).
+        Returns
+        -------
+        np.ndarray
+            Points completed with those on the hull, shape (M, 3).
+        np.ndarray
+            Corresponding values, shape (M,).
+        np.ndarray
+            Hull faces on which the added points lie, shape (M-N,).
         """
         # distances from the center and unit directions of the lines of sight through the points
         if self._spherical:
@@ -430,13 +451,19 @@ class LinearNDInterpolatorLOSExtrapolator:
         Finds the planes among the given ones that each point lies in (within the hull plane tolerance), a point on
         an edge or a corner of the hull lying in several of them, processing the points in chunks.
 
-        Args:
-            points (np.ndarray): Points, shape (M, 3).
-            planes (np.ndarray): Plane equations [normal, offset], shape (P, 4).
+        Parameters
+        ----------
+        points : np.ndarray
+            Points, shape (M, 3).
+        planes : np.ndarray
+            Plane equations [normal, offset], shape (P, 4).
 
-        Returns:
-            np.ndarray: Index of the point of each (point, plane) pair found, shape (K,).
-            np.ndarray: Index of the plane of each pair, shape (K,).
+        Returns
+        -------
+        np.ndarray
+            Index of the point of each (point, plane) pair found, shape (K,).
+        np.ndarray
+            Index of the plane of each pair, shape (K,).
         """
         found_points, found_planes = [], []
         chunk_size = max(1, self._LOS_CHUNK_MAX_ELEMENTS // planes.shape[0])
@@ -452,14 +479,20 @@ class LinearNDInterpolatorLOSExtrapolator:
         Returns the linear interpolator within a plane of hull faces, over the points of the triangulation boundary
         lying in it, set in 2D coordinates of that plane (built on first use, and kept for later ones).
 
-        Args:
-            plane (int): Index of the plane.
+        Parameters
+        ----------
+        plane : int
+            Index of the plane.
 
-        Returns:
-            scipy.interpolate.LinearNDInterpolator or None: Interpolator in plane coordinates (None if the points
-                                                              of the plane cannot be triangulated).
-            np.ndarray: Origin of the plane coordinates, shape (3,).
-            np.ndarray: Unit vectors of the plane coordinates, shape (2, 3).
+        Returns
+        -------
+        scipy.interpolate.LinearNDInterpolator or None
+            Interpolator in plane coordinates (None if the points
+            of the plane cannot be triangulated).
+        np.ndarray
+            Origin of the plane coordinates, shape (3,).
+        np.ndarray
+            Unit vectors of the plane coordinates, shape (2, 3).
         """
         if plane not in self._hull_plane_interpolators:
             indices = self._hull_plane_points[self._hull_plane_starts[plane]:self._hull_plane_starts[plane+1]]
@@ -483,12 +516,17 @@ class LinearNDInterpolatorLOSExtrapolator:
         its boundary. Points within rounding of a triangle of their plane, e.g. on an edge between two planes,
         count as inside it.
 
-        Args:
-            exits (np.ndarray): Points on the hull, shape (N, 3).
-            exit_faces (np.ndarray): Indices of the hull faces they are on, shape (N,).
+        Parameters
+        ----------
+        exits : np.ndarray
+            Points on the hull, shape (N, 3).
+        exit_faces : np.ndarray
+            Indices of the hull faces they are on, shape (N,).
 
-        Returns:
-            np.ndarray: Interpolated values, nan where a point is outside of the triangles of its plane, shape (N,).
+        Returns
+        -------
+        np.ndarray
+            Interpolated values, nan where a point is outside of the triangles of its plane, shape (N,).
         """
         values = np.full(exits.shape[0], np.nan)
         planes = self._hull_face_planes[exit_faces]
@@ -521,16 +559,24 @@ class LinearNDInterpolatorLOSExtrapolator:
         neighboring lines of sight is likely to cross, and processing each group in chunks that bound
         the size of the intermediate arrays.
 
-        Args:
-            queries (np.ndarray): Query points, shape (N, 3).
-            origins (np.ndarray or None): Starting points of their lines of sight, shape (N, 3), or None if all
-                                          start at the origin of coordinates.
-            directions (np.ndarray): Directions of their lines of sight, shape (N, 3).
+        Parameters
+        ----------
+        queries : np.ndarray
+            Query points, shape (N, 3).
+        origins : np.ndarray or None
+            Starting points of their lines of sight, shape (N, 3), or None if all
+            start at the origin of coordinates.
+        directions : np.ndarray
+            Directions of their lines of sight, shape (N, 3).
 
-        Returns:
-            np.ndarray: Alpha at which each line of sight exits the hull, shape (N,).
-            np.ndarray: Whether each line of sight reaches the hull at all, shape (N,).
-            np.ndarray: Index of the hull face through which each line of sight exits, shape (N,).
+        Returns
+        -------
+        np.ndarray
+            Alpha at which each line of sight exits the hull, shape (N,).
+        np.ndarray
+            Whether each line of sight reaches the hull at all, shape (N,).
+        np.ndarray
+            Index of the hull face through which each line of sight exits, shape (N,).
         """
         alpha_exit = np.empty(queries.shape[0])
         reaches_hull = np.empty(queries.shape[0], dtype=bool)
@@ -555,16 +601,24 @@ class LinearNDInterpolatorLOSExtrapolator:
         Only a subset of faces may be used, as long as it includes the faces through which lines of
         sight enter and exit the hull, as well as those touching their origins.
 
-        Args:
-            origins (np.ndarray or None): Starting points of the lines of sight, shape (N, 3), or None if all start
-                                          at the origin of coordinates.
-            directions (np.ndarray): Directions of the lines of sight, shape (N, 3).
-            faces (np.ndarray): Boolean mask of the hull faces to use, shape (F,).
+        Parameters
+        ----------
+        origins : np.ndarray or None
+            Starting points of the lines of sight, shape (N, 3), or None if all start
+            at the origin of coordinates.
+        directions : np.ndarray
+            Directions of the lines of sight, shape (N, 3).
+        faces : np.ndarray
+            Boolean mask of the hull faces to use, shape (F,).
 
-        Returns:
-            np.ndarray: Alpha at which each line of sight exits the hull, shape (N,).
-            np.ndarray: Whether each line of sight reaches the hull at all, shape (N,).
-            np.ndarray: Index of the hull face through which each line of sight exits, shape (N,).
+        Returns
+        -------
+        np.ndarray
+            Alpha at which each line of sight exits the hull, shape (N,).
+        np.ndarray
+            Whether each line of sight reaches the hull at all, shape (N,).
+        np.ndarray
+            Index of the hull face through which each line of sight exits, shape (N,).
         """
         equations = self._convex_hull.equations[faces]
         normals, offsets = equations[:,:-1], equations[:,-1]
@@ -615,15 +669,23 @@ class LinearNDInterpolatorLOSExtrapolator:
         exactly its footprint in longitude and latitude, and lines of sight outside of it miss the hull.
         Data points already at the center are kept, their values superseding value_at_center there.
 
-        Args:
-            points (np.ndarray): Data points, shape (N, 3), as [r, lon, lat] if spherical.
-            values (np.ndarray): Data values, shape (N,).
-            value_at_center (float): Value of the added center points.
-            spherical (bool): Whether points are spherical coordinates [r, lon, lat] rather than cartesian.
+        Parameters
+        ----------
+        points : np.ndarray
+            Data points, shape (N, 3), as [r, lon, lat] if spherical.
+        values : np.ndarray
+            Data values, shape (N,).
+        value_at_center : float
+            Value of the added center points.
+        spherical : bool
+            Whether points are spherical coordinates [r, lon, lat] rather than cartesian.
 
-        Returns:
-            np.ndarray: Completed points, the added center points first, shape (M, 3).
-            np.ndarray: Corresponding values, shape (M,).
+        Returns
+        -------
+        np.ndarray
+            Completed points, the added center points first, shape (M, 3).
+        np.ndarray
+            Corresponding values, shape (M,).
         """
         if not spherical:
             # add the center (origin), unless the data already has it, in which case its value supersedes value_at_center
@@ -650,11 +712,15 @@ class LinearNDInterpolatorLOSExtrapolator:
         Determines the longitude offset that moves the seam at lon=+-180 to the middle of the largest gap
         between the given longitudes, going around the full circle.
 
-        Args:
-            longitudes (np.ndarray): Longitudes in degrees within [-180, 180), shape (N,).
+        Parameters
+        ----------
+        longitudes : np.ndarray
+            Longitudes in degrees within [-180, 180), shape (N,).
 
-        Returns:
-            float: Longitude offset in degrees, to be subtracted from longitudes.
+        Returns
+        -------
+        float
+            Longitude offset in degrees, to be subtracted from longitudes.
         """
         longitudes = np.unique(longitudes)
         gaps = np.diff(np.append(longitudes, longitudes[0] + 360.))
@@ -669,14 +735,20 @@ class LinearNDInterpolatorLOSExtrapolator:
         the interpolation joins both sides. The margin is a few times the typical spacing between
         neighboring data points in longitude and latitude, and a gap counts as significant if wider.
 
-        Args:
-            points (np.ndarray): Spherical coordinates [r, lon, lat] of the data, the seam being in the
-                                 largest gap between their longitudes, shape (N, 3).
-            values (np.ndarray): Data values, shape (N,).
+        Parameters
+        ----------
+        points : np.ndarray
+            Spherical coordinates [r, lon, lat] of the data, the seam being in the
+            largest gap between their longitudes, shape (N, 3).
+        values : np.ndarray
+            Data values, shape (N,).
 
-        Returns:
-            np.ndarray: Points completed with their duplicates, shape (M, 3).
-            np.ndarray: Corresponding values, shape (M,).
+        Returns
+        -------
+        np.ndarray
+            Points completed with their duplicates, shape (M, 3).
+        np.ndarray
+            Corresponding values, shape (M,).
         """
         lonlat = np.unique(points[:,1:], axis=0)  # (several points may share a line of sight)
         if lonlat.shape[0] < 2:
@@ -695,12 +767,17 @@ class LinearNDInterpolatorLOSExtrapolator:
         Subtracts an offset from the longitudes of spherical coordinates [r, lon, lat], wrapping the
         result back into [-180, 180) degrees.
 
-        Args:
-            points (np.ndarray): Spherical coordinates [r, lon, lat], shape (N, 3).
-            offset (float): Longitude offset in degrees.
+        Parameters
+        ----------
+        points : np.ndarray
+            Spherical coordinates [r, lon, lat], shape (N, 3).
+        offset : float
+            Longitude offset in degrees.
 
-        Returns:
-            np.ndarray: Spherical coordinates with rotated longitudes, shape (N, 3).
+        Returns
+        -------
+        np.ndarray
+            Spherical coordinates with rotated longitudes, shape (N, 3).
         """
         rotated = points.copy()
         rotated[:,1] = (points[:,1] - offset + 180.) % 360. - 180.
@@ -712,11 +789,15 @@ class LinearNDInterpolatorLOSExtrapolator:
         Converts cartesian points to spherical coordinates [r, lon, lat], with longitude in [-180, 180)
         and latitude in [-90, 90] degrees.
 
-        Args:
-            points (np.ndarray): Cartesian points, shape (N, 3).
+        Parameters
+        ----------
+        points : np.ndarray
+            Cartesian points, shape (N, 3).
 
-        Returns:
-            np.ndarray: Spherical coordinates [r, lon, lat] of the points, shape (N, 3).
+        Returns
+        -------
+        np.ndarray
+            Spherical coordinates [r, lon, lat] of the points, shape (N, 3).
         """
         r,lat,lon = coordinates.cartesian_to_spherical(*tuple(points.T))
         return np.array([
@@ -745,12 +826,17 @@ class LinearNDInterpolatorLOSExtrapolator:
         at a fraction of the cost of optimizing the axis. Falls back to the whole sky (half-angle pi)
         when the directions average out to no particular one.
 
-        Args:
-            points (np.ndarray): Points whose directions from the origin the cone must contain, shape (N, 3).
+        Parameters
+        ----------
+        points : np.ndarray
+            Points whose directions from the origin the cone must contain, shape (N, 3).
 
-        Returns:
-            np.ndarray: Unit vector of the cone axis, shape (3,).
-            float: Half-angle of the cone in radians.
+        Returns
+        -------
+        np.ndarray
+            Unit vector of the cone axis, shape (3,).
+        float
+            Half-angle of the cone in radians.
         """
         unit_vectors = points / np.linalg.norm(points, axis=1)[:, np.newaxis]
         cone_axis = np.mean(unit_vectors, axis=0)
@@ -792,14 +878,20 @@ class _LinearLOSProfiles:
     def __init__(self, sightlines: NDArray, distances: NDArray, values: NDArray,
                  value_at_center: float = 0., extrapolate: bool = True) -> None:
         """
-        Args:
-            sightlines (array_like): Identifier of the sightline of each point, shape (N,). Identifiers can be of
-                                     any sortable type, and are numbered by sorted order (see sightline_ids).
-            distances (array_like): Distances of the points from the center, shape (N,).
-            values (array_like): Values at the points, shape (N,).
-            value_at_center (float, optional): Value at the center of every sightline. Default is 0.
-            extrapolate (bool, optional): Whether profiles hold their last value beyond their last point, rather
-                                          than being nan there. Default is True.
+        Parameters
+        ----------
+        sightlines : array_like
+            Identifier of the sightline of each point, shape (N,). Identifiers can be of
+            any sortable type, and are numbered by sorted order (see sightline_ids).
+        distances : array_like
+            Distances of the points from the center, shape (N,).
+        values : array_like
+            Values at the points, shape (N,).
+        value_at_center : float, optional
+            Value at the center of every sightline. Default is 0.
+        extrapolate : bool, optional
+            Whether profiles hold their last value beyond their last point, rather
+            than being nan there. Default is True.
         """
         sightlines, distances, values = np.asarray(sightlines), np.asarray(distances, dtype=float), np.asarray(values, dtype=float)
         if not sightlines.shape == distances.shape == values.shape or sightlines.ndim != 1:
@@ -828,12 +920,17 @@ class _LinearLOSProfiles:
         """
         Evaluates the profiles of the given sightlines at the given distances.
 
-        Args:
-            sightline_numbers (array_like): Numbers of the sightlines, i.e. indices into sightline_ids, shape (M,).
-            distances (array_like): Non-negative distances at which to evaluate them, shape (M,).
+        Parameters
+        ----------
+        sightline_numbers : array_like
+            Numbers of the sightlines, i.e. indices into sightline_ids, shape (M,).
+        distances : array_like
+            Non-negative distances at which to evaluate them, shape (M,).
 
-        Returns:
-            np.ndarray: Values of the profiles, shape (M,).
+        Returns
+        -------
+        np.ndarray
+            Values of the profiles, shape (M,).
         """
         sightline_numbers, distances = np.asarray(sightline_numbers), np.asarray(distances, dtype=float)
         first, last = self._starts[sightline_numbers], self._starts[sightline_numbers+1] - 1
@@ -1000,14 +1097,20 @@ class LinearLOSGridInterpolatorExtrapolator:
         is the case of all-sky maps, copies the sightlines within that margin of the seam on its other side
         (lon -/+ 360).
 
-        Args:
-            lonlat (np.ndarray): Longitudes within [-180, 180) and latitudes of the sightlines in degrees, the seam
-                                 being in the largest gap between their longitudes, shape (N, 2).
-            margin (float): Width of the margin in degrees.
+        Parameters
+        ----------
+        lonlat : np.ndarray
+            Longitudes within [-180, 180) and latitudes of the sightlines in degrees, the seam
+            being in the largest gap between their longitudes, shape (N, 2).
+        margin : float
+            Width of the margin in degrees.
 
-        Returns:
-            np.ndarray: Longitudes and latitudes of the sightlines followed by those of their copies, shape (M, 2).
-            np.ndarray: Number of the sightline of each of these, shape (M,).
+        Returns
+        -------
+        np.ndarray
+            Longitudes and latitudes of the sightlines followed by those of their copies, shape (M, 2).
+        np.ndarray
+            Number of the sightline of each of these, shape (M,).
         """
         sightlines = np.arange(lonlat.shape[0])
         if 360. + lonlat[:,0].min() - lonlat[:,0].max() >= margin:  # gap at the seam
@@ -1020,13 +1123,19 @@ class LinearLOSGridInterpolatorExtrapolator:
         """
         Locates points of (longitude, latitude) in the triangulation of the sightlines.
 
-        Args:
-            lonlat (np.ndarray): Longitudes and latitudes in degrees, shape (M, 2).
+        Parameters
+        ----------
+        lonlat : np.ndarray
+            Longitudes and latitudes in degrees, shape (M, 2).
 
-        Returns:
-            np.ndarray: Sightline numbers of the vertices of the triangle containing each point, shape (M, 3).
-            np.ndarray: Barycentric weights of each point in that triangle, shape (M, 3).
-            np.ndarray: Whether each point is inside a triangle of the footprint, shape (M,).
+        Returns
+        -------
+        np.ndarray
+            Sightline numbers of the vertices of the triangle containing each point, shape (M, 3).
+        np.ndarray
+            Barycentric weights of each point in that triangle, shape (M, 3).
+        np.ndarray
+            Whether each point is inside a triangle of the footprint, shape (M,).
         """
         order = np.lexsort((lonlat[:,1], np.floor(lonlat[:,0] / self._strip_width)))
         triangles = np.empty(lonlat.shape[0], dtype=int)
