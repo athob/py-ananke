@@ -260,6 +260,12 @@ class LinearNDInterpolatorLOSExtrapolator:
         # a first call makes scipy compute and cache the barycentric transforms of the triangulation now, rather
         # than during the first actual query (which can take seconds for large data)
         self.linear_interpolator(np.mean(points, axis=0))
+        # origin and size of the cells in which queries are sorted before scipy locates them in the triangulation (about
+        # the typical spacing between its points), so that consecutive queries are close and its search walks only a
+        # few simplices from one to the next
+        triangulated = self.linear_interpolator.tri.points
+        self._query_cells_origin = triangulated.min(axis=0)
+        self._query_cells_size = (np.prod(np.ptp(triangulated, axis=0)) / triangulated.shape[0]) ** (1. / triangulated.shape[1])
         # values on the hull are interpolated within each plane of its faces (coplanar faces sharing the same equation),
         # from the points of the triangulation boundary lying in that plane
         self._hull_planes, self._hull_face_planes = np.unique(self._convex_hull.equations, axis=0, return_inverse=True)
@@ -308,7 +314,7 @@ class LinearNDInterpolatorLOSExtrapolator:
         if self._spherical:  # if spherical, transform xi coordinates to [radius, lon, lat], with longitudes rotated as the data
             xi = self._rotate_longitudes(self._convert_cartesian_points_to_spherical(xi), self._longitude_offset)
         if not self._extrapolator:
-            return self.linear_interpolator(xi).reshape(query_shape)
+            return self._interpolate_in_spatial_order(xi).reshape(query_shape)
         # queries with non-finite coordinates are left as nan
         t = np.full(xi.shape[0], np.nan)
         finite = np.flatnonzero(np.all(np.isfinite(xi), axis=-1))
@@ -329,7 +335,7 @@ class LinearNDInterpolatorLOSExtrapolator:
         # the boundary may still fall outside by rounding, and are then treated as beyond it)
         values = np.full(queries.shape[0], self._miss_value, dtype=float)
         inside = (distances == 0) | (reaches_hull & (distances <= alphas))
-        values[inside] = self.linear_interpolator(queries[inside])
+        values[inside] = self._interpolate_in_spatial_order(queries[inside])
         inside[inside] = ~np.isnan(values[inside])
         # queries beyond it take the value where their LOS exits it (those whose LOS do not reach it keep miss_value)
         beyond = reaches_hull & ~inside
@@ -339,6 +345,28 @@ class LinearNDInterpolatorLOSExtrapolator:
         t[finite] = values
         return t.reshape(query_shape)
     
+    def _interpolate_in_spatial_order(self, points: NDArray) -> NDArray:
+        """
+        Interpolates linearly at the given points, passing them to scipy sorted by cells of about the typical
+        spacing of the triangulation: its search for the simplex containing each point starts from the one found for
+        the previous point, so that it is much faster for points close to each other.
+
+        Parameters
+        ----------
+        points : np.ndarray
+            Points, shape (N, ndim).
+
+        Returns
+        -------
+        np.ndarray
+            Interpolated values, shape (N,).
+        """
+        cells = np.nan_to_num(np.floor((points - self._query_cells_origin) / self._query_cells_size), nan=0., posinf=0., neginf=0.)
+        order = np.lexsort(cells.T[::-1])
+        values = np.empty(points.shape[0])
+        values[order] = self.linear_interpolator(points[order]).reshape(points.shape[0])
+        return values
+
     @staticmethod
     def _query_points_from_args(args: tuple, ndim: int) -> NDArray:
         """
