@@ -134,6 +134,8 @@ class LinearNDInterpolatorLOSExtrapolator:
     # margin added to the prefilter overlap tests: lines of sight exactly through a hull vertex lie exactly on the
     # circumcone (or circumcircle) of each adjacent face, which rounding could otherwise exclude altogether
     _PREFILTER_MARGIN: float = 1e-9
+    # margin below which a point counts as inside a triangle of a hull plane, in barycentric coordinates
+    _BARYCENTRIC_TOLERANCE: float = 1e-9
     # distance from a hull face plane, relative to the extent of the hull, below which a point is considered on it
     _HULL_PLANE_RELATIVE_TOLERANCE: float = 1e-12
     # lines of sight are clipped against the hull in groups within cells of longitude and latitude of this size
@@ -330,14 +332,6 @@ class LinearNDInterpolatorLOSExtrapolator:
         if beyond.any():
             exits = alphas[beyond,np.newaxis] * directions[beyond] + (0. if origins is None else origins[beyond])
             values[beyond] = self._interpolate_on_hull_planes(exits, exit_faces[beyond])
-            # where an exit point falls just outside of its plane interpolator (if ever), fall back to the linear interpolator,
-            # stepping back along the LOS to the first representable point where it returns a value
-            exit_is_nan = np.zeros_like(beyond)
-            exit_is_nan[beyond] = np.isnan(values[beyond])
-            if exit_is_nan.any():
-                _, values[exit_is_nan] = self._step_back_inside_hull(
-                    alphas[exit_is_nan], directions[exit_is_nan],
-                    np.zeros((np.count_nonzero(exit_is_nan), 3)) if origins is None else origins[exit_is_nan])
         t[finite] = values
         return t.reshape(query_shape)
     
@@ -486,23 +480,38 @@ class LinearNDInterpolatorLOSExtrapolator:
         """
         Interpolates at points on the hull within the plane of the hull face each lies on: the value the linear
         interpolator gives there, without locating the points in the whole triangulation, which is slow next to
-        its boundary.
+        its boundary. Points within rounding of a triangle of their plane, e.g. on an edge between two planes,
+        count as inside it.
 
         Args:
             exits (np.ndarray): Points on the hull, shape (N, 3).
             exit_faces (np.ndarray): Indices of the hull faces they are on, shape (N,).
 
         Returns:
-            np.ndarray: Interpolated values, nan where a point falls outside of its plane interpolator, shape (N,).
+            np.ndarray: Interpolated values, nan where a point is outside of the triangles of its plane, shape (N,).
         """
         values = np.full(exits.shape[0], np.nan)
         planes = self._hull_face_planes[exit_faces]
         order = np.argsort(planes, kind='stable')
         for group in np.split(order, np.flatnonzero(np.diff(planes[order])) + 1):
-            if group.size:
-                interpolator, origin, axes = self._hull_plane_interpolator(planes[group[0]])
-                if interpolator is not None:
-                    values[group] = interpolator((exits[group] - origin) @ axes.T)
+            if group.size == 0:
+                continue
+            interpolator, origin, axes = self._hull_plane_interpolator(planes[group[0]])
+            if interpolator is None:
+                continue
+            coordinates = (exits[group] - origin) @ axes.T
+            group_values = interpolator(coordinates)
+            # the few points that rounding leaves just outside of the triangles of their plane (e.g. exactly on an edge
+            # between two planes) are located again with a tolerance, and interpolated with their barycentric weights
+            missed = np.flatnonzero(np.isnan(group_values))
+            if missed.size:
+                triangles = interpolator.tri.find_simplex(coordinates[missed], tol=self._BARYCENTRIC_TOLERANCE)
+                missed, triangles = missed[triangles >= 0], triangles[triangles >= 0]
+                transforms = interpolator.tri.transform[triangles]
+                weights = np.einsum('mij,mj->mi', transforms[:,:2], coordinates[missed] - transforms[:,2])
+                weights = np.c_[weights, 1. - weights.sum(axis=1)]
+                group_values[missed] = np.einsum('mi,mi->m', weights, interpolator.values.ravel()[interpolator.tri.simplices[triangles]])
+            values[group] = group_values
         return values
 
     def _clip_lines_of_sight_by_groups(self, queries: NDArray, origins: Optional[NDArray], directions: NDArray) -> Tuple[NDArray, NDArray, NDArray]:
@@ -578,47 +587,6 @@ class LinearNDInterpolatorLOSExtrapolator:
         parallel_outside = np.any((denominators[:,faces_outside] == 0) & (numerators[:,faces_outside] < 0), axis=1)
         reaches_hull = (alpha_enter <= alpha_exit) & (alpha_exit > 0) & np.isfinite(alpha_exit) & ~parallel_outside
         return alpha_exit, reaches_hull, exit_face
-
-    def _step_back_inside_hull(self, alphas: NDArray, directions: NDArray, origins: NDArray) -> Tuple[NDArray, NDArray]:
-        """
-        Steps exit points origins + alphas*directions, found just outside the hull due to machine
-        precision, back along their lines of sight to the largest representable alphas for which the
-        linear interpolator returns a value. As consecutive positive floats have consecutive integer
-        representations, this searches the number of steps (ulps) to move back: exponentially to
-        bracket it, then by bisection, which only takes a few interpolator calls.
-
-        Args:
-            alphas (np.ndarray): Positive alphas of the exit points, shape (N,).
-            directions (np.ndarray): Directions of the lines of sight, shape (N, 3).
-            origins (np.ndarray): Starting points of the lines of sight, shape (N, 3).
-
-        Returns:
-            np.ndarray: Stepped back alphas, shape (N,).
-            np.ndarray: Linear interpolator values at the corresponding points, shape (N,).
-        """
-        alphas_as_int = np.ascontiguousarray(alphas, dtype=np.float64).view(np.int64)
-        def interpolate_stepped_back(ulps: NDArray, mask: NDArray) -> NDArray:
-            stepped_alphas = np.maximum(alphas_as_int[mask] - ulps, 0).view(np.float64)
-            return self.linear_interpolator(stepped_alphas[:,np.newaxis]*directions[mask] + origins[mask])
-        # bracket the number of ulps between one still outside (lower) and one inside (upper) the hull,
-        # doubling the upper one until inside, or until alpha reaches 0 (upper == alphas_as_int)
-        lower = np.zeros_like(alphas_as_int)
-        upper = np.ones_like(alphas_as_int)
-        values = interpolate_stepped_back(upper, np.ones(alphas.shape, dtype=bool))
-        while (doubling := np.isnan(values) & (upper < alphas_as_int)).any():  # at most 63 iterations
-            lower[doubling] = upper[doubling]
-            upper[doubling] += np.minimum(upper[doubling], alphas_as_int[doubling] - upper[doubling])
-            values[doubling] = interpolate_stepped_back(upper[doubling], doubling)
-        # narrow the bracket down to consecutive floats by bisection
-        while (bisecting := ~np.isnan(values) & (upper - lower > 1)).any():  # at most 63 iterations
-            middle = (lower[bisecting] + upper[bisecting]) // 2
-            middle_values = interpolate_stepped_back(middle, bisecting)
-            middle_is_inside = ~np.isnan(middle_values)
-            indices = np.flatnonzero(bisecting)
-            upper[indices[middle_is_inside]] = middle[middle_is_inside]
-            values[indices[middle_is_inside]] = middle_values[middle_is_inside]
-            lower[indices[~middle_is_inside]] = middle[~middle_is_inside]
-        return np.maximum(alphas_as_int - upper, 0).view(np.float64), values
 
     def _mask_hull_faces_likely_to_interest(self, data_vectors: NDArray) -> NDArray:
         return self._likely_to_interest(data_vectors, *(self.__hull_circumcone if not self._spherical else self.__hull_circumcircle))
