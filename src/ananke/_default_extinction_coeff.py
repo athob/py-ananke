@@ -103,7 +103,7 @@ def marshall2006() -> table.Table:
     marshall2006 = marshall2006[~without_measurement]
     marshall2006 = table.hstack([marshall2006, table.QTable(dict(zip(['x','y','z'], coordinates.Galactic(l=marshall2006['GLON'], b=marshall2006['GLAT'], distance=marshall2006['r']).cartesian.xyz.to('kpc'))))])
     marshall2006['GLON'] = (marshall2006['GLON']+180*units.deg)%(360*units.deg)-180*units.deg
-    marshall2006['ext'] /= universal_extinction_law([dict(zip(ph.available_photo_systems['padova/GAIA__0+TYCHO+2MASS'].mag_names, ph.available_photo_systems['padova/GAIA__0+TYCHO+2MASS'].effective_wavelengths))['Ks'].to('micron').value])[0]
+    marshall2006['ext'] /= universal_extinction_law([dict(zip(ph.available_photo_systems['padova/2MASS+Spitzer+WISE'].mag_names, ph.available_photo_systems['padova/2MASS+Spitzer+WISE'].effective_wavelengths))['Ks'].to('micron').value])[0]
     return marshall2006
 
 
