@@ -156,7 +156,7 @@ class LinearNDInterpolatorLOSExtrapolator:
     # ... and minimum depth below the hull along its line of sight, relative to the distance of the hull there
     _OUTER_POINT_MIN_RELATIVE_DEPTH: float = 0.01
 
-    def __init__(self, points: NDArray, values: NDArray, value_at_center: float = 0., spherical: bool = False, extrapolator: bool = True, miss_value: Optional[float] = None, **kwargs):
+    def __init__(self, points: NDArray, values: NDArray, value_at_center: float = 0., spherical: bool = False, extrapolator: bool = True, miss_value: Optional[float] = None, angular_scale: Optional[float] = None, **kwargs):
         """
         Linear interpolation over the convex hull of the points, with line-of-sight extrapolation
         outside of it: a query outside the hull takes the interpolated value where its line of sight,
@@ -190,6 +190,10 @@ class LinearNDInterpolatorLOSExtrapolator:
             with scipy.interpolate.LinearNDInterpolator. Default is True.
         miss_value : float, optional
             Value of queries whose line of sight does not reach the hull. Default is value_at_center.
+        angular_scale : float, optional
+            With spherical=True, distance that one degree of longitude or latitude counts for in the triangulation,
+            so that it weighs angles and distances alike. Default is the arc length of one degree at the median
+            distance of the data points (1 counts degrees as distance units).
         **kwargs
             Passed to scipy.interpolate.LinearNDInterpolator, except for rescale=True and a fill_value
             other than nan, which extrapolation does not support.
@@ -213,6 +217,8 @@ class LinearNDInterpolatorLOSExtrapolator:
             if not np.isnan(kwargs.get('fill_value', np.nan)):
                 raise ValueError("fill_value must be nan (the default) when extrapolator=True")
         self._spherical: bool = spherical
+        if angular_scale is not None and not spherical:
+            raise ValueError("angular_scale only applies with spherical=True")
         self._extrapolator: bool = extrapolator
         # value returned when a line-of-sight does not reach the hull (defaults to the value at the center)
         self._miss_value: float = value_at_center if miss_value is None else miss_value
@@ -235,6 +241,11 @@ class LinearNDInterpolatorLOSExtrapolator:
             points = self._rotate_longitudes(points, self._longitude_offset)
             # if the data has no such gap (e.g. all-sky data), join both sides of the seam across it
             points, values = self._duplicate_across_longitude_seam(points, values)
+            # express longitudes and latitudes in distance units (queries are scaled the same way)
+            self._angular_scale = np.radians(1.) * np.median(points[:,0]) if angular_scale is None else angular_scale
+            if not self._angular_scale > 0:
+                raise ValueError("angular_scale must be positive")
+            points = points * [1., self._angular_scale, self._angular_scale]
         points, values = self._complete_points_values_with_center(points, values, value_at_center, self._spherical)
         # (with option Qc, Qhull also records the points lying on its faces without being vertices, see below)
         self._convex_hull = spatial.ConvexHull(points, qhull_options="Qc")
@@ -316,6 +327,7 @@ class LinearNDInterpolatorLOSExtrapolator:
         xi = xi.reshape(-1, xi.shape[-1])
         if self._spherical:  # if spherical, transform xi coordinates to [radius, lon, lat], with longitudes rotated as the data
             xi = self._rotate_longitudes(self._convert_cartesian_points_to_spherical(xi), self._longitude_offset)
+            xi = xi * [1., self._angular_scale, self._angular_scale]
         if not self._extrapolator:
             return self._interpolate_in_spatial_order(xi).reshape(query_shape)
         # queries with non-finite coordinates are left as nan
@@ -413,7 +425,7 @@ class LinearNDInterpolatorLOSExtrapolator:
             Indices of the queries in each group.
         """
         # longitudes and latitudes of the lines of sight, in degrees
-        lonlat = (queries[:,1:]
+        lonlat = (queries[:,1:] / self._angular_scale
                   if self._spherical else
                   np.degrees(np.c_[np.arctan2(directions[:,1], directions[:,0]), np.arcsin(np.clip(directions[:,2], -1, 1))]))
         # sort lines of sight by cell, and split them in groups of identical cells
@@ -450,7 +462,7 @@ class LinearNDInterpolatorLOSExtrapolator:
         # distances from the center and unit directions of the lines of sight through the points
         if self._spherical:
             distances = points[:,0]
-            lon, lat = np.radians(points[:,1]), np.radians(points[:,2])
+            lon, lat = np.radians(points[:,1] / self._angular_scale), np.radians(points[:,2] / self._angular_scale)
             directions = np.stack([np.cos(lat)*np.cos(lon), np.cos(lat)*np.sin(lon), np.sin(lat)], axis=-1)
         else:
             distances = np.linalg.norm(points, axis=1)
