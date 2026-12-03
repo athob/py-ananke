@@ -247,6 +247,10 @@ class LinearNDInterpolatorLOSExtrapolator:
                 raise ValueError("angular_scale must be positive")
             points = points * [1., self._angular_scale, self._angular_scale]
         points, values = self._complete_points_values_with_center(points, values, value_at_center, self._spherical)
+        # sort the points in a fixed order (by coordinates), so that the triangulations do not depend on the order in which
+        # they are given, which decides between equally valid triangulations (e.g. of the cells of a regular grid)
+        order = np.lexsort(points.T[::-1])
+        points, values = points[order], values[order]
         # (with option Qc, Qhull also records the points lying on its faces without being vertices, see below)
         self._convex_hull = spatial.ConvexHull(points, qhull_options="Qc")
         # distance below which a point is considered on a hull face plane, given the rounding of the hull equations
