@@ -236,7 +236,8 @@ class LinearNDInterpolatorLOSExtrapolator:
             # if the data has no such gap (e.g. all-sky data), join both sides of the seam across it
             points, values = self._duplicate_across_longitude_seam(points, values)
         points, values = self._complete_points_values_with_center(points, values, value_at_center, self._spherical)
-        self._convex_hull = spatial.ConvexHull(points)
+        # (with option Qc, Qhull also records the points lying on its faces without being vertices, see below)
+        self._convex_hull = spatial.ConvexHull(points, qhull_options="Qc")
         # distance below which a point is considered on a hull face plane, given the rounding of the hull equations
         self._hull_plane_tolerance = self._HULL_PLANE_RELATIVE_TOLERANCE * np.max(np.abs(self._convex_hull.points))
         # flag hull faces touching the center: if cartesian, those whose plane passes through the origin (which
@@ -267,11 +268,13 @@ class LinearNDInterpolatorLOSExtrapolator:
         self._query_cells_origin = triangulated.min(axis=0)
         self._query_cells_size = (np.prod(np.ptp(triangulated, axis=0)) / triangulated.shape[0]) ** (1. / triangulated.shape[1])
         # values on the hull are interpolated within each plane of its faces (coplanar faces sharing the same equation),
-        # from the points of the triangulation boundary lying in that plane
+        # from the points lying in that plane: the vertices of the hull and the points Qhull found on its faces (a flat
+        # face with many points on it may only have some of them on the boundary of the triangulation), as well as the
+        # points added on the hull (which rounding can leave just inside it)
         self._hull_planes, self._hull_face_planes = np.unique(self._convex_hull.equations, axis=0, return_inverse=True)
         self._hull_face_planes = self._hull_face_planes.ravel()
-        # (including the points added on the hull, which rounding can leave just inside the triangulation boundary)
-        boundary_points = np.unique(self.linear_interpolator.tri.convex_hull)
+        boundary_points = np.unique(np.concatenate([self._convex_hull.vertices, self._convex_hull.coplanar[:,0],
+                                                    self.linear_interpolator.tri.convex_hull.ravel()]))
         members, member_planes = self._find_points_in_planes(self.linear_interpolator.tri.points[boundary_points], self._hull_planes)
         added_points = np.arange(points.shape[0] - added_faces.size, points.shape[0])
         members, member_planes = np.unique(np.c_[np.append(boundary_points[members], added_points),
