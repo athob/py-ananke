@@ -46,6 +46,7 @@ here only as far as they reach py-ananke, under the version that pins them.
   line of sight, with a new extrapolator, `LinearNDInterpolatorLOSExtrapolator`, and the
   Marshall et al. 2006 map is interpolated along its own sightlines, with another,
   `LinearLOSGridInterpolatorExtrapolator`.
+- A script, `.github/scripts/release_meta.py`, that the CD workflow runs on the pushed tag.
 
 ### Changed
 
@@ -75,6 +76,9 @@ here only as far as they reach py-ananke, under the version that pins them.
   that passed CI by a fast-forward, the actions are pinned to commit SHAs, and the
   workflows only get the permissions they need. The CD workflow looks up the CI run of
   the tagged commit directly, waits for it up to an hour, and builds with Python 3.12.
+- The CD workflow refuses a tag that is not a plain PEP 440 version, and for a release it
+  checks that `CHANGELOG.md` has the dated section of that version before anything is
+  built or published.
 - The install job of CI fetches the siblings, and the C++ backend that py-Galaxia-ananke
   holds, in its checkout, shallow (only the commits this repository pins), instead of
   leaving the installer to clone them whole, and runs Python 3.9 on `ubuntu-22.04`.
