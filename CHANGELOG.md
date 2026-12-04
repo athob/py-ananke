@@ -48,6 +48,8 @@ here only as far as they reach py-ananke, under the version that pins them.
   `LinearLOSGridInterpolatorExtrapolator`.
 - A script, `.github/scripts/release_meta.py`, that the CD workflow runs on the pushed tag,
   and tests of it.
+- The CD workflow can be run by hand: it builds the distributions and keeps them as an
+  artifact, and publishes nothing.
 
 ### Changed
 
