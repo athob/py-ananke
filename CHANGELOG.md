@@ -53,6 +53,9 @@ here only as far as they reach py-ananke, under the version that pins them.
 - The CD workflow creates the GitHub release of each release once it is on PyPI, with its
   section of this changelog as the notes and the distributions attached. A release made by
   hand beforehand is completed, not refused.
+- A releasing guide, `RELEASING.md`, which also says what the pinned submodules have to
+  satisfy for a release to install (each on a tag, and on PyPI), and how the name `ananke`
+  came to this package on PyPI.
 
 ### Changed
 
