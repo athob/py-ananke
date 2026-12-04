@@ -1,1 +1,6 @@
 src/ananke/_version.py export-subst
+
+# Text files are normalized to LF in the repository.
+* text=auto
+# Windows batch files need CRLF: kept exactly as they are.
+*.bat -text
