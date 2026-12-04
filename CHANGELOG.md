@@ -80,6 +80,7 @@ here only as far as they reach py-ananke, under the version that pins them.
 - The CD workflow refuses a tag that is not a plain PEP 440 version, and for a release it
   checks that `CHANGELOG.md` has the dated section of that version before anything is
   built or published.
+- The CD workflow lists what it built in the summary of the run.
 - The install job of CI fetches the siblings, and the C++ backend that py-Galaxia-ananke
   holds, in its checkout, shallow (only the commits this repository pins), instead of
   leaving the installer to clone them whole, and runs Python 3.9 on `ubuntu-22.04`.

@@ -103,6 +103,10 @@ jobs:
       run: python3 -m pip install --require-hashes -r .github/requirements/requirements-cd-build.txt
     - name: Build a binary wheel and a source tarball
       run: python3 -m build
+    - name: Show what was built
+      run: |
+        echo "### Built distributions" >> "$GITHUB_STEP_SUMMARY"
+        ls -1 dist >> "$GITHUB_STEP_SUMMARY"
     - name: Store the distribution packages
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
