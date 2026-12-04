@@ -201,7 +201,7 @@ class Ananke:
                                                parameters_from_galaxia = utils.extract_parameters_from_docstring(
                                                    Galaxia.Survey.make_survey.__doc__,
                                                    parameters=[
-                                                       'fsample',
+                                                       'sampling_factor',
                                                        'app_mag_lim_lo, app_mag_lim_hi, abs_mag_lim_lo, abs_mag_lim_hi, color_lim_lo, color_lim_hi'
                                                     ]).replace("\n", "\n            "),
                                                _def_cmd_mags=_def_cmd_mags,
@@ -292,7 +292,7 @@ class Ananke:
     _run_galaxia.__doc__ = _run_galaxia.__doc__.format(parameters_from_galaxia = utils.extract_parameters_from_docstring(
                                                            Galaxia.Survey.make_survey.__doc__,
                                                            ignore=[
-                                                               'fsample', 'cmd_magnames', 'parfile', 'output_dir',
+                                                               'fsample', 'sampling_factor', 'cmd_magnames', 'parfile', 'output_dir',
                                                                'rSun0, rSun1, rSun2', 'vSun0, vSun1, vSun2', 'r_max, r_min',
                                                                'app_mag_lim_lo, app_mag_lim_hi, abs_mag_lim_lo, abs_mag_lim_hi, color_lim_lo, color_lim_hi'
                                                             ]).replace("\n", "\n            "),
