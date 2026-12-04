@@ -49,7 +49,7 @@ here only as far as they reach py-ananke, under the version that pins them.
 - A script, `.github/scripts/release_meta.py`, that the CD workflow runs on the pushed tag,
   and tests of it.
 - A script, `.github/scripts/check_pins.py`, that the CD workflow runs on the build before it
-  publishes anything: it checks the siblings that the build pins.
+  publishes anything: it checks the siblings that the build pins, and tests of it.
 - The CD workflow can be run by hand: it builds the distributions and keeps them as an
   artifact, and publishes nothing.
 - The CD workflow creates the GitHub release of each release once it is on PyPI, with its
