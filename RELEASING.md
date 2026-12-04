@@ -47,6 +47,19 @@ Two things follow for a release:
   (or `enbid_ananke`). Publishing the missing version satisfies the requirement: nothing
   has to be released again.
 
+The CD workflow checks both before it publishes anything, in its `pins` job: it reads what
+the built distributions require, and fails if a submodule is not exactly on the tag of that
+version (read from GitHub), if that version is not on the index the release needs, or, for a
+release, if it is not a final version. What is an error depends on the kind of tag:
+
+| Kind        | Each sibling has to be                         | An error?      |
+|-------------|------------------------------------------------|----------------|
+| release     | exactly on a tag, a final version, on PyPI     | yes            |
+| pre-release | exactly on a tag, on TestPyPI or on PyPI       | yes            |
+| development | the same, but only reported                    | no (a warning) |
+
+A run by hand reports it as a warning too.
+
 The sdist also holds `.gitmodules` and the `_version.py` in which versioneer wrote the
 version and the full revision id of the tagged commit. It does not hold the submodules.
 When pip builds from the sdist rather than installing the wheel, the installer first asks
@@ -73,7 +86,8 @@ with a reason that says it is the former package. Nothing of it is part of py-an
 To try a change to the build without publishing anything, run the CD workflow by hand:
 from the Actions tab, or with `gh workflow run cd.yml --ref BRANCH`. It builds the
 distributions, lists them in the summary of the run and keeps them as the
-`python-package-distributions` artifact; it publishes nothing, on any branch or tag.
+`python-package-distributions` artifact; it publishes nothing, on any branch or tag. The
+`pins` job runs too, and only reports: it is the way to see what a release would be told.
 GitHub only offers this for a workflow whose trigger is on the default branch, so `main`
 has to have it first.
 
@@ -112,8 +126,9 @@ The workflow then runs these jobs, and stops at the first one that fails:
    changelog first: nothing is built or published without it.
 2. **Build**: for a pre-release, waits for the CI run of the tagged commit to succeed;
    then builds the sdist and the wheel on the runner.
-3. **TestPyPI**, then, for a release only, **PyPI**.
-4. **GitHub release**, for a release only: its notes are the changelog section, and the
+3. **Pins**: the check of the siblings that the build pins (see above).
+4. **TestPyPI**, then, for a release only, **PyPI**.
+5. **GitHub release**, for a release only: its notes are the changelog section, and the
    sdist and the wheel are attached. Zenodo archives the published release and gives
    that version its DOI.
 
@@ -134,6 +149,10 @@ names the workflow file, `cd.yml`, and that environment.
 - A tag refused by the first job, or a job that failed before anything was published:
   fix the cause, delete the tag (`git tag -d v1.0.0 && git push --delete origin v1.0.0`)
   and tag again.
+- The **Pins** job failed: its messages say which sibling and why, and nothing has been
+  published. Fix it (move the submodule to the commit of the tag, or release the sibling
+  first), delete the tag and tag again. If it says that it cannot reach an index or GitHub,
+  that says nothing about the pins: use **Re-run failed jobs**.
 - A job that failed after the file reached TestPyPI or PyPI: do not tag again, as those
   services never accept the same file twice. Use **Re-run failed jobs** on the run in the
   Actions tab, which only repeats what did not succeed. If the file itself was wrong,
