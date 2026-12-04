@@ -146,7 +146,7 @@ class IntegratedLightDriver:
 
     @cached_property
     def particle_total_star_numbers(self) -> NDArray:
-        return np.round(self.galaxia_output.survey.fsample*self.particle_mass_factors).astype(int)
+        return np.round(self.galaxia_output.survey.sampling_factor*self.particle_mass_factors).astype(int)
 
     @cached_property
     def particle_nearest_isochrone_tracks(self) -> List[List[table.QTable]]:
@@ -286,9 +286,9 @@ class IntegratedLightDriver:
         particle_catalogue_photometry =  table.QTable({
             magname: summed.to_numpy()*zeropoint for (magname,summed),zeropoint in zip(summed_df_per_parentid.items(), self.ananke.photosystems_zeropoints)
         })
-        fsample = self.galaxia_output.survey.fsample
+        sampling_factor = self.galaxia_output.survey.sampling_factor
         return table.QTable({
-            magname: fsample*integrated-catalogue for (magname,integrated),(_,catalogue) in zip(self.particle_integrated_photometry.items(),particle_catalogue_photometry.items())
+            magname: sampling_factor*integrated-catalogue for (magname,integrated),(_,catalogue) in zip(self.particle_integrated_photometry.items(),particle_catalogue_photometry.items())
         })
 
     @classmethod
