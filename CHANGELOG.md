@@ -52,6 +52,8 @@ here only as far as they reach py-ananke, under the version that pins them.
   publishes anything: it checks the siblings that the build pins, and tests of it.
 - CodeQL code scanning of the Python source, on `develop`, on its pull requests and every
   week, which reports to Security > Code scanning and which `stable` does not wait for.
+- OpenSSF Scorecard, which grades the supply-chain habits of the repository every week from
+  `main`, reports to Security > Code scanning and which `stable` does not wait for.
 - The CD workflow can be run by hand: it builds the distributions and keeps them as an
   artifact, and publishes nothing.
 - The CD workflow creates the GitHub release of each release once it is on PyPI, with its
