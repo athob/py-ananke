@@ -9,12 +9,23 @@ on:
       - main
       - stable
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # A newer push cancels the run of an older one, except on develop, where
+  # every commit still has to get through (and be promoted to stable).
+  cancel-in-progress: ${{ github.ref != 'refs/heads/develop' }}
+
 jobs:
   lint:
     runs-on: ubuntu-latest
 
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
     - name: Set up Python
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
@@ -38,6 +49,8 @@ jobs:
             os: ubuntu-22.04
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
     - name: Set up Python ${{ matrix.python-version }}
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       id: pythonsetup
@@ -53,6 +66,8 @@ jobs:
   
   develop-post-install:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     needs: [lint, install]
     steps:
     - name: Checkout code
