@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem (privately)
+    url: https://github.com/athob/py-ananke/security/advisories/new
+    about: Do not open a public issue for a vulnerability; see SECURITY.md.
+  - name: Problem with py-EnBiD-ananke itself
+    url: https://github.com/athob/py-EnBiD-ananke/issues
+    about: Installation and other problems of the EnBiD wrapper belong in its own repository; this one is for the pipeline.
+  - name: Problem with py-Galaxia-ananke itself
+    url: https://github.com/athob/py-Galaxia-ananke/issues
+    about: Installation and other problems of the Galaxia wrapper belong in its own repository; this one is for the pipeline.
