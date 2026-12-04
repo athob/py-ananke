@@ -73,9 +73,11 @@ jobs:
     - name: Set up Python
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
-        python-version: "3.x"
-    - name: Install pypa/build
-      run: python3 -m pip install build --user
+        python-version: "3.12"
+    - name: Install the build tools
+      # The locked ones of .github/requirements/requirements-cd-build.txt, which is compiled
+      # for the Python above.
+      run: python3 -m pip install --require-hashes -r .github/requirements/requirements-cd-build.txt
     - name: Build a binary wheel and a source tarball
       run: python3 -m build
     - name: Store the distribution packages
