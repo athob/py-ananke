@@ -24,7 +24,7 @@ while not np.linalg.norm(observer)<1:
 
 observer *= D/np.linalg.norm(observer)
 rshell = [0, 2*D]
-fsample = 0.01
+sampling_factor = 0.01
 photo_sys = 'padova/GAIA__DR2'
 cmd_magnames = {'magnitude': 'G',
                 'color_minuend': 'Gbp',
@@ -44,7 +44,7 @@ name = 'sim'
 def test_example_run():
     from .. import ananke as an
     p = an.Ananke.make_dummy_particles_input()
-    ananke = an.Ananke(p, name, fsample=fsample,
+    ananke = an.Ananke(p, name, sampling_factor=sampling_factor,
                        observer=observer, rshell=rshell,
                        photo_sys=photo_sys, cmd_magnames=cmd_magnames,
                        **cmd_box)
