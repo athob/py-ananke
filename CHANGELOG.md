@@ -50,6 +50,9 @@ here only as far as they reach py-ananke, under the version that pins them.
   and tests of it.
 - The CD workflow can be run by hand: it builds the distributions and keeps them as an
   artifact, and publishes nothing.
+- The CD workflow creates the GitHub release of each release once it is on PyPI, with its
+  section of this changelog as the notes and the distributions attached. A release made by
+  hand beforehand is completed, not refused.
 
 ### Changed
 
