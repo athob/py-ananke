@@ -1,0 +1,224 @@
+# Changelog
+
+All notable changes to py-ananke are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
+the project follows [Semantic Versioning](https://semver.org/) as far as `0.x` allows:
+anything may change between minor versions (the sections say so when the interface did).
+A section is written for every release when it is made; those below were written
+afterwards, from the release notes and the history. The date of a version is the day it
+was published: its upload to PyPI, which began with 0.4.0 (a release candidate, 0.4.0rc0,
+went up on 2025-06-20), or, for 0.2.0 and 0.3.0, its GitHub release (in UTC). PyPI also
+lists a `0.1`, uploaded in 2017 and yanked: it belongs to another project, which held the
+name `ananke` before it was transferred to this one. The package did not start with 0.2.0:
+it had been in development since June 2022, in pre-releases that are summarized at the
+bottom, under [Before 0.2.0](#before-020). The two siblings, py-EnBiD-ananke and
+py-Galaxia-ananke, are git submodules with changelogs of their own: their changes are told
+here only as far as they reach py-ananke, under the version that pins them.
+
+## [Unreleased]
+
+### Added
+
+- Project files: a security policy, a code of conduct, issue forms and a pull request
+  template, an editorconfig, a gitattributes that normalizes the line endings, a
+  pre-commit configuration, a markdownlint configuration, and Dependabot for the GitHub
+  Actions and for the locked requirements of CI and CD.
+- A changelog, this file.
+- `CITATION.cff` has the software metadata (title, abstract, repository, license,
+  keywords) and asks for the py-ananke article, which stays the preferred citation, and
+  then for the Zenodo record of this package. The Zenodo record now points back to the
+  article.
+- Checks in CI: ruff, and actionlint on the workflow files, whose download is verified
+  against a checksum. CI also runs on pull requests, every week and on demand.
+- The requirements of the tools that CI and CD install, in `.github/requirements/`, with a
+  script, `update.sh`, that locks them with hashes (`uv pip compile`) and writes the
+  checksum of the actionlint download. The Pythons past their end of life, 3.9 and 3.10,
+  have a lock of their own for the test tools, in `.github/requirements-frozen/`.
+- The kernels of the particles can be estimated by an estimator of your own
+  (`kernels_estimator`), and separately for structures of the particles (`structures`,
+  with a `field` that covers the particles no structure does). Each structure can be
+  conditioned on the age of its particles with a window (`age_window`): a partition of
+  unity of piecewise constant, hat or Gaussian windows, placed at nodes or between edges.
+- Extinction: the column densities of the particles can be interpolated along spherical
+  coordinates (`spherical_interpolation`), and the extrapolation can be turned off
+  (`no_extrapolation`). Beyond the data, the column densities are extrapolated along the
+  line of sight, with a new extrapolator, `LinearNDInterpolatorLOSExtrapolator`, and the
+  Marshall et al. 2006 map is interpolated along its own sightlines, with another,
+  `LinearLOSGridInterpolatorExtrapolator`.
+
+### Changed
+
+- The two siblings are pinned at `py-EnBiD-ananke` 1.0.0 and `py-Galaxia-ananke` 1.0.0rc0.
+  What reaches whoever uses py-ananke, as the changelog of py-Galaxia-ananke tells it:
+  **Breaking:** the list of the partition ids of a survey, which the output files held in
+  their metadata, is a dataset of its own, `partition_id`, in a new HDF5 group,
+  `Partitioning`; a survey parameter that does not exist is refused with a `TypeError`,
+  where it used to be ignored; `append_hash` defaults to `True`, where it defaulted to the
+  value of `caching`, so the names of the input and of the survey carry the first seven
+  characters of their hash; and the isochrones of several photometric systems, `GAIA__DR2`
+  among them, are replaced by those of a newer release of the CMD service, so that the
+  catalogs they give differ from those of 0.6.0.
+- `fsample` is deprecated in favour of `sampling_factor`, the sampling factor of the whole
+  survey: py-Galaxia-ananke still accepts `fsample`, with a warning, and with one
+  generation, the default, the two mean the same. The docstrings, the example test and
+  the example notebook use `sampling_factor`, and `IntegratedLightDriver` reads the
+  sampling factor of the survey from `sampling_factor`.
+- **Breaking:** the class `LinearNDInterpolatorExtrapolator` of `ananke.utils`, which
+  extrapolates to the nearest neighbour, is named `LinearNDInterpolatorNNExtrapolator`.
+- The Marshall et al. 2006 map is queried from VizieR with astroquery (through the server
+  of the CfA), where it was queried with pyvo from the registry. The requirements gain
+  astroquery, scipy 1.8 or later, and opencv-python 4.9 or later, below 6.
+- The source file headers say AGPL v3.0 or later (AGPL-3.0-or-later), as the `COPYRIGHT`
+  file and the package metadata do.
+- The `CI/CD` workflow is now two: `CI` and `CD`. `stable` is moved forward to a commit
+  that passed CI by a fast-forward, the actions are pinned to commit SHAs, and the
+  workflows only get the permissions they need. The CD workflow looks up the CI run of
+  the tagged commit directly, waits for it up to an hour, and builds with Python 3.12.
+- The install job of CI fetches the siblings, and the C++ backend that py-Galaxia-ananke
+  holds, in its checkout, shallow (only the commits this repository pins), instead of
+  leaving the installer to clone them whole, and runs Python 3.9 on `ubuntu-22.04`.
+- CI installs the tools it uses, ruff and pytest, from the hash-locked requirements: pip
+  refuses anything that is not what the lock says. So does the CD workflow with the tools
+  that build the package.
+
+### Fixed
+
+- The Zenodo record declared the license GPL-3.0-or-later: the package is
+  AGPL-3.0-or-later.
+- The CI badge of the README pointed at a workflow that no longer exists, and showed the
+  branch that CI never runs on: it shows the `CI` workflow on `develop`.
+- `CITATION.cff` gave the date of the article as a date where the format expects text.
+- The helpers of `ananke.utils` force quantities into numpy arrays, because astropy does
+  not implement `tolist` for them, and a functionality of scipy's interpolation that scipy
+  deprecated is no longer used, which is why scipy 1.8 or later is required.
+- The `caching` option reaches the kernels driver.
+
+## [0.6.0] - 2026-08-10
+
+### Changed
+
+- **Breaking:** the submodule `py-Galaxia-ananke` is at its 0.8.0. `Ananke` takes the
+  initial mass of the particles under a new key, `massinit`, and `mass` stands for their
+  present-day mass; the key of the initial mass in the output catalog is renamed. A script
+  that passes only `mass` fails. The output files hold their catalog in a group of the
+  HDF5 structure, rather than at its root: whoever reads them directly will not find the
+  former flat layout. The release notes warn that these two changes are strongly backward
+  incompatible.
+- The submodule `py-EnBiD-ananke` is at its 0.3.3, which brings newer mass density
+  estimators in 3D and 6D. The kernels of the particles are derived from the mass density,
+  where they were derived from the number density, and follow a prescription for the real
+  phase-space densities, which uses the 6D densities.
+
+### Added
+
+- `Ananke.particle_initialmasses`, the initial mass of the particles, next to their
+  current mass.
+
+## [0.5.0] - 2026-04-15
+
+### Added
+
+- Support of surveys that come out empty: the pipeline goes through instead of failing.
+- Metadata in the output files, which `Ananke` updates in the post-processing.
+- A `pyproject.toml` that declares the build requirements, a COPYRIGHT file, and a
+  copyright notice in every source file.
+- A GitHub Actions workflow that publishes to TestPyPI and PyPI.
+
+### Changed
+
+- **Breaking, the release notes say it may be:** the kernels of the particles are given by
+  their characteristics, not by density estimates. `DensitiesDriver` is replaced by
+  `KernelsDriver`, and `display_density_docs` by `display_kernels_docs`; a later commit of
+  the same work adds a warning for backward compatibility.
+- The Marshall et al. 2006 extinction map is computed in a cached function when it is
+  needed, rather than once when the package is imported.
+- The license is the GNU Affero General Public License v3.0, as it should have been from
+  the start: the `LICENSE` file and the metadata say AGPL, where they had said GPL v3 or
+  later.
+- numpy 2 is allowed (`numpy<3`), and the tests of CI run on Python 3.9 to 3.12 where they
+  ran on 3.8 to 3.10.
+
+## [0.4.0] - 2025-06-28
+
+### Added
+
+- The package is published on PyPI, and the README says so. Its source was adapted to
+  that: the installation takes what was learnt with py-EnBiD-ananke and py-Galaxia-ananke,
+  the submodules are used under their new names, `enbid_ananke` and `galaxia_ananke`, and
+  building a distribution sets the version of the submodules to their latest publication.
+- The installation stops with an error on Windows, which is not supported.
+
+### Changed
+
+- Corrections to the extinction driver, which was made to match the literature of ananke
+  more closely.
+
+## [0.3.0] - 2025-05-28
+
+### Added
+
+- Checkpointing, in the package and in both submodules: the work of a run can be cached,
+  and the names of the input and of the survey carry a hash.
+- The Marshall et al. 2006 extinction map as a choice for the extinction driver, which
+  queries it with pyvo, and a new interpolation scheme for the column densities.
+- An integrated light driver that helps determine the residual photometry of each parent
+  particle: it is experimental, and still in progress.
+- A flag that makes `Ananke` skip all the post-processing that follows Galaxia.
+
+### Changed
+
+- The submodules are updated to use their newer features.
+- `rho_vel` is optional: Galaxia can work from `rho_pos` alone.
+- The article is edited for its publication in the Journal of Open Source Software.
+
+## [0.2.0] - 2024-10-17
+
+### Added
+
+- Documentation, built with Sphinx and published on Read the Docs, and a `CITATION.cff`.
+- A `.zenodo.json`, which the Zenodo record is made from.
+- The version of the package comes from its git tags, with versioneer.
+
+### Fixed
+
+- A reference of the article (Ferreira et al. 2022), duplicated references, and a typo of
+  the acknowledgements, thanks to a first contribution of @warrickball.
+
+## Before 0.2.0
+
+The package was developed from June 2022, with a first tag on 2023-04-07. Its pre-releases
+were tagged, and four of them, `v0.0.0-alpha`, `v0.0.1-alpha`, `v0.0.2-beta2` and
+`v0.1.0-beta2`, have a GitHub release with no notes but a link. What they hold, as far
+as the commits say:
+
+- `v0.0.0-alpha`, 2023-04-07, and `v0.0.1-alpha`, 2023-04-12: the first versions, which
+  pull in the two submodules.
+- `v0.0.2-alpha`, 2023-07-05: a class for the densities and a module for the extinction,
+  with support of the Euclid and JWST systems added to Galaxia, and a call of Galaxia that
+  uses an object for each survey.
+- `v0.0.2-beta`, 2023-07-05, and `v0.0.2-beta2`, 2023-07-06: compatibility of the Python
+  versions, which the package declares to be above 3.7.12, and an extinction that is only
+  used when a column density is given.
+- `v0.1.0-beta`, 2023-11-23, and `v0.1.0-beta2`, 2023-11-30: the drivers
+  (`ErrorModelDriver`, `DensitiesDriver` and `ExtinctionDriver`), type hints in the
+  constructors, a CI workflow, the draft of the article, the Gaia DR2 photometric system,
+  better I/O support, and the possibility to give one's own phase-space densities. The
+  second is a hot fix of the error models and of the extinction.
+- `v0.2.0-beta`, 2024-08-16, and `v0.2.0-beta2`, 2024-08-21: the observer's velocity can be
+  given; Python 3.8 is the oldest supported, with the versions of numpy, scipy and pandas
+  constrained; a universal extinction model (Wang & Chen 2019) is the default for the
+  extinction coefficients, with the wavelengths of the instruments pulled from the SVO
+  Filter Profile Service, and the zero points that can be queried; the post-processing is
+  adapted to the multi-threaded Galaxia; the metadata of the submodules is read at
+  installation; the first Sphinx documentation, on Read the Docs.
+- `v0.2.0b3`, 2024-09-01: the documentation is built from the README, the docstrings of
+  Galaxia and a notebook, a first `CITATION.cff` is added, and so are the first
+  functionality test, which pytest runs, and versioneer.
+
+[Unreleased]: https://github.com/athob/py-ananke/compare/v0.6.0...develop
+[0.6.0]: https://github.com/athob/py-ananke/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/athob/py-ananke/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/athob/py-ananke/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/athob/py-ananke/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/athob/py-ananke/compare/v0.1.0-beta2...v0.2.0
