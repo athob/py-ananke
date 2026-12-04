@@ -16,7 +16,14 @@
             "type": "Supervisor"
         }
     ],
-    "license": "GPL-3.0-or-later",
+    "license": "AGPL-3.0-or-later",
     "upload_type": "software",
-    "description": "Python package that offers a comprehensive pipeline designed to generate mock astrometric and photometric catalogs of synthetic stars derived from particle-based simulated star populations"
+    "description": "Python package that offers a comprehensive pipeline designed to generate mock astrometric and photometric catalogs of synthetic stars derived from particle-based simulated star populations",
+    "related_identifiers": [
+        {
+            "relation": "isDocumentedBy",
+            "identifier": "10.21105/joss.06234",
+            "scheme": "doi"
+        }
+    ]
 }
