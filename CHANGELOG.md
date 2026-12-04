@@ -46,7 +46,8 @@ here only as far as they reach py-ananke, under the version that pins them.
   line of sight, with a new extrapolator, `LinearNDInterpolatorLOSExtrapolator`, and the
   Marshall et al. 2006 map is interpolated along its own sightlines, with another,
   `LinearLOSGridInterpolatorExtrapolator`.
-- A script, `.github/scripts/release_meta.py`, that the CD workflow runs on the pushed tag.
+- A script, `.github/scripts/release_meta.py`, that the CD workflow runs on the pushed tag,
+  and tests of it.
 
 ### Changed
 
