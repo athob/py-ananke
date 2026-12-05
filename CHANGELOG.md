@@ -70,8 +70,8 @@ here only as far as they reach py-ananke, under the version that pins them.
   PyPI shows them.
 - Tests of the repository itself, in `src/tests/test_repository.py`, that keep the project
   files, the workflows, the git submodules with what CI and CD do with them, the supported
-  Pythons, and the compilation of the Python sources without warnings in agreement. They
-  need neither the siblings nor their backends.
+  Pythons, the compilation of the Python sources without warnings, and the format and the
+  links of the changelog in agreement. They need neither the siblings nor their backends.
 
 ### Changed
 
