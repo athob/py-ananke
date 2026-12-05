@@ -74,6 +74,10 @@ here only as far as they reach py-ananke, under the version that pins them.
   with them, the supported Pythons, the compilation of the Python sources without warnings,
   and the format and the links of the changelog in agreement. They need neither the siblings
   nor their backends.
+- A contributing guide, `CONTRIBUTING.md`: the branches, how to set up a copy with the two siblings
+  that are git submodules, how the package is built, what CI and the other workflows do, how
+  the locks and the security alerts are handled, which findings of Scorecard are accepted and
+  which are open, and how versions and releases work.
 
 ### Changed
 
@@ -137,6 +141,9 @@ here only as far as they reach py-ananke, under the version that pins them.
   not implement `tolist` for them, and a functionality of scipy's interpolation that scipy
   deprecated is no longer used, which is why scipy 1.8 or later is required.
 - The `caching` option reaches the kernels driver.
+- The README linked the workflow file that the rename made disappear, and asked contributors
+  from a fork for workflow permissions that the workflow now requests itself: its contributing
+  paragraph points to the contributing guide instead.
 
 ## [0.6.0] - 2026-08-10
 

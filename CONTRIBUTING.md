@@ -1,0 +1,272 @@
+# Contributing to py-ananke
+
+Thanks for helping out! This page is the short version of "how work gets into
+py-ananke": the branches, how to set up a development copy, what the automatic
+checks do, and how versions and releases work. Everyone taking part is expected to
+follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+py-ananke is the pipeline people run to make synthetic star catalogs, and it is
+built on two siblings that live in repositories of their own, py-EnBiD-ananke and
+py-Galaxia-ananke. A change to a function's, a class's or a method's signature or
+behaviour can break the scripts of the people who use py-ananke. If you plan
+something like that, open an issue first so it can be discussed.
+
+## The branches
+
+| Branch    | What it is                                                         | Who writes to it                              |
+|-----------|--------------------------------------------------------------------|-----------------------------------------------|
+| `main`    | The latest **release**.                                            | The maintainer, when releasing.               |
+| `stable`  | The newest development state that passed the automatic checks.     | **Only CI** -- never commit to it by hand.    |
+| `develop` | Where development happens; every other branch starts from it.      | The maintainer, and merged pull requests.     |
+
+Everything else (`my-feature`, `fix-something`, ...) is a short-lived branch
+created from `develop`. When the checks pass on a push to `develop`, CI moves
+`stable` forward to that commit by itself.
+
+## Making a change
+
+1. Branch from `develop`: `git switch develop && git pull && git switch -c my-change`.
+2. Make the change, with a test for it in `src/tests`.
+3. Run the checks locally (next section).
+4. Open a pull request into `develop`. Keep a pull request about one thing.
+
+## Setting up
+
+```bash
+git clone https://github.com/athob/py-ananke
+cd py-ananke
+git switch develop
+python -m venv .venv && source .venv/bin/activate      # or a conda environment
+pip install .
+pip install pytest ruff
+```
+
+`pip install .` installs py-ananke together with its two siblings, which are git submodules
+of this repository, and each of them builds a C++ program when it is installed. The backend
+of py-Galaxia-ananke is the large one (see its README for the size). So installing needs
+network access, git, GNU make and a C++ compiler (the versions are in the READMEs of the
+siblings), several GB of free disk space and a few minutes, and Windows is not supported.
+The README says that `pip install . --no-cache-dir` may be necessary. The tests import the
+package straight from `src/` (they use relative imports), so once the install has worked
+your edits to py-ananke are picked up without installing again. The version is read from
+the git tags (see "Versioning" below), so work from a clone that has them: `git fetch --tags`
+if you cloned a fork.
+
+The URLs of the submodules in `.gitmodules` are relative, `../../athob/py-EnBiD-ananke.git`
+and `../../athob/py-Galaxia-ananke.git`, with the owner spelled out: git resolves them against
+the URL of the repository you cloned, so a fork gets the same siblings, and CI runs in a
+fork. Keep them that way, because the installer reads them too, to clone the siblings when
+the sources are not a git repository, which is what an sdist is.
+
+A change to what a sibling does is made in its own repository, which has its own issues and
+pull requests. This repository then pins the new commit of the submodule, and its changelog
+tells the change under the version that pins it.
+
+Before you push, run what CI runs:
+
+```bash
+ruff check .      # must pass
+pytest src
+```
+
+The tests that need nothing but pytest, because they check the repository itself, the release
+scripts and the changelog, run alone with
+`pytest src/tests/test_repository.py src/tests/test_release_meta.py src/tests/test_check_pins.py`.
+The one that runs the whole pipeline, `test_example_run.py`, needs the siblings and their
+backends installed.
+
+To have ruff and actionlint run on every commit by themselves, install the optional
+[pre-commit](https://pre-commit.com/) hook: `pip install pre-commit && pre-commit install`
+(actionlint is skipped, with a note, when it is not installed).
+
+## How the package is built
+
+`setup.py` does more than describe the package, through `src/_build_utils.py`. Running it
+makes sure the two submodules are there: with
+`git submodule update --init --recursive` and, when the sources are not a git repository, by
+cloning the siblings at the commits this version pins, which it asks the GitHub API for. What
+the package requires of them depends on what is being built. Installing from a clone, it
+requires them from their folders (`file://`), which pip builds. Building a distribution, it
+requires exactly the versions that the submodules have at that commit, `enbid_ananke==X` and
+`galaxia_ananke==Y`. py-ananke itself is only Python files: the wheel is the same on every
+platform, and the sdist holds the Python sources, `.gitmodules` and the version that
+versioneer wrote in it. [`RELEASING.md`](RELEASING.md) says what that asks of a release: each
+sibling on a tag, and on PyPI.
+
+## The automatic checks (CI)
+
+The **CI** workflow ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on
+every push to a branch other than `main` and `stable`, on pull requests from forks
+into `develop`, every Monday (to notice new releases of the dependencies, or trouble
+fetching the siblings, before anyone else does) and on demand from the Actions tab. A run
+takes about seven minutes. Its jobs:
+
+- **lint**: [ruff](https://docs.astral.sh/ruff/). Only the serious findings fail it
+  (syntax errors and undefined names, selected in `pyproject.toml`); the style
+  warnings are listed for information.
+- **workflows**: [actionlint](https://github.com/rhysd/actionlint) on the workflow
+  files. You can run it locally too.
+- **install**: for each Python version from 3.9 to 3.14, fetches the two siblings (shallow:
+  the commits this repository pins), installs the package and runs `pytest src`.
+- **promote**: on a push to `develop`, once all the jobs above have passed, moves `stable`
+  forward to that commit.
+
+Other workflows run on their own:
+
+- The **CD** workflow ([`.github/workflows/cd.yml`](.github/workflows/cd.yml)) publishes, when
+  a tag is pushed (see "Releasing" below). It can also be run by hand, and then it publishes
+  nothing.
+- **CodeQL** ([`.github/workflows/codeql.yml`](.github/workflows/codeql.yml)) scans the Python
+  source on `develop`, on its pull requests and every Wednesday, and reports to Security >
+  Code scanning. `stable` does not wait for it.
+- **Scorecard** ([`.github/workflows/scorecard.yml`](.github/workflows/scorecard.yml)) grades the
+  supply-chain habits of the repository every Thursday and on pushes to `main`, and reports
+  to the same place.
+- **Paper Draft** ([`.github/workflows/draft-pdf.yml`](.github/workflows/draft-pdf.yml)) builds the
+  PDF of the JOSS paper when something under `joss/` changes, or by hand (see below).
+
+The tools the workflows install (ruff, pytest, and what the CD workflow builds with) are
+locked with hashes in
+[`.github/requirements/`](.github/requirements): each `requirements-X.in` says what is
+wanted, and `requirements-X.txt` pins every package, transitive ones included, to a version
+and to the hashes of its files, which `pip install --require-hashes` then insists on.
+Dependabot is set up to propose updates to the locks, by running again the `uv pip compile`
+command a lock records in its header (which is why `dependabot.yml` says `uv`, not `pip`:
+pip-tools would resolve for one Python only). In py-EnBiD-ananke, which has the same layout,
+GitHub refuses to open those pull requests (HTTP 400, see
+[its issue #12](https://github.com/athob/py-EnBiD-ananke/issues/12)); if it happens here as
+well, the locks are refreshed by hand, as described below. Dependabot takes one
+version of each package as the current one, and checks that the newest can be pinned for
+every Python the lock covers, so it cannot maintain a lock that holds a package once per
+Python. The test tools are therefore locked twice. `requirements-test.txt` covers the Pythons
+that are still supported (3.11 and up), and is the one Dependabot is set up to maintain.
+`requirements-frozen/requirements-test.txt` is a complete lock of every Python from the
+oldest the package supports (3.9) up, used by the ones at the end of their life (3.9 and
+3.10). It is next to `requirements/` and not in it, because Dependabot fetches the
+subfolders of its folder too. Because it is complete, retiring a Python to it never touches
+it: raise the `--python-version` of the test lock in `update.sh`, add that Python to the
+matrix of `ci.yml` (the tests check that both agree), and run `update.sh`. Never copy the
+live lock into `requirements-frozen/`, which would lose the entries of the older Pythons (the
+tests catch that too). `update.sh --upgrade` refreshes the frozen lock when that is worth it,
+and uv gives each Python the newest version it supports.
+To refresh the locks, or to change one by hand (edit its `.in` file first), run
+`bash .github/requirements/update.sh` (add `--upgrade` to move everything to the newest
+versions; it needs [uv](https://docs.astral.sh/uv/)), then commit the `.txt` files it wrote.
+If a test then says that a lock pins a package more than once, that package has a newer
+version that only newer Pythons can take: bound it in the `.in` file, with a comment that says
+until when, because the ignores of `dependabot.yml` are not read by `update.sh`.
+The same script writes the checksum the actionlint download is checked against: run it
+again whenever `ACTIONLINT_VERSION` changes in `ci.yml`.
+
+Dependabot raises the security advisories of the packages in a lock as alerts of its own,
+and each new advisory on an old pin does the same. The frozen lock holds the pins of the
+Pythons that are past their end of life, and a fix often needs a newer Python than they
+are, so it cannot always take it. Before dismissing an alert, check that the pin for the
+Pythons that are still supported, in `requirements-test.txt` and in the entries of the
+frozen lock for them, is a patched one: if it is not, the alert is real, and the lock needs
+updating. Dismiss the others as a tolerable risk, so that Dependabot does not try to open a
+security update for a lock that cannot take one (the number is in the alert's URL):
+
+```bash
+gh api -X PATCH repos/athob/py-ananke/dependabot/alerts/NUMBER -f state=dismissed \
+  -f dismissed_reason=tolerable_risk \
+  -f dismissed_comment="Test-time only. The fix needs a newer Python than the lock's end-of-life ones: see CONTRIBUTING.md."
+```
+
+The one such advisory today is pytest's, `GHSA-6w46-j5rx-g56g` (`PYSEC-2026-1845`): the fix
+needs Python 3.10 or later, so the frozen lock keeps pytest 8.4.2 for 3.9, and pytest 9.2.0
+for 3.10 and up. GitHub's dependency graph does not record that pin for this repository
+(it records the other pytest line of the frozen lock, and Dependabot raises no alert for it),
+although Scorecard reads it. If an alert for it ever shows up, dismiss it as above.
+
+If CI fails on one Python version only, it is usually a real incompatibility
+rather than bad luck.
+
+Code scanning and Scorecard report to Security > Code scanning. Scorecard lists a few findings
+that are accepted rather than fixed, each for a reason:
+
+- **Code-Review**: there is one maintainer, so nobody else is there to review a change.
+- **Fuzzing**: not set up. py-ananke is Python, around two siblings that are the ones building
+  and running compiled code, and that live in their own repositories, which is where a fuzzer
+  would belong.
+- **Pinned-Dependencies, the `pip install .` line of `ci.yml`**: it installs this repository
+  itself, which cannot be pinned by hash.
+- **Vulnerabilities, the pytest advisory of the frozen test lock** that is listed above:
+  Scorecard reads the locks itself, so it keeps listing it whatever Dependabot records.
+
+Two findings are open, not accepted: **CII-Best-Practices**, until the OpenSSF Best Practices
+entry exists, and **Branch-Protection**, until the protection of `main` is aligned across this
+repository and its two siblings.
+
+An alert is identified by the place it is raised at, so a dismissed one comes back as a new
+alert when a change moves its line. Check the list of open alerts first, then dismiss the
+`pip install .` one again with:
+
+```bash
+gh api "repos/athob/py-ananke/code-scanning/alerts?state=open&per_page=100" \
+  --jq '.[] | select(.rule.id == "PinnedDependenciesID") | .number' | while read -r n; do
+  gh api -X PATCH "repos/athob/py-ananke/code-scanning/alerts/$n" -f state=dismissed \
+    -f dismissed_reason="won't fix" \
+    -f dismissed_comment="Installs this repository itself, which cannot be pinned by hash."
+done
+```
+
+## Conventions
+
+- **Supported Pythons** are the ones in `python_requires` in `setup.py`
+  (currently 3.9 up to 3.14). CI covers all of them, and the classifiers in
+  `src/ananke/__metadata__.py` name them for PyPI: the tests check that the three agree.
+  The ceiling is the one of py-Galaxia-ananke, the lower of the two siblings'.
+- **Do not edit `versioneer.py` or `src/ananke/_version.py` by hand.**
+  They are generated by [versioneer](https://github.com/python-versioneer/python-versioneer),
+  configured in `setup.cfg`.
+- **New behaviour comes with a test** in `src/tests`. A test that runs the whole pipeline needs
+  the siblings and their backends, and takes about a minute: keep such tests small, as
+  `test_example_run.py` does (a small input, and a `sampling_factor` of 0.01).
+- **The repository checks itself**: `src/tests/test_repository.py` verifies, among other
+  things, that the actions are pinned and the workflows set their permissions, that what they
+  install is locked with hashes, that the supported Pythons agree between `setup.py`, the
+  classifiers, CI and the README, that the submodules are declared the way the installer reads
+  them, that this guide and the documents point to files that exist, and that the changelog has
+  its format. If you change one of those, it tells you what else needs to follow.
+- **A change a user would notice gets a line in `CHANGELOG.md`**, under
+  `[Unreleased]`, in the matching group (Added, Changed, Deprecated, Removed,
+  Fixed or Security). The release moves those lines under the new version.
+
+## The paper
+
+`joss/` holds the source of the article that presents py-ananke in the Journal of Open Source
+Software, as it was submitted and published (see
+[the review](https://github.com/openjournals/joss-reviews/issues/6234)). It is a record, not
+documentation to keep in step with the code: it names the siblings' modules as they were then.
+The **Paper Draft** workflow builds its PDF, and only when something under `joss/` changes, or
+when it is run by hand, for instance to build an update for arXiv.
+
+## Versioning
+
+The package version is not written down anywhere in the source: versioneer
+derives it from the git tags, which start with `v` (`v0.6.0`). Version numbers
+follow [Semantic Versioning](https://semver.org/). While the major number is 0, up to
+`1.0.0`, a minor version may change the interface, as 0.5.0 and 0.6.0 did; from `1.0.0`
+on, a change that breaks it (a function, a class, a method or a property of the documentation,
+its arguments or its results) is a new major version, and the changelog says so. Pre-releases
+are written the Python way ([PEP 440](https://peps.python.org/pep-0440/)): `v1.0.0a1`,
+`v1.0.0b1`, `v1.0.0rc0`, `v1.0.0.dev1`.
+
+## Releasing (maintainer)
+
+Pushing a tag that starts with `v` runs the **CD** workflow
+([`.github/workflows/cd.yml`](.github/workflows/cd.yml)), which publishes to TestPyPI
+and PyPI. What the tags may look like, what the two siblings have to satisfy, and the
+steps, are in [`RELEASING.md`](RELEASING.md).
+
+## Questions and bug reports
+
+Security problems are the exception: report them privately, as
+[`SECURITY.md`](SECURITY.md) describes. For anything else, open an issue; the
+templates ask for what is needed to reproduce it. A problem with installing or running one of
+the siblings themselves belongs in the issues of its own repository.
+
+By contributing you agree that your contribution is licensed under the
+project's license, the GNU Affero General Public License, version 3 or (at your option)
+any later version (see `LICENSE` and `COPYRIGHT`).
