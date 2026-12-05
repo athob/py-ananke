@@ -114,6 +114,9 @@ here only as far as they reach py-ananke, under the version that pins them.
   the tests of CI run on it too.
 - Python 3.14 is supported: `python_requires` is `>=3.9,<3.15`, the classifiers name it, and
   the tests of CI run on it too.
+- The workflow that drafts the JOSS paper follows the example of the JOSS documentation: it
+  uploads the PDF as it is (`archive: false`, which `upload-artifact` 7 allows) and uses the
+  current versions of `checkout` and `upload-artifact`.
 
 ### Fixed
 
