@@ -116,7 +116,9 @@ here only as far as they reach py-ananke, under the version that pins them.
   the tests of CI run on it too.
 - The workflow that drafts the JOSS paper follows the example of the JOSS documentation: it
   uploads the PDF as it is (`archive: false`, which `upload-artifact` 7 allows) and uses the
-  current versions of `checkout` and `upload-artifact`.
+  current versions of `checkout` and `upload-artifact`. It only runs when the paper or the
+  workflow changes, or by hand, with a read-only token and its actions pinned to commits
+  (the draft action to its `v1.0`).
 
 ### Fixed
 

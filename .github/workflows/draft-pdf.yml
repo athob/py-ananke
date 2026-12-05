@@ -1,25 +1,41 @@
+# Every `uses:` is pinned to a commit SHA, with the version in a comment: a tag can be
+# moved after the fact, a commit cannot. Dependabot proposes the updates.
+
 name: Paper Draft
 
+# The draft of the JOSS paper (joss/paper.md): its PDF comes out as the artifact of the run.
+# The paper is published, so this only runs when the paper or this file changes, as the JOSS
+# documentation advises for a paper that lives next to the source, and by hand (Actions tab, or
+# `gh workflow run draft-pdf.yml --ref BRANCH`), for instance to build an update for arXiv.
 on:
-    push:
-      branches-ignore:
-        - main
-        - stable
+  push:
+    branches-ignore:
+      - main
+      - stable
+    paths:
+      - joss/**
+      - .github/workflows/draft-pdf.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   paper:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Build draft PDF
-        uses: openjournals/openjournals-draft-action@master
+        uses: openjournals/openjournals-draft-action@85a18372e48f551d8af9ddb7a747de685fbbb01c # v1.0
         with:
           journal: joss
           # This should be the path to the paper within your repo.
           paper-path: joss/paper.md
       - name: Upload
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: paper
           # This is the output path where Pandoc will write the compiled
