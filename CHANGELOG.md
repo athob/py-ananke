@@ -112,6 +112,8 @@ here only as far as they reach py-ananke, under the version that pins them.
   below 3.11.
 - Python 3.13 is supported: `python_requires` is `>=3.9,<3.14`, the classifiers name it, and
   the tests of CI run on it too.
+- Python 3.14 is supported: `python_requires` is `>=3.9,<3.15`, the classifiers name it, and
+  the tests of CI run on it too.
 
 ### Fixed
 
