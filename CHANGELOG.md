@@ -105,6 +105,9 @@ here only as far as they reach py-ananke, under the version that pins them.
 - CI installs the tools it uses, ruff and pytest, from the hash-locked requirements: pip
   refuses anything that is not what the lock says. So does the CD workflow with the tools
   that build the package.
+- `python_requires` is `>=3.9,<3.13`, the Pythons that the tests of CI run on, where it was
+  `>=3.8` with no ceiling. The README says so too, where it said Python above 3.7.12 and
+  below 3.11.
 
 ### Fixed
 
