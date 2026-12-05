@@ -21,6 +21,7 @@ Standard library only, and nothing here needs the siblings or their backends.
 import configparser
 import pathlib
 import re
+import warnings
 
 import pytest
 
@@ -221,3 +222,24 @@ def test_cd_builds_with_a_supported_python():
     first, last = supported_pythons()
     python = int(re.search(r'python-version:\s*"3\.(\d+)"', read(".github/workflows/cd.yml")).group(1))
     assert first <= python <= last
+
+
+# -- the sources -------------------------------------------------------------------------
+
+def test_python_sources_compile_without_warnings():
+    # An invalid escape sequence ("\s" in a plain string) is only a warning today: a DeprecationWarning, then
+    # a SyntaxWarning, and the one a future Python turns into an error. What versioneer generates is exempt.
+    exempt = {"versioneer.py", "_version.py"}
+    sources = (list((ROOT / "src").rglob("*.py")) + list((ROOT / ".github").rglob("*.py"))
+               + [ROOT / "setup.py", ROOT / "docs" / "source" / "conf.py"])
+    problems = []
+    for path in sources:
+        if path.is_symlink() or path.name in exempt or not path.is_file():
+            continue
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            try:
+                compile(path.read_text(encoding="utf-8"), str(path), "exec")
+            except Exception as error:
+                problems.append(f"{path.relative_to(ROOT)}: {error}")
+    assert not problems, problems

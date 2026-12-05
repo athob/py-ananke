@@ -69,8 +69,9 @@ here only as far as they reach py-ananke, under the version that pins them.
 - The classifiers of the package list the Python versions it supports, 3.9 to 3.12, so that
   PyPI shows them.
 - Tests of the repository itself, in `src/tests/test_repository.py`, that keep the project
-  files, the workflows, the git submodules with what CI and CD do with them, and the
-  supported Pythons in agreement. They need neither the siblings nor their backends.
+  files, the workflows, the git submodules with what CI and CD do with them, the supported
+  Pythons, and the compilation of the Python sources without warnings in agreement. They
+  need neither the siblings nor their backends.
 
 ### Changed
 
