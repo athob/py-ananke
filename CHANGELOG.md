@@ -66,6 +66,8 @@ here only as far as they reach py-ananke, under the version that pins them.
 - A releasing guide, `RELEASING.md`, which also says what the pinned submodules have to
   satisfy for a release to install (each on a tag, and on PyPI), and how the name `ananke`
   came to this package on PyPI.
+- The classifiers of the package list the Python versions it supports, 3.9 to 3.12, so that
+  PyPI shows them.
 
 ### Changed
 
