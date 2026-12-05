@@ -110,6 +110,8 @@ here only as far as they reach py-ananke, under the version that pins them.
 - `python_requires` is `>=3.9,<3.13`, the Pythons that the tests of CI run on, where it was
   `>=3.8` with no ceiling. The README says so too, where it said Python above 3.7.12 and
   below 3.11.
+- Python 3.13 is supported: `python_requires` is `>=3.9,<3.14`, the classifiers name it, and
+  the tests of CI run on it too.
 
 ### Fixed
 
