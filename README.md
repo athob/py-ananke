@@ -11,17 +11,6 @@
 
 `py-ananke` turns the star particles of a galaxy simulation into a catalog of individual synthetic stars, with the astrometry and photometry that a given survey would measure. It began as a packaging of the pipeline that [Sanderson et al. (2020)](https://ui.adsabs.harvard.edu/abs/2020ApJS..246....6S/abstract) built for Gaia, and it now works with other instruments too, among them Euclid, Rubin, JWST, Roman and HST.
 
-## Project genesis
-
-[![GAIA mock star survey from FIRE](https://bpb-us-e1.wpmucdn.com/sites.northwestern.edu/dist/6/84/files/2018/06/m12f-lsr1-threecolor-medfilt-crop-50-28irpjo.png)](https://fire.northwestern.edu/ananke/)
-*RGB flux map of a synthetic survey of the FIRE-2 simulated galaxy m12f (image credit: [Sanderson et al. 2020](https://ui.adsabs.harvard.edu/abs/2020ApJS..246....6S/abstract)).*
-
-The package was designed to provide easy installation and distribution of the `ananke` software, as described in [Sanderson et al. 2020](https://ui.adsabs.harvard.edu/abs/2020ApJS..246....6S/abstract). In this work, the team focused on cosmological simulations, such as the latte suite of FIRE simulations which have limited resolution and cannot accurately represent fully resolved stellar populations with individual stars. To address this challenge, the authors of `ananke` developed a framework consisting of scripts and data that enabled the generation of synthetic GAIA star surveys from these simulated galaxies. The framework combines density estimations and IMF sampling techniques to create representative populations of mock stars.
-
-An essential aspect of `ananke` is its integration with the [`EnLink`](https://ui.adsabs.harvard.edu/abs/2009ApJ...703.1061S/abstract)/[`EnBiD`](http://ascl.net/1109.012) C++ software for computing phase space densities. These computed densities are then used to determine the particles kernels characteristics as input for the [`Galaxia`](http://ascl.net/1101.007) C++ software, which generates synthetic surveys by incorporating user-supplied GAIA isochrones to produce the mock photometry.
-
-The development of `py-ananke` aims to make this sophisticated framework accessible to a broader community. By providing a self-contained and easily installable Python package, we strive to facilitate the usage and adoption of `ananke` for generating mock star surveys from cosmological simulations, enabling the investigation of stellar halos around nearby galaxies.
-
 ## Getting started
 
 ### Installation
@@ -88,6 +77,19 @@ What comes out is a table with a row per star: its astrometry, its intrinsic and
 The two C++ programs, EnBiD and a modified version of Galaxia called [Galaxia-ananke](https://github.com/athob/Galaxia-ananke), come wrapped in two packages of their own, [`py-EnBiD-ananke`](https://github.com/athob/py-EnBiD-ananke) and [`py-Galaxia-ananke`](https://github.com/athob/py-Galaxia-ananke), which are git submodules of this repository. That keeps the C++ out of `py-ananke`, which is pure Python and takes care of the inputs and the outputs.
 
 Galaxia-ananke includes isochrones for several photometric systems, made with the [CMD web interface](http://stev.oapd.inaf.it/cgi-bin/cmd) (the Padova isochrones): HST, Gaia, Euclid, Rubin, JWST and Roman, among others.
+
+## Project genesis
+
+[![Gaia mock star survey from FIRE](https://bpb-us-e1.wpmucdn.com/sites.northwestern.edu/dist/6/84/files/2018/06/m12f-lsr1-threecolor-medfilt-crop-50-28irpjo.png)](https://fire.northwestern.edu/ananke/)
+*RGB flux map of a synthetic survey of the FIRE-2 simulated galaxy m12f (image credit: [Sanderson et al. 2020](https://ui.adsabs.harvard.edu/abs/2020ApJS..246....6S/abstract)).*
+
+A cosmological simulation of a galaxy cannot resolve individual stars: its star particles are far too massive. To compare such a simulation with a survey, each particle has to be broken back into stars. [Sanderson et al. (2020)](https://ui.adsabs.harvard.edu/abs/2020ApJS..246....6S/abstract) did this for the latte suite of FIRE simulations, and built the `ananke` pipeline to make mock Gaia surveys from them. The pipeline estimates phase-space densities with the [`EnLink`](https://ui.adsabs.harvard.edu/abs/2009ApJ...703.1061S/abstract)/[`EnBiD`](http://ascl.net/1109.012) C++ software and uses them to set the kernels of the particles, which [`Galaxia`](http://ascl.net/1101.007) then takes to generate the stars and their mock photometry from isochrones.
+
+`ananke` was powerful, but hard to install and hard to extend beyond Gaia. `py-ananke` packages it so that it installs with one command, runs from Python, and handles other photometric systems.
+
+The idea of breaking simulation particles into stars is older than `ananke`. [Lowing et al. (2015)](https://scixplorer.org/abs/2015MNRAS.446.2274L/abstract) built mock catalogs of the stars of stellar halos from cosmological simulations, keeping the phase-space structure of their parent populations. [Hunt et al. (2015)](https://scixplorer.org/abs/2015MNRAS.450.2132H/abstract) turned the particles of an N-body simulation of a Milky-Way-like barred spiral galaxy into mock Gaia observations, with dust extinction and Gaia errors, in their SNAPDRAGONS code. [Grand et al. (2018)](https://scixplorer.org/abs/2018MNRAS.481.1726G/abstract) used both approaches to make mock Gaia DR2 catalogs of the Auriga simulations.
+
+The mock Gaia catalogs of Sanderson et al. (2020) have been public for several years. They led to the discovery of a stellar stream ([Necib et al. 2020](https://doi.org/10.1038/s41550-020-1131-2)), to tests of machine-learning methods that infer where stars were born ([Ostdiek et al. 2020](https://doi.org/10.1051/0004-6361/201936866)), to searches for dark matter subhalos ([Bazarov et al. 2022](https://doi.org/10.1016/j.ascom.2022.100667)) and to a map of the interstellar dust of the Milky Way ([Miller et al. 2022](https://doi.org/10.48550/arXiv.2202.06797)). Other groups adapted the pipeline to their own instruments: [Shipp et al. (2023)](https://doi.org/10.3847/1538-4357/acc582) made mock catalogs of DECam photometry for the Dark Energy Survey, and [Nguyen et al. (2024)](https://doi.org/10.3847/1538-4357/ad35ba) made synthetic Gaia DR3 surveys. Each adaptation took significant effort, which `py-ananke` is designed to remove.
 
 ## On-going development
 

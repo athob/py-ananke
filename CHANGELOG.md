@@ -137,6 +137,9 @@ here only as far as they reach py-ananke, under the version that pins them.
   language. It now says what installing costs (two C++ builds, the tools they need, disk
   space, Unix only), and what to do when the import fails after an installation that seemed
   to work.
+- The project genesis in the README tells the earlier work on mock catalogs from
+  simulations, and what the first ananke data made possible; it comes after the description
+  of the pipeline.
 
 ### Fixed
 
