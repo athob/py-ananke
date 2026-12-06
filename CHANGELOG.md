@@ -161,6 +161,8 @@ here only as far as they reach py-ananke, under the version that pins them.
 - The README stated the GNU General Public License version 3, where the license is the GNU
   Affero General Public License version 3 or later; it also has a license badge now, and
   names the licenses of the two siblings.
+- The acknowledgements of the README link a personal page for Andrew Eden, in place of an
+  e-mail address, and the ORCID record of Farnik Nikakhtar, whose link no longer worked.
 
 ## [0.6.0] - 2026-08-10
 
