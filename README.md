@@ -9,7 +9,7 @@
 [![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](https://github.com/athob/py-ananke/blob/main/LICENSE)
 [![Slack](https://img.shields.io/badge/slack-chat-green.svg)](https://join.slack.com/t/ananke-users/shared_invite/zt-37wmyn7ki-kmroxUul2W_VdFlEt0qCig)
 
-`py-ananke` turns the star particles of a galaxy simulation into a catalog of individual synthetic stars, with the astrometry and photometry that a given survey would measure. It began as a packaging of the pipeline that [Sanderson et al. (2020)](https://ui.adsabs.harvard.edu/abs/2020ApJS..246....6S/abstract) built for Gaia, and it now works with other instruments too, among them Euclid, Rubin, JWST, Roman and HST.
+`py-ananke` turns the star particles of a galaxy simulation into a catalog of individual synthetic stars, with the astrometry and photometry that a given survey would measure. It began as a packaging of the pipeline that [Sanderson et al. (2020)](https://scixplorer.org/abs/2020ApJS..246....6S) built for Gaia, and it now works with other instruments too, among them Euclid, Rubin, JWST, Roman and HST.
 
 ## Getting started
 
@@ -69,7 +69,7 @@ A simulated galaxy has no individual stars: each star particle stands for thousa
 
 1. **Kernels.** For each particle, [EnBiD](http://ascl.net/1109.012) estimates the phase-space density from its nearest neighbors (64 by default). That gives a kernel size, the scale over which the stars of the particle will be spread. You can also give your own estimator.
 2. **Stars.** [Galaxia](http://ascl.net/1101.007) uses the kernels to place stars around each particle, draws their masses from an initial mass function, and reads their photometry from isochrones at the age and metallicity of the particle. It observes them from the position and velocity of the observer that you give, within the shell of distances you set, and keeps the stars that are inside your color-magnitude limits.
-3. **Extinction.** From the hydrogen column density between the observer and each particle, which you provide or which a dust map of the Milky Way gives ([Marshall et al. 2006](https://vizier.cds.unistra.fr/viz-bin/VizieR?-source=J/A+A/453/635)), `py-ananke` works out a reddening and an extinction in every band.
+3. **Extinction.** From the hydrogen column density between the observer and each particle, which you provide or which a dust map of the Milky Way gives ([Marshall et al. 2006](https://scixplorer.org/abs/2006A&A...453..635M)), `py-ananke` works out a reddening and an extinction in every band.
 4. **Errors.** An instrument error model draws errors on the astrometry and the photometry of each star, and records their standard errors. A default model exists for Gaia DR2, and you can supply your own for any other survey.
 
 What comes out is a table with a row per star: its astrometry, its intrinsic and apparent magnitudes, its extinctions and its errors.
@@ -81,21 +81,21 @@ Galaxia-ananke includes isochrones for several photometric systems, made with th
 ## Project genesis
 
 [![Gaia mock star survey from FIRE](https://bpb-us-e1.wpmucdn.com/sites.northwestern.edu/dist/6/84/files/2018/06/m12f-lsr1-threecolor-medfilt-crop-50-28irpjo.png)](https://fire.northwestern.edu/ananke/)
-*RGB flux map of a synthetic survey of the FIRE-2 simulated galaxy m12f (image credit: [Sanderson et al. 2020](https://ui.adsabs.harvard.edu/abs/2020ApJS..246....6S/abstract)).*
+*RGB flux map of a synthetic survey of the FIRE-2 simulated galaxy m12f (image credit: [Sanderson et al. 2020](https://scixplorer.org/abs/2020ApJS..246....6S)).*
 
-A cosmological simulation of a galaxy cannot resolve individual stars: its star particles are far too massive. To compare such a simulation with a survey, each particle has to be broken back into stars. [Sanderson et al. (2020)](https://ui.adsabs.harvard.edu/abs/2020ApJS..246....6S/abstract) did this for the latte suite of FIRE simulations, and built the `ananke` pipeline to make mock Gaia surveys from them. The pipeline estimates phase-space densities with the [`EnLink`](https://ui.adsabs.harvard.edu/abs/2009ApJ...703.1061S/abstract)/[`EnBiD`](http://ascl.net/1109.012) C++ software and uses them to set the kernels of the particles, which [`Galaxia`](http://ascl.net/1101.007) then takes to generate the stars and their mock photometry from isochrones.
+A cosmological simulation of a galaxy cannot resolve individual stars: its star particles are far too massive. To compare such a simulation with a survey, each particle has to be broken back into stars. [Sanderson et al. (2020)](https://scixplorer.org/abs/2020ApJS..246....6S) did this for the latte suite of FIRE simulations, and built the `ananke` pipeline to make mock Gaia surveys from them. The pipeline estimates phase-space densities with the [`EnLink`](https://scixplorer.org/abs/2009ApJ...703.1061S)/[`EnBiD`](http://ascl.net/1109.012) C++ software and uses them to set the kernels of the particles, which [`Galaxia`](http://ascl.net/1101.007) then takes to generate the stars and their mock photometry from isochrones.
 
 `ananke` was powerful, but hard to install and hard to extend beyond Gaia. `py-ananke` packages it so that it installs with one command, runs from Python, and handles other photometric systems.
 
-The idea of breaking simulation particles into stars is older than `ananke`. [Lowing et al. (2015)](https://scixplorer.org/abs/2015MNRAS.446.2274L/abstract) built mock catalogs of the stars of stellar halos from cosmological simulations, keeping the phase-space structure of their parent populations. [Hunt et al. (2015)](https://scixplorer.org/abs/2015MNRAS.450.2132H/abstract) turned the particles of an N-body simulation of a Milky-Way-like barred spiral galaxy into mock Gaia observations, with dust extinction and Gaia errors, in their SNAPDRAGONS code. [Grand et al. (2018)](https://scixplorer.org/abs/2018MNRAS.481.1726G/abstract) used both approaches to make mock Gaia DR2 catalogs of the Auriga simulations.
+The idea of breaking simulation particles into stars is older than `ananke`. [Lowing et al. (2015)](https://scixplorer.org/abs/2015MNRAS.446.2274L) built mock catalogs of the stars of stellar halos from cosmological simulations, keeping the phase-space structure of their parent populations. [Hunt et al. (2015)](https://scixplorer.org/abs/2015MNRAS.450.2132H) turned the particles of an N-body simulation of a Milky-Way-like barred spiral galaxy into mock Gaia observations, with dust extinction and Gaia errors, in their SNAPDRAGONS code. [Grand et al. (2018)](https://scixplorer.org/abs/2018MNRAS.481.1726G) used both approaches to make mock Gaia DR2 catalogs of the Auriga simulations.
 
-The mock Gaia catalogs of Sanderson et al. (2020) have been public for several years. They led to the discovery of a stellar stream ([Necib et al. 2020](https://doi.org/10.1038/s41550-020-1131-2)), to tests of machine-learning methods that infer where stars were born ([Ostdiek et al. 2020](https://doi.org/10.1051/0004-6361/201936866)), to searches for dark matter subhalos ([Bazarov et al. 2022](https://doi.org/10.1016/j.ascom.2022.100667)) and to a map of the interstellar dust of the Milky Way ([Miller et al. 2022](https://doi.org/10.48550/arXiv.2202.06797)). Other groups adapted the pipeline to their own instruments: [Shipp et al. (2023)](https://doi.org/10.3847/1538-4357/acc582) made mock catalogs of DECam photometry for the Dark Energy Survey, and [Nguyen et al. (2024)](https://doi.org/10.3847/1538-4357/ad35ba) made synthetic Gaia DR3 surveys. Each adaptation took significant effort, which `py-ananke` is designed to remove.
+The mock Gaia catalogs of Sanderson et al. (2020) have been public for several years. They led to the discovery of a stellar stream ([Necib et al. 2020](https://scixplorer.org/abs/2020NatAs...4.1078N)), to tests of machine-learning methods that infer where stars were born ([Ostdiek et al. 2020](https://scixplorer.org/abs/2020A%26A...636A..75O)), to insights into the formation history of the Milky Way ([Nikakhtar et al. 2021](https://scixplorer.org/abs/2021ApJ...921..106N)), to searches for dark matter subhalos ([Bazarov et al. 2022](https://scixplorer.org/abs/2022A%26C....4100667B)) and to a map of the interstellar dust of the Milky Way ([Miller et al. 2022](https://scixplorer.org/abs/2022arXiv220206797M)). Other groups adapted the pipeline to their own instruments: [Shipp et al. (2023)](https://scixplorer.org/abs/2023ApJ...949...44S) made mock catalogs of DECam photometry for the Dark Energy Survey, and [Nguyen et al. (2024)](https://scixplorer.org/abs/2024ApJ...966..108N) made synthetic Gaia DR3 surveys. Each adaptation took significant effort, which `py-ananke` is designed to remove.
 
 ## Development
 
 `py-ananke` is [published in The Journal of Open Source Software](https://joss.theoj.org/papers/10.21105/joss.06234), and the article is also on [arXiv](https://arxiv.org/abs/2312.02268).
 
-What comes next: stellar variability from pulsating stars and binaries, and direct access to isochrone databases such as [Padova](http://stev.oapd.inaf.it/cgi-bin/cmd) or [MIST](https://waps.cfa.harvard.edu/MIST/), both as part of a program approved for the first cycle of the Nancy Grace Roman Space Telescope; more dust models of the Milky Way than [Marshall et al. (2006)](https://vizier.cds.unistra.fr/viz-bin/VizieR?-source=J/A+A/453/635), and a way to seed the interpolation of the dust with more than the particles you give; error models beyond Gaia DR2 (you can already supply your own); more choices of kernels, such as anisotropic ones, and of initial mass functions.
+What comes next: stellar variability from pulsating stars and binaries, and direct access to isochrone databases such as [Padova](http://stev.oapd.inaf.it/cgi-bin/cmd) or [MIST](https://waps.cfa.harvard.edu/MIST/), both as part of [an approved Roman Cycle I program](https://roman.ipac.caltech.edu/cycle1-approved-programs/19066); more dust models of the Milky Way than [Marshall et al. (2006)](https://scixplorer.org/abs/2006A&A...453..635M), and a way to seed the interpolation of the dust with more than the particles you give; error models beyond Gaia DR2 (you can already supply your own); more choices of kernels, such as anisotropic ones, and of initial mass functions.
 
 ## Citing
 
@@ -104,7 +104,7 @@ If you use `py-ananke` in your work, please cite, in this order:
 1. The `py-ananke` article ([Thob et al. 2024](https://doi.org/10.21105/joss.06234)): this is the main citation. GitHub's "Cite this repository" button gives it in the usual formats, from [`CITATION.cff`](https://github.com/athob/py-ananke/blob/main/CITATION.cff).
 2. The Zenodo record of `py-ananke` itself ([10.5281/zenodo.13942954](https://doi.org/10.5281/zenodo.13942954)). That DOI stands for all versions of the software; each release also has a DOI of its own on Zenodo, which is the one to cite to name the version you used.
 
-This is the BibTeX entry of the article, as [The SAO/NASA Astrophysics Data System](https://ui.adsabs.harvard.edu/abs/2024JOSS....9.6234T/exportcitation) lists it:
+This is the BibTeX entry of the article, as [The SAO/NASA Astrophysics Data System](https://scixplorer.org/abs/2024JOSS....9.6234T/exportcitation/bibtex) lists it:
 
 ```text
 @ARTICLE{2024JOSS....9.6234T,
@@ -122,7 +122,7 @@ This is the BibTeX entry of the article, as [The SAO/NASA Astrophysics Data Syst
 archivePrefix = {arXiv},
        eprint = {2312.02268},
  primaryClass = {astro-ph.GA},
-       adsurl = {https://ui.adsabs.harvard.edu/abs/2024JOSS....9.6234T},
+       adsurl = {https://scixplorer.org/abs/2024JOSS....9.6234T},
       adsnote = {Provided by the SAO/NASA Astrophysics Data System}
 }
 ```

@@ -143,6 +143,10 @@ here only as far as they reach py-ananke, under the version that pins them.
 - The roadmap of the README is replaced by a few lines on what comes next, and its sections
   follow the layout of the READMEs of the siblings: citing, dissemination, contributing and
   license are sections of their own.
+- The links of the README to papers go to SciX, and none of them ends in /abstract; the
+  BibTeX entry of the article is the one that SciX gives, the genesis lists Nikakhtar et al.
+  2021 among the works that used the first ananke data, and the Roman program that the
+  README mentions has a link.
 
 ### Fixed
 
