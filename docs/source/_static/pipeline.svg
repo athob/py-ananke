@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="680" height="456" viewBox="0 0 680 456" role="img" aria-labelledby="title desc">
+<title id="title">The steps of a py-ananke run</title>
+<desc id="desc">A left-to-right pipeline of four steps, Kernels, Stars, Extinction and Errors, ending in a catalog with a row per star. The star particles feed the first three steps from above, and the observer and survey settings feed the middle three from below.</desc>
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+.th{font-size:14px;font-weight:500}
+.ts{font-size:12px}
+.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+.gray rect{fill:#F1EFE8;stroke:#5F5E5A}.gray .th{fill:#444441}.gray .ts{fill:#5F5E5A}
+.teal rect{fill:#E1F5EE;stroke:#0F6E56}.teal .th{fill:#085041}.teal .ts{fill:#0F6E56}
+.purple rect{fill:#EEEDFE;stroke:#534AB7}.purple .th{fill:#3C3489}.purple .ts{fill:#534AB7}
+.arr{stroke:#5F5E5A;stroke-width:1.5;fill:none;marker-end:url(#arrow)}
+.legend{fill:#444441}
+</style>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect x="0.5" y="0.5" width="679" height="455" rx="10" fill="#FFFFFF" stroke="#D3D1C7"/>
+<g class="gray"><rect x="36" y="24" width="356" height="68" rx="8" stroke-width="0.5"/><text class="th" x="214" y="44" text-anchor="middle" dominant-baseline="central">Star particles from your simulation</text><text class="ts" x="214" y="63" text-anchor="middle" dominant-baseline="central">Positions, velocities, masses, ages, metallicities</text><text class="ts" x="214" y="79" text-anchor="middle" dominant-baseline="central">Optionally, dust column densities</text></g>
+<line class="arr" x1="88" y1="94" x2="88" y2="127"/>
+<line class="arr" x1="214" y1="94" x2="214" y2="127"/>
+<line class="arr" x1="340" y1="94" x2="340" y2="127"/>
+<g class="teal">
+<rect x="36" y="130" width="104" height="124" rx="8" stroke-width="0.5"/>
+<text class="th" x="88" y="150" text-anchor="middle" dominant-baseline="central">Kernels</text>
+<text class="ts" x="88" y="192" text-anchor="middle" dominant-baseline="central">Phase-space</text>
+<text class="ts" x="88" y="208" text-anchor="middle" dominant-baseline="central">density from</text>
+<text class="ts" x="88" y="224" text-anchor="middle" dominant-baseline="central">neighbors of</text>
+<text class="ts" x="88" y="240" text-anchor="middle" dominant-baseline="central">each particle</text>
+<text class="ts" x="88" y="168" text-anchor="middle" dominant-baseline="central"><a href="https://github.com/athob/py-EnBiD-ananke" xlink:href="https://github.com/athob/py-EnBiD-ananke"><tspan class="m">EnBiD</tspan></a>, C++</text>
+</g>
+<g class="teal">
+<rect x="162" y="130" width="104" height="124" rx="8" stroke-width="0.5"/>
+<text class="th" x="214" y="150" text-anchor="middle" dominant-baseline="central">Stars</text>
+<text class="ts" x="214" y="192" text-anchor="middle" dominant-baseline="central">Each particle</text>
+<text class="ts" x="214" y="208" text-anchor="middle" dominant-baseline="central">becomes stars</text>
+<text class="ts" x="214" y="224" text-anchor="middle" dominant-baseline="central">IMF sampling,</text>
+<text class="ts" x="214" y="240" text-anchor="middle" dominant-baseline="central">isochrones</text>
+<text class="ts" x="214" y="168" text-anchor="middle" dominant-baseline="central"><a href="https://github.com/athob/py-Galaxia-ananke" xlink:href="https://github.com/athob/py-Galaxia-ananke"><tspan class="m">Galaxia</tspan></a>, C++</text>
+</g>
+<g class="purple">
+<rect x="288" y="130" width="104" height="124" rx="8" stroke-width="0.5"/>
+<text class="th" x="340" y="150" text-anchor="middle" dominant-baseline="central">Extinction</text>
+<text class="ts" x="340" y="168" text-anchor="middle" dominant-baseline="central">Python</text>
+<text class="ts" x="340" y="192" text-anchor="middle" dominant-baseline="central">Dust on each</text>
+<text class="ts" x="340" y="208" text-anchor="middle" dominant-baseline="central">line of sight</text>
+<text class="ts" x="340" y="224" text-anchor="middle" dominant-baseline="central">reddening and</text>
+<text class="ts" x="340" y="240" text-anchor="middle" dominant-baseline="central">extinction</text>
+</g>
+<g class="purple">
+<rect x="414" y="130" width="104" height="124" rx="8" stroke-width="0.5"/>
+<text class="th" x="466" y="150" text-anchor="middle" dominant-baseline="central">Errors</text>
+<text class="ts" x="466" y="168" text-anchor="middle" dominant-baseline="central">Python</text>
+<text class="ts" x="466" y="192" text-anchor="middle" dominant-baseline="central">Instrument</text>
+<text class="ts" x="466" y="208" text-anchor="middle" dominant-baseline="central">error model:</text>
+<text class="ts" x="466" y="224" text-anchor="middle" dominant-baseline="central">noise drawn</text>
+<text class="ts" x="466" y="240" text-anchor="middle" dominant-baseline="central">for each star</text>
+</g>
+<g class="gray">
+<rect x="540" y="130" width="104" height="124" rx="8" stroke-width="0.5"/>
+<text class="th" x="592" y="150" text-anchor="middle" dominant-baseline="central">Catalog</text>
+<text class="ts" x="592" y="168" text-anchor="middle" dominant-baseline="central">Row per star</text>
+<text class="ts" x="592" y="192" text-anchor="middle" dominant-baseline="central">Astrometry</text>
+<text class="ts" x="592" y="208" text-anchor="middle" dominant-baseline="central">Magnitudes</text>
+<text class="ts" x="592" y="224" text-anchor="middle" dominant-baseline="central">Extinctions</text>
+<text class="ts" x="592" y="240" text-anchor="middle" dominant-baseline="central">Errors</text>
+</g>
+<line class="arr" x1="142" y1="192" x2="160" y2="192"/>
+<line class="arr" x1="268" y1="192" x2="286" y2="192"/>
+<line class="arr" x1="394" y1="192" x2="412" y2="192"/>
+<line class="arr" x1="520" y1="192" x2="538" y2="192"/>
+<line class="arr" x1="214" y1="324" x2="214" y2="257"/>
+<line class="arr" x1="340" y1="324" x2="340" y2="257"/>
+<line class="arr" x1="466" y1="324" x2="466" y2="257"/>
+<g class="gray"><rect x="162" y="326" width="356" height="68" rx="8" stroke-width="0.5"/><text class="th" x="340" y="346" text-anchor="middle" dominant-baseline="central">Observer and survey</text><text class="ts" x="340" y="365" text-anchor="middle" dominant-baseline="central">Position and velocity, distance shell,</text><text class="ts" x="340" y="381" text-anchor="middle" dominant-baseline="central">photometric systems, magnitude limits</text></g>
+<rect x="36" y="420" width="14" height="14" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/><text class="ts legend" x="58" y="428" dominant-baseline="central">Compiled code, run through the siblings</text>
+<rect x="360" y="420" width="14" height="14" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.5"/><text class="ts legend" x="382" y="428" dominant-baseline="central">Python, in <tspan class="m">py-ananke</tspan></text>
+</svg>

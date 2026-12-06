@@ -73,13 +73,14 @@ here only as far as they reach py-ananke, under the version that pins them.
   them, the configuration of Dependabot for them, the git submodules with what CI and CD do
   with them, the supported Pythons, the compilation of the Python sources without warnings,
   the format and the links of the changelog, the license, the DOIs and the citation files,
-  the README, and the contributing guide with the links of the documents to the workflows in
-  agreement. They need neither the siblings nor their backends.
+  the README and its figure, and the contributing guide with the links of the documents to
+  the workflows in agreement. They need neither the siblings nor their backends.
 - A contributing guide, `CONTRIBUTING.md`: the branches, how to set up a copy with the two siblings
   that are git submodules, how the package is built, what CI and the other workflows do, how
   the locks and the security alerts are handled, which findings of Scorecard are accepted and
   which are open, and how versions and releases work.
 - A section of the README that says what the pipeline does, step by step.
+- A schematic of the pipeline in the README, as an SVG file in `docs/source/_static`.
 
 ### Changed
 

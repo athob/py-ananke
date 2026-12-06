@@ -23,6 +23,7 @@ import json
 import pathlib
 import re
 import warnings
+import xml.etree.ElementTree
 
 import pytest
 
@@ -554,3 +555,10 @@ def test_the_links_of_the_readme_can_become_pages_of_the_documentation():
             continue
         assert not link.startswith("#"), f"the README has an anchor, {link}, which the documentation build cannot follow"
         assert (ROOT / link).exists(), f"the README links {link}, which does not exist"
+
+def test_the_figures_of_the_readme_that_come_from_this_repository_exist_and_are_well_formed():
+    # the README shows them through the raw URL of the main branch, because the documentation build copies the README elsewhere
+    for path in re.findall(r"raw\.githubusercontent\.com/athob/py-ananke/main/([^)\s]+)", read("README.md")):
+        assert (ROOT / path).is_file(), f"the README shows {path}, which is not in the repository"
+        if path.endswith(".svg"):
+            xml.etree.ElementTree.parse(ROOT / path)   # raises when the file is not well-formed

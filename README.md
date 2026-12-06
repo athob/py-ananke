@@ -65,7 +65,11 @@ The [example notebook](jupyter/example_notebook.ipynb) walks through a complete 
 
 ## What's under the hood
 
-A simulated galaxy has no individual stars: each star particle stands for thousands to millions of them, all with the same age and metallicity. `py-ananke` breaks every particle back into individual stars, then observes them the way a survey would. A run goes through four steps:
+A simulated galaxy has no individual stars: each star particle stands for thousands to millions of them, all with the same age and metallicity. `py-ananke` breaks every particle back into individual stars, then observes them the way a survey would. A run goes through four steps, drawn below and described after the drawing.
+
+![The steps of a py-ananke run: Kernels, Stars, Extinction and Errors, from the star particles and the survey settings to a catalog](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/pipeline.svg)
+
+*The four steps of a run, from the star particles and the survey settings to the catalog. [`py-EnBiD-ananke`](https://github.com/athob/py-EnBiD-ananke) and [`py-Galaxia-ananke`](https://github.com/athob/py-Galaxia-ananke) wrap the C++ programs of the first two steps; the last two are Python, in `py-ananke`.*
 
 1. **Kernels.** For each particle, [EnBiD](http://ascl.net/1109.012) estimates the phase-space density from its nearest neighbors (64 by default). That gives a kernel size, the scale over which the stars of the particle will be spread. You can also give your own estimator.
 2. **Stars.** [Galaxia](http://ascl.net/1101.007) uses the kernels to place stars around each particle, draws their masses from an initial mass function, and reads their photometry from isochrones at the age and metallicity of the particle. It observes them from the position and velocity of the observer that you give, within the shell of distances you set, and keeps the stars that are inside your color-magnitude limits.
