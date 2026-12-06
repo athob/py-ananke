@@ -209,9 +209,9 @@ def test_the_classifiers_list_every_supported_python():
     assert '"Programming Language :: Python :: 3 :: Only"' in metadata
 
 def test_the_readme_states_the_supported_python_range():
-    # the range in setup.py is the one the README gives in its introduction
+    # the range in setup.py is the one the README gives in its requirements
     first, last = supported_pythons()
-    assert f"compatible with Python versions 3.{first} to 3.{last}" in read("README.md")
+    assert f"Python 3.{first} to 3.{last}, on a Unix system" in read("README.md")
 
 def test_ruff_checks_for_the_oldest_python_supported():
     # syntax of a newer Python would be accepted by ruff, and fail for the users of the oldest one

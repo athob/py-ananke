@@ -133,6 +133,10 @@ here only as far as they reach py-ananke, under the version that pins them.
   (the draft action to its `v1.0`).
 - The citing instructions of the README follow `CITATION.cff`: the article first, then the
   Zenodo record of py-ananke, with the BibTeX entry of the article.
+- The introduction, the installation and the usage of the README are rewritten in plainer
+  language. It now says what installing costs (two C++ builds, the tools they need, disk
+  space, Unix only), and what to do when the import fails after an installation that seemed
+  to work.
 
 ### Fixed
 

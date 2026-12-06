@@ -1,4 +1,4 @@
-# `py-ananke`
+# py-ananke
 
 [![PyPI - Version](https://img.shields.io/pypi/v/ananke)](https://pypi.org/project/ananke/)
 [![Documentation Status](https://readthedocs.org/projects/py-ananke/badge/?version=latest)](https://py-ananke.readthedocs.io/en/latest/?badge=latest)
@@ -9,7 +9,7 @@
 [![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](https://github.com/athob/py-ananke/blob/main/LICENSE)
 [![Slack](https://img.shields.io/badge/slack-chat-green.svg)](https://join.slack.com/t/ananke-users/shared_invite/zt-37wmyn7ki-kmroxUul2W_VdFlEt0qCig)
 
-Welcome to `py-ananke`, a Python package that offers `ananke` which is a comprehensive pipeline designed to generate mock astrometric and photometric catalogs of synthetic stars derived from particle-based simulated star populations.
+`py-ananke` turns the star particles of a galaxy simulation into a catalog of individual synthetic stars, with the astrometry and photometry that a given survey would measure. It began as a packaging of the pipeline that [Sanderson et al. (2020)](https://ui.adsabs.harvard.edu/abs/2020ApJS..246....6S/abstract) built for Gaia, and it now works with other instruments too, among them Euclid, Rubin, JWST, Roman and HST.
 
 ## Project genesis
 
@@ -24,23 +24,21 @@ The development of `py-ananke` aims to make this sophisticated framework accessi
 
 ## Getting started
 
-`py-ananke` is compatible with Python versions 3.9 to 3.14. The project is organized into three branches: [main](https://github.com/athob/py-ananke/tree/main), [stable](https://github.com/athob/py-ananke/tree/stable), and [develop](https://github.com/athob/py-ananke/tree/develop). The main branch contains the latest released version, while the stable and develop branches host versions currently in development, with stable being the most recent stable version. `py-ananke` uses dedicated wrapper submodules, namely [`py-EnBiD-ananke`](https://github.com/athob/py-EnBiD-ananke) and [`py-Galaxia-ananke`](https://github.com/athob/py-Galaxia-ananke), specifically developed to handle the installation and utilization of the C++ backend software, [`EnBiD`](http://ascl.net/1109.012), and a modified version of [`Galaxia`](http://ascl.net/1101.007) called [`galaxia-ananke`](https://github.com/athob/galaxia-ananke). These submodules relieve users from the need to directly manage the C++ software while isolating the C++ wrapping process. This allows `py-ananke` to focus on processing inputs and outputs using pure Python. It is worth noting that [`galaxia-ananke`](https://github.com/athob/galaxia-ananke) incorporates several pre-installed photometric systems, represented by sets of isochrones generated from the [CMD web interface](http://stev.oapd.inaf.it/cgi-bin/cmd) (commonly referred to as Padova isochrones). Among the available options are HST, GAIA, Euclid, Rubin, JWST & Roman.
-
 ### Installation
 
-`ananke` is available on the PyPI, so it may be installed using the command:
+`py-ananke` is on PyPI:
 
 ```bash
 pip install ananke
 ```
 
-Alternatively, if you wish to run the latest version on the repository, you can use the following pip command, which pulls it directly from the repository's main branch:
+To run the latest release from the repository instead, install from its `main` branch (the `develop` branch holds the work in progress, and you can replace `main` below by any branch):
 
 ```bash
 pip install git+https://github.com/athob/py-ananke@main
 ```
 
-You may also change the branch to use in the above command by replacing the `main` that follows the `@` symbol. If you prefer, you may clone the repository to your local machine and then install `py-ananke` using the following pip command, which installs it from your local copy of the repository:
+You can also clone the repository and install from your copy:
 
 ```bash
 git clone https://github.com/athob/py-ananke
@@ -48,17 +46,33 @@ cd py-ananke
 pip install .
 ```
 
-Please note that the command with flag `pip install . --no-cache-dir` may be necessary due to some dependencies issues.
+Then `import ananke` in Python. Installing builds two C++ programs on your machine, which takes some preparation: see the requirements below.
 
-<!-- ***Warning: DO NOT download the repository as a ZIP archive with intention to install it this way, the installation requires the git set up of the repository to propertly install its submodule dependencies.*** -->
+### Requirements
 
-After installation, the module can be imported in Python under the name `ananke` and be ran as such.
+Python 3.9 to 3.14, on a Unix system: Windows is not supported.
 
-### Simplified use case
+Installing `py-ananke` also installs its two siblings, [`py-EnBiD-ananke`](https://github.com/athob/py-EnBiD-ananke) and [`py-Galaxia-ananke`](https://github.com/athob/py-Galaxia-ananke), and each of them builds a C++ program on your machine: EnBiD, and a modified version of Galaxia called Galaxia-ananke. You need:
 
-The repository includes a Jupyter notebook that demonstrates a simplified use case utilizing a dummy set of randomly generated particle data. You can access the notebook directly at [jupyter/example_notebook.ipynb](jupyter/example_notebook.ipynb). This notebook provides a step-by-step example to help you understand the functionality and usage of `py-ananke` in a straightforward manner.
+- network access, git and `tar`;
+- GNU make (4.2 or later) and g++ (8.5 or later);
+- a lot of disk space: the Galaxia-ananke repository is about 7.4 GB at the time of writing, mostly isochrone data, and the installation copies that data into a cache directory under `sys.prefix`. Make sure there is room there before you install.
 
-Note that you will need Jupyter installed on the machine where you intend to test this notebook, which will not be automatically installed by the `py-ananke`'s installation as it is not required to run its modules. Please follow the [Project Jupyter dedicated instructions](https://jupyter.org/install) for installing its tools such as [JupyterLab](https://jupyter.org/install#jupyterlab) or [Jupyter Notebook](https://jupyter.org/install#jupyter-notebook).
+The build takes a few minutes.
+
+### Troubleshooting installation
+
+If importing the package fails after an installation that seemed to work, or if you install into a second environment, `pip` may have reused a wheel that it built and cached for another environment, where the C++ programs were built. Run the installation again with `--no-cache-dir`, so that they are built again:
+
+```bash
+pip install --no-cache-dir ananke
+```
+
+The [troubleshooting notes of `py-Galaxia-ananke`](https://github.com/athob/py-Galaxia-ananke#troubleshooting-installation) cover the other usual failures: an empty submodule folder, a missing write permission in `sys.prefix`, and where to find the build logs. They also say what to do with `uv`. The [README of `py-EnBiD-ananke`](https://github.com/athob/py-EnBiD-ananke#requirements) lists what its build needs.
+
+### Usage
+
+The [example notebook](jupyter/example_notebook.ipynb) walks through a complete run on a dummy set of random particles. Opening it needs Jupyter, which `py-ananke` does not install, because the package itself does not use it: follow the [Project Jupyter instructions](https://jupyter.org/install) to install JupyterLab or Jupyter Notebook. The [documentation](https://py-ananke.readthedocs.io) has the reference of the API.
 
 ## What's under the hood
 
