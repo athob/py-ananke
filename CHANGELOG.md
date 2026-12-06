@@ -148,6 +148,12 @@ here only as far as they reach py-ananke, under the version that pins them.
   BibTeX entry of the article is the one that SciX gives, the genesis lists Nikakhtar et al.
   2021 among the works that used the first ananke data, and the Roman program that the
   README mentions has a link.
+- The dissemination section of the README links the list of all the papers that cite the
+  article, which SciX keeps up to date, next to a selection of papers in a cleaner format,
+  with three new ones and a line on what each did with py-ananke; the talks and posters gain
+  the Roman Galactic Plane Survey page, a poster at the Cosmic Cartography with Roman
+  meeting, and the Roman Infrared Nearby Galaxy Survey application with the five meetings
+  that discussed it.
 
 ### Fixed
 

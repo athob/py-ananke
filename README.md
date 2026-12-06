@@ -133,21 +133,39 @@ archivePrefix = {arXiv},
 
 ## Dissemination
 
-Below, you will find a selection of scientific papers that showcase the potential and capabilities of py-ananke. These papers serve as valuable resources for understanding the practical implementation and impact of py-ananke in various domains.
+These papers and talks show `py-ananke` at work. SciX keeps the [list of all the papers that cite the `py-ananke` article](https://scixplorer.org/abs/2024JOSS....9.6234T/citations) up to date; below is a selection of those that used the software.
 
-- Gray et al. 2025, “EDGE: A new model for Nuclear Star Cluster formation in dwarf galaxies”, *Monthly Notices of the Royal Astronomical Society*, Volume 539, Issue 2, May 2025, Pages 1167–1179, [https://doi.org/10.1093/mnras/staf521](https://doi.org/10.1093/mnras/staf521)
+### Papers
 
-`py-ananke` has also been discussed extensively in various workshops and conferences.
+- [Gray et al. (2025)](https://scixplorer.org/abs/2025MNRAS.539.1167G), “EDGE: a new model for nuclear star cluster formation in dwarf galaxies”, *Monthly Notices of the Royal Astronomical Society* 539, 1167.
+  `py-ananke` made the mock color–magnitude diagram of the simulated dwarf (stars within 400 pc of its center, in the Gaia photometric system), where two main-sequence turn-offs reveal the two stellar populations of its nuclear star cluster.
+- [Zhang et al. (2026)](https://scixplorer.org/abs/2026ApJ..1003..101Z), “Reconstructing the Stripping History of the Sagittarius Stream with Neural Networks”, *The Astrophysical Journal* 1003, 101.
+  `py-ananke` turned an N-body simulation of the Sagittarius stream into a noisy mock catalog with Gaia-like astrometry and photometry, on which the authors retrained their neural network to check that their result holds up against observational noise.
+- [Pearson et al. (2026)](https://scixplorer.org/abs/2026arXiv260900526P), “Extragalactic Stellar Streams in Time-Dependent Cosmological Halos”, [arXiv:2609.00526](https://arxiv.org/abs/2609.00526).
+  `py-ananke` mock-observed the FIRE-2 m12m galaxy in Euclid photometry, placed at the distance of Centaurus A, which shows that three of its stellar streams are visible in the Euclid Wide and Deep surveys.
+- [Kundu et al. (2026)](https://scixplorer.org/abs/2026arXiv261036056K), “Prospects for Near-Far Constraints on Reionization from Simulated LSST Observations of Milky Way Dwarf Galaxies and Stellar Streams”, [arXiv:2610.36056](https://arxiv.org/abs/2610.36056).
+  `py-ananke` generated the mock LSST catalogs, with photometry in the six LSST bands, of the satellites, stellar streams, phase-mixed galaxies and field galaxies around 13 Milky-Way-mass hosts of the FIRE-2 simulations, which the paper releases publicly.
 
-- [`py-ananke_v0.0.2-beta2`](https://github.com/athob/py-ananke/releases/tag/v0.0.2-beta2) was featured at [EAS 2023 in Krakow](https://eas2023programme.kuoni-congress.info/presentation/generating-mock-euclid-and-roman-surveys-of-stellar-halos-of-simulated-nearby-galaxies-using-the-py-ananke-pipeline) as an e-poster, check it at [this URL](https://k-poster.kuoni-congress.info/eas-2023/poster/5bf40113-efa9-4bfc-89a5-b67ebd81f7dd).
+### Talks and posters
+
+`py-ananke` has also been presented at workshops and conferences.
+
+- [`py-ananke_v0.0.2-beta2`](https://github.com/athob/py-ananke/releases/tag/v0.0.2-beta2) was featured at [EAS 2023 in Krakow](https://eas2023programme.kuoni-congress.info/presentation/generating-mock-euclid-and-roman-surveys-of-stellar-halos-of-simulated-nearby-galaxies-using-the-py-ananke-pipeline) as an [e-poster](https://k-poster.kuoni-congress.info/eas-2023/poster/5bf40113-efa9-4bfc-89a5-b67ebd81f7dd).
 - [`py-ananke_v0.1.0-beta2`](https://github.com/athob/py-ananke/releases/tag/v0.1.0-beta2) was featured at the [243rd AAS meeting in New Orleans](https://aas.org/meetings/aas243).
-- a Nancy Grace Roman Space Telescope Galactic Plane Survey application of `py-ananke` was featured at:
+- An application of `py-ananke` to the [Roman Galactic Plane Survey](https://science.nasa.gov/mission/roman-space-telescope/galactic-plane-general-astrophysics-survey/) was featured at:
     1. the [Roman@Yerkes workshop on Galactic Science with the Nancy Grace Roman Space Telescope](https://sites.google.com/cfa.harvard.edu/romanyerkes/home),
-    2. [EAS 2024 in Padova](https://eas2024programme.kuoni-congress.info/presentation/synthetic-survey-catalogs-for-the-galactic-roman-infrared-plane-survey-grips-using-py-ananke) as an e-poster (available at [this link](https://k-poster.kuoni-congress.info/eas-2024/poster/749fd8f1-ec4c-4167-911f-914e2215eeab)),
-    3. the [Challenging Theory with Roman meeting at Caltech](https://conference.ipac.caltech.edu/roman2024/) (recording available at [this link](https://youtu.be/93hF1ZCDzw8)),
-    4. the [2024 IAU GA in Cape Town](https://astronomy2024.org/) (live streamed at [this link](https://m.youtube.com/watch?v=8R-Wc9tGWcg&t=7218s)),
+    2. [EAS 2024 in Padova](https://eas2024programme.kuoni-congress.info/presentation/synthetic-survey-catalogs-for-the-galactic-roman-infrared-plane-survey-grips-using-py-ananke), as an [e-poster](https://k-poster.kuoni-congress.info/eas-2024/poster/749fd8f1-ec4c-4167-911f-914e2215eeab),
+    3. the [Challenging Theory with Roman meeting at Caltech](https://conference.ipac.caltech.edu/roman2024/) (see the [recording](https://youtu.be/93hF1ZCDzw8)),
+    4. the [2024 IAU GA in Cape Town](https://astronomy2024.org/) (see the [live stream](https://m.youtube.com/watch?v=8R-Wc9tGWcg&t=7218s)),
     5. the New England FOLIAGE (FIRE mOdeLIng & Galaxy Evolution) workshop,
-    6. the [245th AAS meeting in National Harbor](https://aas.org/meetings/aas245).
+    6. the [245th AAS meeting in National Harbor](https://aas.org/meetings/aas245),
+    7. the [Cosmic Cartography with Roman meeting at STScI](https://www.stsci.edu/contents/events/stsci/2025/july/cosmic-cartography-with-roman-advances-in-galaxy-structures-distributions-dark-matter-dark-energy), as a poster.
+- An application of `py-ananke` to the [Roman Infrared Nearby Galaxy Survey](https://science.nasa.gov/mission/roman-space-telescope/roman-infrared-nearby-galaxies-survey/) was discussed at:
+    1. the [246th AAS meeting in Anchorage](https://aas.org/meetings/aas246),
+    2. the [Near-field science with the Roman HLWAS meeting at Caltech](https://web.sas.upenn.edu/dynamics/news/near-field-roman-hlwas/),
+    3. the [247th AAS meeting in Phoenix](https://aas.org/meetings/aas247),
+    4. the [Empowering Science in the Data-rich Era of Astronomy meeting in Tucson](https://noirlab.edu/science/events/websites/data-rich-astronomy),
+    5. the [BUGS2026: Building Galaxies from Scratch II meeting in Heidelberg](https://wwwmpa.mpa-garching.mpg.de/conf/bugs2026/index.html).
 
 ## Contributing
 
