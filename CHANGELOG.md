@@ -145,6 +145,9 @@ here only as far as they reach py-ananke, under the version that pins them.
 - The README linked the workflow file that the rename made disappear, and asked contributors
   from a fork for workflow permissions that the workflow now requests itself: its contributing
   paragraph points to the contributing guide instead.
+- The README stated the GNU General Public License version 3, where the license is the GNU
+  Affero General Public License version 3 or later; it also has a license badge now, and
+  names the licenses of the two siblings.
 
 ## [0.6.0] - 2026-08-10
 
