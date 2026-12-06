@@ -19,6 +19,7 @@ workflows keep the habits they were given, and what has to agree with something 
 Standard library only, and nothing here needs the siblings or their backends.
 """
 import configparser
+import json
 import pathlib
 import re
 import warnings
@@ -488,3 +489,68 @@ def test_documents_point_only_to_workflows_that_exist():
     for document in ("README.md", "CONTRIBUTING.md", "RELEASING.md", "SECURITY.md"):
         for name in re.findall(r"(?:\.github|actions)/workflows/([\w.\-]+\.ya?ml)", read(document)):
             assert (ROOT / ".github" / "workflows" / name).is_file(), f"{document} points to the workflow {name}, which does not exist"
+
+# -- what has to agree with something else --------------------------------------------
+
+ZENODO_DOI = "10.5281/zenodo.13942954"   # all versions of this package
+JOSS_DOI = "10.21105/joss.06234"         # the py-ananke article
+
+
+def test_the_dois_agree():
+    metadata = re.search(r'^__doi__ = "([^"]+)"', read("src/ananke/__metadata__.py"), flags=re.MULTILINE)
+    assert metadata and metadata.group(1) == JOSS_DOI
+    cff = read("CITATION.cff")
+    assert re.search(rf"^doi: {re.escape(ZENODO_DOI)}$", cff, flags=re.MULTILINE)
+    assert re.search(rf"^  doi: {re.escape(JOSS_DOI)}$", cff, flags=re.MULTILINE)
+    readme = read("README.md")
+    assert set(re.findall(r"10\.5281/zenodo\.\d+", readme)) == {ZENODO_DOI}, "the Zenodo DOI of the README"
+    assert set(re.findall(r"10\.21105/joss\.\d+", readme)) == {JOSS_DOI}, "the article DOI of the README"
+    related = json.loads(read(".zenodo.json"))["related_identifiers"]
+    assert any(item["identifier"] == JOSS_DOI for item in related)
+
+def test_the_license_is_said_the_same_way_everywhere():
+    assert json.loads(read(".zenodo.json"))["license"] == "AGPL-3.0-or-later"
+    assert re.search(r"^license: AGPL-3.0-or-later$", read("CITATION.cff"), flags=re.MULTILINE)
+    assert "(AGPLv3+)" in read("src/ananke/__metadata__.py")
+    assert "GNU AFFERO GENERAL PUBLIC LICENSE" in read("LICENSE")
+    readme = read("README.md")
+    assert "GNU Affero General Public License v3.0 or later" in readme and "AGPL--3.0--or--later" in readme
+    assert "General Public License (GPL) version 3" not in readme   # which is what the README used to say
+
+def test_the_license_shipped_in_the_package_is_the_one_of_the_repository():
+    assert read("LICENSE") == read("src/ananke/__license__/LICENSE")
+
+def test_zenodo_and_citation_files_name_the_same_software():
+    title = json.loads(read(".zenodo.json"))["title"]
+    assert re.search(rf'^title: "{re.escape(title)}"$', read("CITATION.cff"), flags=re.MULTILINE)
+
+def test_source_files_carry_the_license_header():
+    # empty files, Sphinx's conf.py, and what versioneer generates are the exceptions; so is
+    # a symlink that a checkout without symlink support holds as a line of text
+    exempt = {"conf.py", "_version.py", "versioneer.py"}
+    missing = []
+    candidates = list((ROOT / "src").rglob("*.py")) + list((ROOT / ".github").rglob("*.py")) + [ROOT / "setup.py"]
+    for path in candidates:
+        if path.is_symlink() or path.name in exempt:
+            continue
+        text = path.read_text(encoding="utf-8")
+        if len(text.splitlines()) >= 3 and "(AGPL-3.0-or-later)" not in text:
+            missing.append(str(path.relative_to(ROOT)))
+    assert not missing, f"no AGPL-3.0-or-later header in: {missing}"
+
+def test_the_readme_says_what_the_installation_needs():
+    # the installer refuses Windows, and the README says where to start and what to do when it goes wrong
+    assert 'platform.system() == "Windows"' in read("src/_build_utils.py")
+    readme = read("README.md")
+    assert "Windows is not supported" in readme
+    assert "pip install ananke" in readme                    # from PyPI first
+    assert "--no-cache-dir" in readme
+
+def test_the_links_of_the_readme_can_become_pages_of_the_documentation():
+    # the documentation is built from the README (docs/source/index_toc.py): every link without a scheme becomes
+    # a page of it, so it has to point to a file, and it cannot be an anchor of the README itself
+    for link in re.findall(r"\]\(([^)\s]+)\)", read("README.md")):
+        if ":" in link:
+            continue
+        assert not link.startswith("#"), f"the README has an anchor, {link}, which the documentation build cannot follow"
+        assert (ROOT / link).exists(), f"the README links {link}, which does not exist"
