@@ -91,33 +91,13 @@ The idea of breaking simulation particles into stars is older than `ananke`. [Lo
 
 The mock Gaia catalogs of Sanderson et al. (2020) have been public for several years. They led to the discovery of a stellar stream ([Necib et al. 2020](https://doi.org/10.1038/s41550-020-1131-2)), to tests of machine-learning methods that infer where stars were born ([Ostdiek et al. 2020](https://doi.org/10.1051/0004-6361/201936866)), to searches for dark matter subhalos ([Bazarov et al. 2022](https://doi.org/10.1016/j.ascom.2022.100667)) and to a map of the interstellar dust of the Milky Way ([Miller et al. 2022](https://doi.org/10.48550/arXiv.2202.06797)). Other groups adapted the pipeline to their own instruments: [Shipp et al. (2023)](https://doi.org/10.3847/1538-4357/acc582) made mock catalogs of DECam photometry for the Dark Energy Survey, and [Nguyen et al. (2024)](https://doi.org/10.3847/1538-4357/ad35ba) made synthetic Gaia DR3 surveys. Each adaptation took significant effort, which `py-ananke` is designed to remove.
 
-## On-going development
+## Development
 
-`py-ananke` is now [published in The Journal of Open Source Software](https://joss.theoj.org/papers/10.21105/joss.06234). You can also access the associated [arXiv publication](https://arxiv.org/abs/2312.02268).
+`py-ananke` is [published in The Journal of Open Source Software](https://joss.theoj.org/papers/10.21105/joss.06234), and the article is also on [arXiv](https://arxiv.org/abs/2312.02268).
 
-### Upcoming updates
+What comes next: stellar variability from pulsating stars and binaries, and direct access to isochrone databases such as [Padova](http://stev.oapd.inaf.it/cgi-bin/cmd) or [MIST](https://waps.cfa.harvard.edu/MIST/), both as part of a program approved for the first cycle of the Nancy Grace Roman Space Telescope; more dust models of the Milky Way than [Marshall et al. (2006)](https://vizier.cds.unistra.fr/viz-bin/VizieR?-source=J/A+A/453/635), and a way to seed the interpolation of the dust with more than the particles you give; error models beyond Gaia DR2 (you can already supply your own); more choices of kernels, such as anisotropic ones, and of initial mass functions.
 
-We have an exciting roadmap of upcoming updates planned, which we aim to implement prior to or following the submission. Here are some of the planned updates in no particular order:
-
-- **Improving Extinction**: The extinction feature is currently in an experimental state, and we have identified areas for significant improvement. Firstly, while the user can supply their own extinction coefficients Aλ/A0 for any photometric system, only GAIA currently has default coefficients. Future updates will expand the range of default extinction coefficients for different systems. Secondly, the estimation of dust column density maps per particle currently requires user input. Our plan is to incorporate a treatment that directly computes dust column densities from the simulated metal-enriched gas provided by the user.
-- **Implementing Error Modelling**: The original `ananke` framework ([Sanderson et al. 2020](https://ui.adsabs.harvard.edu/abs/2020ApJS..246....6S/abstract)) featured error modelling as a significant component. In future updates, we will introduce a framework that allows for the incorporation of simple error models into the pipeline, enhancing the robustness of the generated mock surveys.
-- **Interfacing with Isochrone Databases**: `py-ananke` currently includes pre-loaded isochrones for a chosen photometric system (some of which are listed in the introduction section). Our plan is to implement a direct interface with established isochrone databases such as [Padova](http://stev.oapd.inaf.it/cgi-bin/cmd) or [MIST](https://waps.cfa.harvard.edu/MIST/), enabling users to download available photometric systems on-the-fly. Additionally, we aim to develop a framework that allows `py-ananke` to output photometry in a range of commonly used calibration standards.
-- **Additional Modularization**: While [`EnBiD`](http://ascl.net/1109.012) serves as the density estimation routine of choice, we plan to expand the options by adding more choices such as [`EnLink`](https://ui.adsabs.harvard.edu/abs/2009ApJ...703.1061S/abstract). Furthermore, we intend to diversify the selection of kernel functions for density estimation and sampling mock stars in phase space, making it possible to utilize anisotropic kernel functions. Additionally, we will enhance the flexibility of `py-ananke` by incorporating a wider range of initial mass functions (IMFs) and allowing mass sampling based on present mass functions, particularly for generating mock stars in globular clusters.
-- **Quality of Life Updates**: We are dedicated to enhancing the user experience and overall usability of `py-ananke`. To that end, we will be implementing various quality of life updates, refining the software interface, improving documentation, and streamlining the overall workflow.
-
-These upcoming updates signify our commitment to continuously improve `py-ananke` and address the evolving needs of the community. We encourage users to stay engaged with the project, provide feedback, and contribute to its development as we work towards a more comprehensive and user-friendly tool for generating mock surveys.
-
-### Contributing
-
-You can readily access the code in the [main GitHub repository](https://github.com/athob/py-ananke), as well as its submodules repositories. Bug reports and feature requests go to the [issue tracker](https://github.com/athob/py-ananke/issues), which has a form for each (a problem with one of the two submodules themselves goes to the issues of its own repository). Contributions are welcome: [CONTRIBUTING.md](https://github.com/athob/py-ananke/blob/main/CONTRIBUTING.md) says how to set up a copy, what the automatic checks do and how releases work, and everyone taking part is expected to follow the [code of conduct](https://github.com/athob/py-ananke/blob/main/CODE_OF_CONDUCT.md). Please report security problems privately, as described in [SECURITY.md](https://github.com/athob/py-ananke/blob/main/SECURITY.md).
-
-## `py-ananke` & the community
-
-### License
-
-`py-ananke` is licensed under the [GNU Affero General Public License v3.0 or later](LICENSE): see also [COPYRIGHT](https://github.com/athob/py-ananke/blob/main/COPYRIGHT). The two siblings that it installs have licenses of their own: [`py-Galaxia-ananke`](https://github.com/athob/py-Galaxia-ananke) is under the same AGPL v3.0 or later, and [`py-EnBiD-ananke`](https://github.com/athob/py-EnBiD-ananke) is under the GNU General Public License v2.0 or later.
-
-### Citing `py-ananke`
+## Citing
 
 If you use `py-ananke` in your work, please cite, in this order:
 
@@ -147,7 +127,7 @@ archivePrefix = {arXiv},
 }
 ```
 
-### Dissemination
+## Dissemination
 
 Below, you will find a selection of scientific papers that showcase the potential and capabilities of py-ananke. These papers serve as valuable resources for understanding the practical implementation and impact of py-ananke in various domains.
 
@@ -164,6 +144,14 @@ Below, you will find a selection of scientific papers that showcase the potentia
     4. the [2024 IAU GA in Cape Town](https://astronomy2024.org/) (live streamed at [this link](https://m.youtube.com/watch?v=8R-Wc9tGWcg&t=7218s)),
     5. the New England FOLIAGE (FIRE mOdeLIng & Galaxy Evolution) workshop,
     6. the [245th AAS meeting in National Harbor](https://aas.org/meetings/aas245).
+
+## Contributing
+
+You can readily access the code in the [main GitHub repository](https://github.com/athob/py-ananke), as well as its submodules repositories. Bug reports and feature requests go to the [issue tracker](https://github.com/athob/py-ananke/issues), which has a form for each (a problem with one of the two submodules themselves goes to the issues of its own repository). Contributions are welcome: [CONTRIBUTING.md](https://github.com/athob/py-ananke/blob/main/CONTRIBUTING.md) says how to set up a copy, what the automatic checks do and how releases work, and everyone taking part is expected to follow the [code of conduct](https://github.com/athob/py-ananke/blob/main/CODE_OF_CONDUCT.md). Please report security problems privately, as described in [SECURITY.md](https://github.com/athob/py-ananke/blob/main/SECURITY.md).
+
+## License
+
+`py-ananke` is licensed under the [GNU Affero General Public License v3.0 or later](LICENSE): see also [COPYRIGHT](https://github.com/athob/py-ananke/blob/main/COPYRIGHT). The two siblings that it installs have licenses of their own: [`py-Galaxia-ananke`](https://github.com/athob/py-Galaxia-ananke) is under the same AGPL v3.0 or later, and [`py-EnBiD-ananke`](https://github.com/athob/py-EnBiD-ananke) is under the GNU General Public License v2.0 or later.
 
 ## Acknowledgements
 

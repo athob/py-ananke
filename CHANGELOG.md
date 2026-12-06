@@ -140,6 +140,9 @@ here only as far as they reach py-ananke, under the version that pins them.
 - The project genesis in the README tells the earlier work on mock catalogs from
   simulations, and what the first ananke data made possible; it comes after the description
   of the pipeline.
+- The roadmap of the README is replaced by a few lines on what comes next, and its sections
+  follow the layout of the READMEs of the siblings: citing, dissemination, contributing and
+  license are sections of their own.
 
 ### Fixed
 
