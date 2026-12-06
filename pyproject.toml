@@ -30,6 +30,19 @@ max-complexity = 10
 addopts = "-ra --strict-markers --strict-config"
 # an expected failure that passes fails the run: the xfail marker of a known bug (see CONTRIBUTING.md) goes with its fix
 xfail_strict = true
+# A warning is ignored only by an entry of its own, that says whose it is and why it stays: any other one shows in the
+# summary of the run. The tests of these entries are in src/tests/test_pytest_settings.py.
+filterwarnings = [
+    # Importing galaxia_ananke warns on purpose, about the patch it makes to vaex, and py-Galaxia-ananke tests that it does
+    "ignore:Importing galaxia_ananke monkey-patches vaex:RuntimeWarning",
+    # Python 3.12 and later warn when a process that has threads forks, as the process pools of py-Galaxia-ananke do (the
+    # process has the threads of vaex). It is raised in multiprocess, where a user does not see it by default; the filter is
+    # for that module alone, so that another fork that warns still shows
+    "ignore:This process \\(pid=[0-9]+\\) is multi-threaded, use of fork\\(\\) may lead to deadlocks in the child:DeprecationWarning:multiprocess\\.popen_fork",
+    # matplotlib, in the version that the frozen lock gives to Python 3.9, still calls names that pyparsing deprecated. They
+    # are not ours, and a user does not see them by default; the filter is for the modules of matplotlib alone
+    "ignore:'[A-Za-z]+' deprecated - use '[a-z_]+':DeprecationWarning:matplotlib\\.",
+]
 
 [tool.coverage.run]
 branch = true

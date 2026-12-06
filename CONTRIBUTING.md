@@ -240,6 +240,10 @@ done
   (`@pytest.mark.xfail(raises=..., reason=...)`, with the exception that it raises and what is
   wrong). A run fails when such a test starts to pass (`xfail_strict` in `pyproject.toml`), so
   the fix removes the marker.
+- **A warning that the tests show is fixed, or ignored by an entry of its own.** `filterwarnings`
+  in `pyproject.toml` lists the few that are not ours and cannot be fixed here, each with whose
+  it is and why it stays, and `src/tests/test_pytest_settings.py` checks that an entry ignores
+  that warning and no other. Any other warning shows in the summary of the run.
 - **The repository checks itself**: `src/tests/test_repository.py` verifies, among other
   things, that the actions are pinned and the workflows set their permissions, that what they
   install is locked with hashes, that the supported Pythons agree between `setup.py`, the

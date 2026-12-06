@@ -92,6 +92,11 @@ here only as far as they reach py-ananke, under the version that pins them.
   helpers `clipped_arccos` and `LinearNDInterpolatorNNExtrapolator`.
 - A bug that is known and not fixed yet is recorded as a test that is expected to fail, and
   a run fails when such a test starts to pass.
+- The settings of pytest ignore the three warnings that the tests show and that are not
+  py-ananke's to fix (the warning of galaxia_ananke about its patch of vaex, the warning of
+  multiprocess about fork, and the names that matplotlib calls and pyparsing deprecated on
+  Python 3.9), each by an entry of its own, and a test checks that each ignores that warning
+  and no other.
 
 ### Changed
 
