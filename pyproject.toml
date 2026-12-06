@@ -25,6 +25,12 @@ select = ["E9", "F63", "F7", "F82"]
 [tool.ruff.lint.mccabe]
 max-complexity = 10
 
+[tool.pytest.ini_options]
+# -ra says why tests were skipped or are expected to fail; a marker or a setting that pytest does not know is an error
+addopts = "-ra --strict-markers --strict-config"
+# an expected failure that passes fails the run: the xfail marker of a known bug (see CONTRIBUTING.md) goes with its fix
+xfail_strict = true
+
 [tool.coverage.run]
 branch = true
 source = ["src/ananke"]

@@ -236,6 +236,10 @@ done
   test. `ANANKE_TEST_SEED=N pytest src` shifts all the seeds, to try other draws. A test works
   in its own temporary directory (`tmp_path`): one that leaves a file in the directory that
   pytest was run from fails, with the name of the file.
+- **A bug that is known and not fixed yet is recorded as a test that is expected to fail**
+  (`@pytest.mark.xfail(raises=..., reason=...)`, with the exception that it raises and what is
+  wrong). A run fails when such a test starts to pass (`xfail_strict` in `pyproject.toml`), so
+  the fix removes the marker.
 - **The repository checks itself**: `src/tests/test_repository.py` verifies, among other
   things, that the actions are pinned and the workflows set their permissions, that what they
   install is locked with hashes, that the supported Pythons agree between `setup.py`, the

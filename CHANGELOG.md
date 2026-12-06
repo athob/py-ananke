@@ -87,6 +87,12 @@ here only as far as they reach py-ananke, under the version that pins them.
   being written.
 - Every test starts from a seeded random state, which the report of a failing test gives,
   and a test that leaves a file in the directory that pytest runs from fails.
+- Tests of the small utilities that need no backend: the import of a source file, the frame
+  that records the columns that a function reads from a catalogue, and the interpolation
+  helpers `clipped_arccos` and `LinearNDInterpolatorNNExtrapolator`.
+- A bug that is known and not fixed yet is recorded as a test that is expected to fail, and
+  a run fails when such a test starts to pass. The first one records the warning that pandas
+  gives when the frame that records the columns is made.
 
 ### Changed
 

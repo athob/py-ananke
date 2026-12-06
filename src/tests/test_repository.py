@@ -590,3 +590,10 @@ def test_the_coverage_is_measured_on_the_package_and_reported_by_ci_on_one_pytho
     ci = read(".github/workflows/ci.yml")
     assert ci.count("pytest src --cov") == 1 and ci.count("python -m coverage report") == 1, "CI reports the coverage once"
     assert "matrix.python-version == '3.12'" in ci
+
+
+def test_pytest_is_strict_about_expected_failures_markers_and_settings():
+    # a known bug is recorded as an expected failure, and the run has to fail when the fix makes it pass
+    section = re.search(r"\[tool\.pytest\.ini_options\](.*?)(?=\n\[|\Z)", read("pyproject.toml"), flags=re.S).group(1)
+    assert re.search(r"^xfail_strict = true$", section, flags=re.M), "an expected failure that passes does not fail the run"
+    assert "--strict-markers" in section and "--strict-config" in section
