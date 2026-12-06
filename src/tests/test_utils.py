@@ -14,62 +14,34 @@
 # - COPYRIGHT <https://github.com/athob/py-ananke/blob/main/COPYRIGHT>
 #
 """
-Tests of the small utilities that need nothing but NumPy, SciPy and pandas: RecordingDataFrame, which the drivers make to
-find out which columns of a catalogue a function reads, clipped_arccos, and LinearNDInterpolatorNNExtrapolator.
+Tests of the small utilities that need nothing but NumPy, SciPy and pandas: RecordingDataFrame (py-Galaxia-ananke's, which
+the drivers make to find out which columns of a catalogue a function reads), clipped_arccos, and
+LinearNDInterpolatorNNExtrapolator.
 """
 import warnings
 from unittest import mock
 
 import numpy as np
-import pandas as pd
 import pytest
+from galaxia_ananke.utils import RecordingDataFrame as GalaxiaRecordingDataFrame
 from scipy import interpolate
 
 from ..ananke.utils import LinearNDInterpolatorNNExtrapolator, RecordingDataFrame, clipped_arccos
 
 
 # -- RecordingDataFrame ---------------------------------------------------------------
+# The class is py-Galaxia-ananke's, which tests it: what is tested here is what this package relies on.
 
-@pytest.fixture
-def frame():
-    return RecordingDataFrame({"age": [1, 2], "feh": [3, 4], "mass": [5, 6]})
+def test_the_recording_frame_is_the_one_of_galaxia():
+    assert RecordingDataFrame is GalaxiaRecordingDataFrame
 
 
-@pytest.mark.xfail(raises=UserWarning, reason="making a frame sets an attribute that pandas takes for a column that someone "
-                   "forgot to make, and warns, three times in a run, as the drivers make three frames: py-Galaxia-ananke has "
-                   "the same class, and sets the record of the keys with object.__setattr__ instead")
 def test_a_recording_frame_is_made_without_a_warning():
+    # pandas warns when a frame gets an attribute that it takes for a column that someone forgot to make: the copy of the
+    # class that this package had did, three times in every run, as the drivers make three frames
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         RecordingDataFrame({"age": [1, 2]})
-
-
-def test_a_new_frame_has_read_nothing(frame):
-    assert frame.record_of_all_used_keys == set()
-
-
-def test_a_frame_is_a_dataframe_that_gives_what_a_dataframe_gives(frame):
-    assert isinstance(frame, pd.DataFrame)
-    assert frame["age"].tolist() == [1, 2]
-    assert frame[["age", "mass"]].columns.tolist() == ["age", "mass"]
-
-
-def test_the_keys_that_are_used_to_get_items_are_recorded(frame):
-    frame["age"]
-    frame[["feh", "mass"]]
-    frame["age"]                                    # a key that is used twice is recorded once
-    assert frame.record_of_all_used_keys == {"age", "feh", "mass"}
-
-
-def test_looking_at_the_frame_does_not_record_anything(frame):
-    len(frame), frame.columns, frame.shape
-    assert frame.record_of_all_used_keys == set()
-
-
-def test_two_frames_record_apart():
-    first, second = RecordingDataFrame({"age": [1]}), RecordingDataFrame({"age": [1]})
-    first["age"]
-    assert first.record_of_all_used_keys == {"age"} and second.record_of_all_used_keys == set()
 
 
 def test_a_function_of_the_user_on_an_empty_frame_shows_which_columns_it_reads():

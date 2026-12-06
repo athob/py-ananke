@@ -91,8 +91,7 @@ here only as far as they reach py-ananke, under the version that pins them.
   that records the columns that a function reads from a catalogue, and the interpolation
   helpers `clipped_arccos` and `LinearNDInterpolatorNNExtrapolator`.
 - A bug that is known and not fixed yet is recorded as a test that is expected to fail, and
-  a run fails when such a test starts to pass. The first one records the warning that pandas
-  gives when the frame that records the columns is made.
+  a run fails when such a test starts to pass.
 
 ### Changed
 
@@ -186,6 +185,10 @@ here only as far as they reach py-ananke, under the version that pins them.
   names the licenses of the two siblings.
 - The acknowledgements of the README link a personal page for Andrew Eden, in place of an
   e-mail address, and the ORCID record of Farnik Nikakhtar, whose link no longer worked.
+- A run of the pipeline no longer gives three times the warning of pandas that columns
+  cannot be created via a new attribute name. `ananke.utils.RecordingDataFrame` is now the
+  class of `galaxia_ananke.utils`, which does not warn, and no longer a copy of an older
+  version of it.
 
 ## [0.6.0] - 2026-08-10
 
