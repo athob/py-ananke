@@ -5,3 +5,4 @@
 # When a Python reaches its end of life, it moves to requirements-frozen/: raise the --python-version this
 # lock is compiled with in update.sh, and list that Python in the matrix of ci.yml.
 pytest
+pytest-cov

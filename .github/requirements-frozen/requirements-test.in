@@ -18,3 +18,4 @@
 # `bash .github/requirements/update.sh --upgrade` refreshes it when that is worth it: uv gives
 # each Python the newest version it supports.
 pytest
+pytest-cov
