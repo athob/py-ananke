@@ -92,15 +92,12 @@ You can readily access the code in the [main GitHub repository](https://github.c
 
 ### Citing `py-ananke`
 
-If py-ananke has played a role in your research project or software development, we kindly request that you acknowledge and cite the project. Citing py-ananke not only gives credit to the dedicated efforts of its creators but also helps others discover and benefit from this software.
+If you use `py-ananke` in your work, please cite, in this order:
 
-To cite `py-ananke`, please use DOI `10.21105/joss.06234` as a reference in your publications, or cite as the following:
+1. The `py-ananke` article ([Thob et al. 2024](https://doi.org/10.21105/joss.06234)): this is the main citation. GitHub's "Cite this repository" button gives it in the usual formats, from [`CITATION.cff`](https://github.com/athob/py-ananke/blob/main/CITATION.cff).
+2. The Zenodo record of `py-ananke` itself ([10.5281/zenodo.13942954](https://doi.org/10.5281/zenodo.13942954)). That DOI stands for all versions of the software; each release also has a DOI of its own on Zenodo, which is the one to cite to name the version you used.
 
-```text
-Thob, Adrien C. R. et al. 2024, “Generating synthetic star catalogs from simulated data for next-gen observatories with py-ananke”, The Journal of Open Source Software, 9, 6234, doi:10.21105/joss.06234.
-```
-
-Alternatively, you may use [one of the entries associated with `py-ananke` as listed by The SAO/NASA Astrophysics Data System](https://ui.adsabs.harvard.edu/abs/2023arXiv231202268T/exportcitation), such as the following BibTeX entry:
+This is the BibTeX entry of the article, as [The SAO/NASA Astrophysics Data System](https://ui.adsabs.harvard.edu/abs/2024JOSS....9.6234T/exportcitation) lists it:
 
 ```text
 @ARTICLE{2024JOSS....9.6234T,

@@ -130,6 +130,8 @@ here only as far as they reach py-ananke, under the version that pins them.
   current versions of `checkout` and `upload-artifact`. It only runs when the paper or the
   workflow changes, or by hand, with a read-only token and its actions pinned to commits
   (the draft action to its `v1.0`).
+- The citing instructions of the README follow `CITATION.cff`: the article first, then the
+  Zenodo record of py-ananke, with the BibTeX entry of the article.
 
 ### Fixed
 
