@@ -97,6 +97,11 @@ here only as far as they reach py-ananke, under the version that pins them.
   multiprocess about fork, and the names that matplotlib calls and pyparsing deprecated on
   Python 3.9), each by an entry of its own, and a test checks that each ignores that warning
   and no other.
+- Tests of `LinearLOSGridInterpolatorExtrapolator`, which interpolates the dust maps given
+  as sightlines times distances, and of the profiles it is made of, written from what their
+  documentation says: exact along a sightline, barycentric between three sightlines, held or
+  nan beyond the last point, the footprint, the shapes of the queries, the longitude seam
+  and what is refused.
 
 ### Changed
 
