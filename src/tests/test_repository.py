@@ -576,3 +576,17 @@ def test_the_schematic_has_a_dark_mode_for_every_color_it_sets():
 
     missing = colored(light) - colored(dark)
     assert not missing, f"colors set for the light mode without a dark twin: {sorted(missing)}"
+
+
+def test_the_coverage_is_measured_on_the_package_and_reported_by_ci_on_one_python():
+    # a source that is not the package, or that is not there, would report a coverage of nothing
+    section = re.search(r"\[tool\.coverage\.run\](.*?)(?=\n\[|\Z)", read("pyproject.toml"), flags=re.S).group(1)
+    assert re.search(r"^branch = true$", section, flags=re.M), "the coverage is not measured by branch"
+    sources = re.findall(r'"([^"]+)"', re.search(r"^source = \[(.*?)\]", section, flags=re.M | re.S).group(1))
+    assert sources == ["src/ananke"], sources
+    assert all((ROOT / source).is_dir() for source in sources)
+    report = re.search(r"\[tool\.coverage\.report\](.*?)(?=\n\[|\Z)", read("pyproject.toml"), flags=re.S).group(1)
+    assert "if __name__ == .__main__.:" in report, "the footer of the modules is counted against the coverage"
+    ci = read(".github/workflows/ci.yml")
+    assert ci.count("pytest src --cov") == 1 and ci.count("python -m coverage report") == 1, "CI reports the coverage once"
+    assert "matrix.python-version == '3.12'" in ci

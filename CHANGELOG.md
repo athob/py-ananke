@@ -82,6 +82,9 @@ here only as far as they reach py-ananke, under the version that pins them.
 - A section of the README that says what the pipeline does, step by step.
 - A schematic of the pipeline in the README, as an SVG file in `docs/source/_static` that follows
   the light or dark mode of the reader.
+- The test coverage, by branch and without the footer of the modules that no test can run,
+  is reported in the summary of the Python 3.12 run of CI. It has no floor yet: the suite is
+  being written.
 
 ### Changed
 

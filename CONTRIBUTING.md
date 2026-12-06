@@ -38,7 +38,7 @@ cd py-ananke
 git switch develop
 python -m venv .venv && source .venv/bin/activate      # or a conda environment
 pip install .
-pip install pytest ruff
+pip install pytest pytest-cov ruff
 ```
 
 `pip install .` installs py-ananke together with its two siblings, which are git submodules
@@ -75,6 +75,12 @@ scripts and the changelog, run alone with
 The one that runs the whole pipeline, `test_example_run.py`, needs the siblings and their
 backends installed.
 
+To see how much of the package the tests run, add `--cov` (by branch, and without the footer of
+the modules, which no test can run): `pytest src --cov`, then `python -m coverage report
+--skip-empty`. CI does the same on Python 3.12. There is no floor yet, because the suite is
+being written; once there is one, a change that lowers the coverage needs a test, not a lower
+floor.
+
 To have ruff and actionlint run on every commit by themselves, install the optional
 [pre-commit](https://pre-commit.com/) hook: `pip install pre-commit && pre-commit install`
 (actionlint is skipped, with a note, when it is not installed).
@@ -107,7 +113,8 @@ takes about seven minutes. Its jobs:
 - **workflows**: [actionlint](https://github.com/rhysd/actionlint) on the workflow
   files. You can run it locally too.
 - **install**: for each Python version from 3.9 to 3.14, fetches the two siblings (shallow:
-  the commits this repository pins), installs the package and runs `pytest src`.
+  the commits this repository pins), installs the package and runs `pytest src`; the run on
+  Python 3.12 also puts the coverage of the tests in the summary of the run.
 - **promote**: on a push to `develop`, once all the jobs above have passed, moves `stable`
   forward to that commit.
 
