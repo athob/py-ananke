@@ -562,3 +562,17 @@ def test_the_figures_of_the_readme_that_come_from_this_repository_exist_and_are_
         assert (ROOT / path).is_file(), f"the README shows {path}, which is not in the repository"
         if path.endswith(".svg"):
             xml.etree.ElementTree.parse(ROOT / path)   # raises when the file is not well-formed
+
+
+def test_the_schematic_has_a_dark_mode_for_every_color_it_sets():
+    # the figure follows the color mode of the reader, so a color rule added for the light mode needs its twin in the dark one
+    css = re.search(r"<style>(.*?)</style>", read("docs/source/_static/pipeline.svg"), flags=re.S).group(1)
+    light, _, dark = css.partition("@media")
+    assert "prefers-color-scheme:dark" in dark.replace(" ", ""), "the schematic has no dark mode"
+
+    def colored(block):
+        rules = re.findall(r"([^{}@]+)\{([^{}]*)\}", block)
+        return {selector.strip() for selector, body in rules if re.search(r"(?:^|;)(?:fill|stroke):(?!none)", body)}
+
+    missing = colored(light) - colored(dark)
+    assert not missing, f"colors set for the light mode without a dark twin: {sorted(missing)}"

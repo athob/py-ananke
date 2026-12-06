@@ -80,7 +80,8 @@ here only as far as they reach py-ananke, under the version that pins them.
   the locks and the security alerts are handled, which findings of Scorecard are accepted and
   which are open, and how versions and releases work.
 - A section of the README that says what the pipeline does, step by step.
-- A schematic of the pipeline in the README, as an SVG file in `docs/source/_static`.
+- A schematic of the pipeline in the README, as an SVG file in `docs/source/_static` that follows
+  the light or dark mode of the reader.
 
 ### Changed
 

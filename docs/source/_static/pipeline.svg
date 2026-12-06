@@ -11,9 +11,24 @@ text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,san
 .purple rect{fill:#EEEDFE;stroke:#534AB7}.purple .th{fill:#3C3489}.purple .ts{fill:#534AB7}
 .arr{stroke:#5F5E5A;stroke-width:1.5;fill:none;marker-end:url(#arrow)}
 .legend{fill:#444441}
+.bg{fill:#FFFFFF;stroke:#D3D1C7}
+.sw-teal{fill:#E1F5EE;stroke:#0F6E56}
+.sw-purple{fill:#EEEDFE;stroke:#534AB7}
+#arrow path{stroke:#5F5E5A}
+@media (prefers-color-scheme:dark){
+.bg{fill:#0D1117;stroke:#30363D}
+.gray rect{fill:#444441;stroke:#B4B2A9}.gray .th{fill:#D3D1C7}.gray .ts{fill:#B4B2A9}
+.teal rect{fill:#085041;stroke:#5DCAA5}.teal .th{fill:#9FE1CB}.teal .ts{fill:#5DCAA5}
+.purple rect{fill:#3C3489;stroke:#AFA9EC}.purple .th{fill:#CECBF6}.purple .ts{fill:#AFA9EC}
+.arr{stroke:#B4B2A9}
+#arrow path{stroke:#B4B2A9}
+.legend{fill:#D3D1C7}
+.sw-teal{fill:#085041;stroke:#5DCAA5}
+.sw-purple{fill:#3C3489;stroke:#AFA9EC}
+}
 </style>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
-<rect x="0.5" y="0.5" width="679" height="455" rx="10" fill="#FFFFFF" stroke="#D3D1C7"/>
+<rect class="bg" x="0.5" y="0.5" width="679" height="455" rx="10"/>
 <g class="gray"><rect x="36" y="24" width="356" height="68" rx="8" stroke-width="0.5"/><text class="th" x="214" y="44" text-anchor="middle" dominant-baseline="central">Star particles from your simulation</text><text class="ts" x="214" y="63" text-anchor="middle" dominant-baseline="central">Positions, velocities, masses, ages, metallicities</text><text class="ts" x="214" y="79" text-anchor="middle" dominant-baseline="central">Optionally, dust column densities</text></g>
 <line class="arr" x1="88" y1="94" x2="88" y2="127"/>
 <line class="arr" x1="214" y1="94" x2="214" y2="127"/>
@@ -71,6 +86,6 @@ text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,san
 <line class="arr" x1="340" y1="324" x2="340" y2="257"/>
 <line class="arr" x1="466" y1="324" x2="466" y2="257"/>
 <g class="gray"><rect x="162" y="326" width="356" height="68" rx="8" stroke-width="0.5"/><text class="th" x="340" y="346" text-anchor="middle" dominant-baseline="central">Observer and survey</text><text class="ts" x="340" y="365" text-anchor="middle" dominant-baseline="central">Position and velocity, distance shell,</text><text class="ts" x="340" y="381" text-anchor="middle" dominant-baseline="central">photometric systems, magnitude limits</text></g>
-<rect x="36" y="420" width="14" height="14" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/><text class="ts legend" x="58" y="428" dominant-baseline="central">Compiled code, run through the siblings</text>
-<rect x="360" y="420" width="14" height="14" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.5"/><text class="ts legend" x="382" y="428" dominant-baseline="central">Python, in <tspan class="m">py-ananke</tspan></text>
+<rect class="sw-teal" x="36" y="420" width="14" height="14" rx="3" stroke-width="0.5"/><text class="ts legend" x="58" y="428" dominant-baseline="central">Compiled code, run through the siblings</text>
+<rect class="sw-purple" x="360" y="420" width="14" height="14" rx="3" stroke-width="0.5"/><text class="ts legend" x="382" y="428" dominant-baseline="central">Python, in <tspan class="m">py-ananke</tspan></text>
 </svg>
