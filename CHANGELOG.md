@@ -79,6 +79,7 @@ here only as far as they reach py-ananke, under the version that pins them.
   that are git submodules, how the package is built, what CI and the other workflows do, how
   the locks and the security alerts are handled, which findings of Scorecard are accepted and
   which are open, and how versions and releases work.
+- A section of the README that says what the pipeline does, step by step.
 
 ### Changed
 
