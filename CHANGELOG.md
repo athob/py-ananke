@@ -85,6 +85,8 @@ here only as far as they reach py-ananke, under the version that pins them.
 - The test coverage, by branch and without the footer of the modules that no test can run,
   is reported in the summary of the Python 3.12 run of CI. It has no floor yet: the suite is
   being written.
+- Every test starts from a seeded random state, which the report of a failing test gives,
+  and a test that leaves a file in the directory that pytest runs from fails.
 
 ### Changed
 

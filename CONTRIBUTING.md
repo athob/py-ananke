@@ -230,6 +230,12 @@ done
 - **New behaviour comes with a test** in `src/tests`. A test that runs the whole pipeline needs
   the siblings and their backends, and takes about a minute: keep such tests small, as
   `test_example_run.py` does (a small input, and a `sampling_factor` of 0.01).
+- **Every test starts from a seeded random state.** `src/tests/conftest.py` seeds NumPy and
+  Python with a number that the name of the test determines, so that a failure can be
+  reproduced and two tests do not draw the same values; the seed is in the report of a failing
+  test. `ANANKE_TEST_SEED=N pytest src` shifts all the seeds, to try other draws. A test works
+  in its own temporary directory (`tmp_path`): one that leaves a file in the directory that
+  pytest was run from fails, with the name of the file.
 - **The repository checks itself**: `src/tests/test_repository.py` verifies, among other
   things, that the actions are pinned and the workflows set their permissions, that what they
   install is locked with hashes, that the supported Pythons agree between `setup.py`, the

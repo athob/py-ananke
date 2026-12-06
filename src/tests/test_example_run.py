@@ -18,11 +18,6 @@ import numpy as np
 from .utils import in_tmp_wd
 
 D = 200 # *units.kpc
-observer = np.nan*np.ones(3)
-while not np.linalg.norm(observer)<1:
-    observer = 2*np.random.rand(3)-1
-
-observer *= D/np.linalg.norm(observer)
 rshell = [0, 2*D]
 sampling_factor = 0.01
 photo_sys = 'padova/GAIA__DR2'
@@ -40,9 +35,18 @@ cmd_box = {
 name = 'sim'
 
 
+def make_observer():
+    # drawn in the test, and not when the module is read, so that the seed of the test sets it
+    observer = np.nan*np.ones(3)
+    while not np.linalg.norm(observer)<1:
+        observer = 2*np.random.rand(3)-1
+    return observer * (D/np.linalg.norm(observer))
+
+
 @in_tmp_wd
 def test_example_run():
     from .. import ananke as an
+    observer = make_observer()
     p = an.Ananke.make_dummy_particles_input()
     ananke = an.Ananke(p, name, sampling_factor=sampling_factor,
                        observer=observer, rshell=rshell,
