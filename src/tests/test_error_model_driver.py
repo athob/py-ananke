@@ -1,0 +1,256 @@
+#!/usr/bin/env python
+#
+# Author: Adrien CR Thob
+# Copyright (C) 2026  Adrien CR Thob
+#
+# This file is part of the py-ananke project,
+# <https://github.com/athob/py-ananke>, which is licensed
+# under the GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later).
+#
+# The full copyright notice, including terms governing use, modification,
+# and redistribution, is contained in the files LICENSE and COPYRIGHT,
+# which can be found at the root of the source code distribution tree:
+# - LICENSE <https://github.com/athob/py-ananke/blob/main/LICENSE>
+# - COPYRIGHT <https://github.com/athob/py-ananke/blob/main/COPYRIGHT>
+#
+"""
+Tests of ErrorModelDriver, the proxy to the error model of an Ananke object, that gives the standard deviations of the
+properties of the stars of a catalogue and draws the errors that are added to them. They run its code with an Ananke object
+made for the tests (see fakes.py), and its pipeline on pandas frames, where Galaxia gives it the frames of vaex.
+"""
+import warnings
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from ..ananke.ErrorModelDriver import ErrorModelDriver
+from .fakes import FakeAnanke, FakeOutput, FakePhotoSystem
+
+PIPELINE = ErrorModelDriver._ErrorModelDriver__pp_pipeline           # the pipeline that the driver gives to the catalogue
+INTRINSIC = FakeAnanke._intrinsic_mag_template
+EXTINCTION = "A_{}".format
+
+
+def constant_model(**sigmas):
+    """An error model, a function of the frame that gives the standard deviation of each of the given properties for each
+    star."""
+    return lambda df: {name: np.full(df.shape[0], value) for name, value in sigmas.items()}
+
+
+def catalogue(n=6, extinguished=False):
+    """A frame of n stars with what the pipeline reads: for each magnitude, its intrinsic value and the distance modulus that
+    the magnitude is made of (and the extinction, when asked), and astrometric properties."""
+    rng = np.random.default_rng(0)
+    df = pd.DataFrame({"dmod": np.full(n, 10.0), "pi": rng.uniform(0.1, 1.0, n), "mura": rng.normal(size=n)})
+    for mag in ("g", "r"):
+        df[INTRINSIC(mag)] = rng.uniform(3.0, 6.0, n)
+        df[mag] = df[INTRINSIC(mag)] + df["dmod"]
+        if extinguished:
+            df[EXTINCTION(mag)] = rng.uniform(0.1, 0.5, n)
+            df[mag] += df[EXTINCTION(mag)]
+    return df
+
+
+def run(df, keys, model):
+    PIPELINE(df, set(keys), model, "dmod", INTRINSIC, EXTINCTION)
+
+
+# -- the driver and its parameters -----------------------------------------------------------------
+
+def test_the_driver_gives_the_ananke_object_that_it_was_made_for_and_its_output():
+    output = FakeOutput()
+    ananke = FakeAnanke(galaxia_output=output)
+    driver = ErrorModelDriver(ananke, error_model=constant_model(g=0.1))
+    assert driver.ananke is ananke and driver.galaxia_output is output
+
+
+def test_the_parameters_are_those_that_are_given_and_the_errors_are_not_ignored_unless_asked():
+    model = constant_model(g=0.1)
+    assert ErrorModelDriver(FakeAnanke(), error_model=model).parameters == {"error_model": model}
+    assert ErrorModelDriver(FakeAnanke(), error_model=model).ignore is False
+    assert ErrorModelDriver(FakeAnanke(), error_model=model, ignore=True).ignore is True
+
+
+def test_the_error_model_is_the_one_that_is_given():
+    model = [constant_model(g=0.1), {"r": 0.2}]
+    assert ErrorModelDriver(FakeAnanke(), error_model=model).error_model is model
+
+
+def test_the_driver_gives_the_particle_attributes_of_its_ananke_object_and_no_other_attribute():
+    ananke = FakeAnanke(particle_masses=np.arange(3.0), particle_positions=np.zeros((3, 3)))
+    driver = ErrorModelDriver(ananke, error_model=constant_model(g=0.1))
+    assert driver.particle_masses is ananke.particle_masses and driver.particles is ananke.particles
+    with pytest.raises(AttributeError):
+        driver.particle_that_does_not_exist
+    with pytest.raises(AttributeError):
+        driver.galaxia_catalogue_keys                         # that Ananke has, but is not a particle attribute
+    with pytest.raises(AttributeError):
+        driver.not_an_attribute_at_all
+
+
+# -- the error model of the photometric systems -----------------------------------------------------------
+
+def test_the_default_error_model_is_that_of_each_photometric_system():
+    first, second = constant_model(g=0.1), constant_model(r=0.2)
+    systems = [FakePhotoSystem("one", ["g"], default_error_model=first),
+               FakePhotoSystem("two", ["r"], default_error_model=second)]
+    assert ErrorModelDriver(FakeAnanke(photosystems=systems)).error_model == [first, second]
+
+
+def test_a_photometric_system_without_an_error_model_has_errors_of_zero_for_all_its_magnitudes_and_a_warning():
+    system = FakePhotoSystem("fake/missing", ["g", "r"])
+    with pytest.warns(UserWarning, match="default_error_model isn't defined for photometric system fake/missing"):
+        driver = ErrorModelDriver(FakeAnanke(photosystems=[system]))
+    (model,) = driver.error_model
+    with pytest.warns(UserWarning, match="fake/missing"):
+        errors = model(catalogue(4))
+    assert set(errors) == {"g", "r"} and all(np.array_equal(value, np.zeros(4)) for value in errors.values())
+
+
+def test_the_function_for_the_system_without_an_error_model_that_is_deprecated_is_the_same_with_a_warning():
+    system = FakePhotoSystem("fake/missing", ["g"])
+    with pytest.warns(DeprecationWarning, match="will be deprecated"):
+        model = ErrorModelDriver._ErrorModelDriver__missing_default_error_model_for_isochrone(system)
+    with pytest.warns(UserWarning, match="fake/missing"):
+        assert np.array_equal(model(catalogue(3))["g"], np.zeros(3))
+
+
+# -- the check of the error model when the driver is made --------------------------------------------------
+
+def test_an_error_model_for_a_part_of_the_magnitudes_and_astrometrics_is_accepted():
+    ErrorModelDriver(FakeAnanke(), error_model=constant_model(g=0.1))
+    ErrorModelDriver(FakeAnanke(), error_model=[constant_model(g=0.1, pi=0.2), {"mura": 0.3}])
+    ErrorModelDriver(FakeAnanke(), error_model=[])
+
+
+def test_an_error_model_for_a_property_that_the_catalogue_does_not_have_is_refused():
+    with pytest.raises(ValueError, match="wrong set of keys.*misincludes.*not_a_property"):
+        ErrorModelDriver(FakeAnanke(), error_model=constant_model(g=0.1, not_a_property=0.2))
+
+
+def test_an_error_model_that_reads_a_column_that_the_catalogue_does_not_have_is_refused_with_the_key_error():
+    with pytest.raises(KeyError, match="no_such_column"):
+        ErrorModelDriver(FakeAnanke(), error_model=lambda df: {"g": df["no_such_column"]})
+
+
+def test_an_error_model_is_tried_on_a_frame_that_has_all_the_columns_of_the_catalogue():
+    seen = []
+    ErrorModelDriver(FakeAnanke(), error_model=lambda df: seen.append(set(df.columns)) or {"g": 0.1})
+    assert seen and set(FakeAnanke().galaxia_catalogue_keys) <= seen[0]
+
+
+# -- the models, and the keys that they make --------------------------------------------------------------
+
+def test_a_model_is_a_function_or_a_dictionary_or_a_list_of_them_and_the_properties_are_merged():
+    df = catalogue(3)
+    expand = ErrorModelDriver._expand_and_apply_error_model
+    assert expand(df, constant_model(g=0.5))["g"].tolist() == [0.5] * 3
+    assert expand(df, [{"g": 0.1}]) == {"g": 0.1}
+    merged = expand(df, [constant_model(g=0.5, r=0.6), {"pi": 0.7}, lambda frame: {"mura": frame["pi"] * 2.0}])
+    assert set(merged) == {"g", "r", "pi", "mura"} and merged["pi"] == 0.7
+    assert merged["mura"].tolist() == (df["pi"] * 2.0).tolist()
+
+
+def test_when_two_models_have_the_same_property_the_last_one_is_used():
+    merged = ErrorModelDriver._expand_and_apply_error_model(catalogue(2), [{"g": 1.0, "r": 2.0}, {"g": 3.0}])
+    assert merged == {"g": 3.0, "r": 2.0}
+
+
+def test_the_names_of_the_standard_deviations_and_of_the_errors_are_made_from_the_magnitudes_of_the_catalogue():
+    driver = ErrorModelDriver(FakeAnanke(mags=("g", "r", "i")), error_model=constant_model(g=0.1))
+    assert driver._sigma_keys == {"g_Sig", "r_Sig", "i_Sig"} and driver._error_keys == {"g_Err", "r_Err", "i_Err"}
+    assert ErrorModelDriver._sigma_template("pi") == "pi_Sig" and ErrorModelDriver._error_template("pi") == "pi_Err"
+    assert ErrorModelDriver._clean_template("pi") == "pi_Clean"
+
+
+def test_the_properties_that_have_an_error_are_those_that_the_model_gives():
+    driver = ErrorModelDriver(FakeAnanke(), error_model=[constant_model(g=0.1), {"pi": 0.2}])
+    assert driver._error_prop_names == {"g", "pi"}
+
+
+# -- the errors of the catalogue ---------------------------------------------------------------------------
+
+def test_the_errors_are_made_by_the_pipeline_on_the_catalogue_and_are_the_keys_of_the_errors_of_the_magnitudes():
+    df = catalogue(5)
+    output = FakeOutput(df)
+    driver = ErrorModelDriver(FakeAnanke(galaxia_output=output), error_model=constant_model(g=0.1, r=0.2))
+    errors = driver.errors
+    (pipeline, args, keywords), = output.pipelines
+    assert pipeline == PIPELINE and output.converted
+    assert args[0] == {"g_Err", "r_Err"} and args[2:4] == ("dmod", FakeAnanke._intrinsic_mag_template)
+    assert args[4] is not None and args[4]("g") == "A_g"
+    assert set(keywords["flush_with_columns"]) == {"g", "r"} and set(output.selections[0]) == {"g_Err", "r_Err"}
+    assert set(errors.columns) == {"g_Err", "r_Err"}
+
+
+def test_the_catalogue_is_given_the_standard_deviation_and_an_error_of_each_property_and_the_error_is_added_to_it():
+    df, original = catalogue(8), catalogue(8)
+    run(df, {"g_Err", "r_Err"}, [constant_model(g=0.1, r=0.5)])
+    assert df["g_Sig"].tolist() == [0.1] * 8 and df["r_Sig"].tolist() == [0.5] * 8
+    assert np.abs(df["g_Err"]).max() > 0.0 and np.abs(df["r_Err"]).max() > 0.0
+    for mag in ("g", "r"):
+        assert df[mag].to_numpy() == pytest.approx((original[mag] + df[f"{mag}_Err"]).to_numpy(), abs=1e-12)
+    assert np.abs(df["r_Err"]).max() > np.abs(df["g_Err"]).max()            # the errors scale with their standard deviation
+
+
+def test_the_error_is_a_gaussian_draw_of_the_standard_deviation_of_each_star():
+    df = catalogue(4000)
+    run(df, {"g_Err"}, [lambda frame: {"g": np.where(np.arange(frame.shape[0]) < 2000, 0.1, 1.0)}])
+    first, second = df["g_Err"].to_numpy()[:2000], df["g_Err"].to_numpy()[2000:]
+    assert abs(first.mean()) < 0.01 and first.std() == pytest.approx(0.1, rel=0.1)
+    assert abs(second.mean()) < 0.1 and second.std() == pytest.approx(1.0, rel=0.1)
+
+
+def test_a_catalogue_that_already_has_all_the_errors_is_left_as_it_is_and_the_model_is_not_asked():
+    df = catalogue(4)
+    run(df, {"g_Err", "r_Err"}, [constant_model(g=0.1, r=0.2)])
+    once = df.copy()
+    def model_that_must_not_be_asked(frame):
+        raise AssertionError("the error model was asked")
+    run(df, {"g_Err", "r_Err"}, [model_that_must_not_be_asked])
+    pd.testing.assert_frame_equal(df, once)
+
+
+@pytest.mark.parametrize("extinguished", [False, True])
+def test_a_property_that_already_has_its_error_is_not_given_it_again_when_the_error_of_another_is_missing(extinguished):
+    # g has its error, and r does not: the catalogue is in a state that a run that stopped leaves. The extinction that the
+    # magnitudes may have is part of what the error is added to
+    df, original = catalogue(6, extinguished), catalogue(6, extinguished)
+    run(df, {"g_Err"}, [constant_model(g=0.1)])
+    after_g = df.copy()
+    run(df, {"g_Err", "r_Err"}, [constant_model(g=0.1, r=0.2)])
+    assert df["g"].tolist() == after_g["g"].tolist() and df["g_Err"].tolist() == after_g["g_Err"].tolist()
+    assert df["g"].to_numpy() == pytest.approx((original["g"] + df["g_Err"]).to_numpy(), abs=1e-12)
+    assert df["r"].to_numpy() == pytest.approx((original["r"] + df["r_Err"]).to_numpy(), abs=1e-12)
+
+
+def test_a_catalogue_that_already_has_the_standard_deviations_keeps_them_and_draws_with_them():
+    df = catalogue(6)
+    df["g_Sig"] = 0.0                                                       # that the model of 0.5 does not change
+    run(df, {"g_Err"}, [constant_model(g=0.5)])
+    assert df["g_Sig"].tolist() == [0.0] * 6 and df["g_Err"].tolist() == [0.0] * 6
+
+
+def test_a_catalogue_without_stars_is_given_the_columns_and_nothing_else():
+    df = catalogue(0)
+    run(df, {"g_Err", "r_Err"}, [constant_model(g=0.1, r=0.2)])
+    assert df.shape[0] == 0 and {"g_Sig", "g_Err", "r_Sig", "r_Err"} <= set(df.columns)
+
+
+@pytest.mark.xfail(raises=AttributeError, reason=(
+    "the pipeline reads df.column_names to know whether it has to keep a clean copy of a property that is not a magnitude, "
+    "which only a vaex frame has, where it says it works with a pandas frame too (and reads df.columns for the other "
+    "columns): the frames that Galaxia gives are those of vaex, so that this is not met in a catalogue"))
+def test_a_property_that_is_not_a_magnitude_keeps_a_clean_copy_and_is_given_the_error_once():
+    df, original = catalogue(6), catalogue(6)
+    run(df, {"pi_Err"}, [constant_model(pi=0.05)])
+    assert df["pi_Clean"].tolist() == original["pi"].tolist()
+    assert df["pi"].to_numpy() == pytest.approx((original["pi"] + df["pi_Err"]).to_numpy(), abs=1e-12)
+    once = df.copy()
+    run(df, {"pi_Err"}, [constant_model(pi=0.05)])
+    pd.testing.assert_frame_equal(df, once)
+
+
+if __name__ == '__main__':
+    pass

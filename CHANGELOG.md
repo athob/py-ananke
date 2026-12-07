@@ -114,6 +114,13 @@ here only as far as they reach py-ananke, under the version that pins them.
   against the numbers and the properties of the papers. One fault that they showed is
   recorded as an expected failure: the coefficient at exactly 1 micron is 0, as the two
   ranges of the law are open there.
+- Tests of `ErrorModelDriver`, on an Ananke object made for the tests (`src/tests/fakes.py`,
+  which the tests of the other drivers will use) and on pandas frames: the check of the
+  error model, the models and their keys, the standard deviations and the errors that the
+  pipeline gives to a catalogue, and that it never gives an error twice. One fault that they
+  showed is recorded as an expected failure: the pipeline needs `df.column_names` to keep a
+  clean copy of a property that is not a magnitude, which only a vaex frame has, where it
+  says that it also works with a pandas frame.
 
 ### Changed
 
