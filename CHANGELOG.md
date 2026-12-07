@@ -156,6 +156,14 @@ here only as far as they reach py-ananke, under the version that pins them.
   the catalogue, the zero points, the observed-magnitudes pipeline and the steps of the
   post-processing, how `run` hands the particles, the kernels and the directories to
   Galaxia, the dummy inputs, and the documentations that it prints.
+- Tests of what `Ananke` deprecates (the keywords `r_min`, `r_max` and `rSun0` to `rSun2`,
+  the keys `pos` and `vel` of the observer, and the properties `galaxia_isochrones` and
+  `_output`), in a file of their own so that what is removed takes its tests with it. Two
+  faults that they showed are recorded as expected failures: the deprecation of `r_min` and
+  `r_max` is announced to a user who gave neither, and names the keyword `observer` instead
+  of `rshell`; and the keywords `rSun0` to `rSun2` are never recognized, so that they are
+  not announced and the observer of the object stays at the default position while the
+  survey is made around the position that was given.
 
 ### Changed
 
