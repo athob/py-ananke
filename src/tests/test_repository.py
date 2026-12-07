@@ -590,6 +590,12 @@ def test_the_coverage_is_measured_on_the_package_and_reported_by_ci_on_one_pytho
     ci = read(".github/workflows/ci.yml")
     assert ci.count("pytest src --cov") == 1 and ci.count("python -m coverage report") == 1, "CI reports the coverage once"
     assert "matrix.python-version == '3.12'" in ci
+    # the floor is in the settings of the coverage, and the report of CI enforces it, so that the table is in the summary
+    floor = re.search(r"^fail_under = (\d+)$", report, flags=re.M)
+    assert floor and 1 <= int(floor.group(1)) <= 100, "there is no floor of the coverage"
+    assert "pytest src --cov --cov-fail-under=0" in ci, "pytest, and not the report, enforces the floor"
+    assert not re.search(r"coverage report[^\n]*--fail-under", ci), "the report of CI has a floor of its own"
+    assert f"{floor.group(1)}%" in read("CONTRIBUTING.md"), "the guide does not say what the floor is"
 
 
 def test_pytest_is_strict_about_expected_failures_markers_and_settings():

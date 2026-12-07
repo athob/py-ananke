@@ -190,6 +190,9 @@ here only as far as they reach py-ananke, under the version that pins them.
   they showed is recorded as an expected failure: both helpers raise an `IndexError` when
   there is nothing to extract (a selection of parameters that is empty, a docstring without
   notes), as such a docstring is composed without the header that they split at.
+- A floor for the coverage of the tests, of 93% by lines and branches (`fail_under` in
+  `pyproject.toml`), which the report of CI on Python 3.12 enforces: when the coverage rises
+  it is raised, and a change that lowers it needs a test, not a lower floor.
 
 ### Changed
 

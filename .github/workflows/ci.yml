@@ -125,8 +125,8 @@ jobs:
       if: matrix.python-version == '3.12'
       run: |
         pip install --require-hashes -r .github/${{ matrix.test-lock || 'requirements/requirements-test.txt' }}
-        # There is no floor of the coverage yet. Once there is one (fail_under, in pyproject.toml), the report
-        # below enforces it and not pytest, so that the table is in the summary of the run when it is not reached.
+        # The floor of the coverage (fail_under, in pyproject.toml) is enforced by the report below and not by pytest,
+        # so that the table is in the summary of the run when it is not reached.
         pytest src --cov --cov-fail-under=0
         echo "### Test coverage (Python 3.12)" >> "$GITHUB_STEP_SUMMARY"
         python -m coverage report --format=markdown --skip-empty >> "$GITHUB_STEP_SUMMARY"
