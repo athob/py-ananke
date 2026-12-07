@@ -150,6 +150,12 @@ here only as far as they reach py-ananke, under the version that pins them.
   shell of distances are those that are given, each coordinate or limit that is nan is the
   default of the parameter file of Galaxia, what is given is not changed, and they are given
   to Galaxia by the names of its parameter file.
+- Tests of `Ananke`, the object that represents a pipeline, with Galaxia's names and helpers
+  as they are and its input and survey replaced by objects that keep what they are given:
+  what it keeps, the particle and observer properties, the keys and photometric systems of
+  the catalogue, the zero points, the observed-magnitudes pipeline and the steps of the
+  post-processing, how `run` hands the particles, the kernels and the directories to
+  Galaxia, the dummy inputs, and the documentations that it prints.
 
 ### Changed
 
