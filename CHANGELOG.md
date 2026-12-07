@@ -121,6 +121,14 @@ here only as far as they reach py-ananke, under the version that pins them.
   showed is recorded as an expected failure: the pipeline needs `df.column_names` to keep a
   clean copy of a property that is not a magnitude, which only a vaex frame has, where it
   says that it also works with a pandas frame.
+- Tests of `ExtinctionDriver`, on the Ananke object made for the tests and on pandas frames:
+  its parameters, the check of the coefficients of the bands, the interpolators of the
+  column densities (of the particles, in cartesian or spherical coordinates, and of a map of
+  sightlines such as that of Marshall et al.), and the pipeline that gives the extinction to
+  the magnitudes of a catalogue. Two faults that they showed are recorded as expected
+  failures: a coefficient that is a number, which the declared type of the models includes,
+  has no `to_numpy`, and a catalogue that has the reddening and lacks the extinction of a
+  band makes the pipeline read names that are not bound.
 
 ### Changed
 

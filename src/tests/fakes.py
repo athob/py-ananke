@@ -94,6 +94,10 @@ class FakeColumn(np.ndarray):
         self.asked_units.append(unit)
         return np.asarray(self)
 
+    @property
+    def value(self):
+        return np.asarray(self)
+
 
 def fake_table(**columns):
     """A table that has the given columns, each of them with a to_value that records the unit that it is asked for."""
