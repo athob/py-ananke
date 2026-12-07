@@ -109,6 +109,11 @@ here only as far as they reach py-ananke, under the version that pins them.
   its group, and the circle that the prefilter of the hull faces uses does not contain its
   own points when the coordinates are large (a map with distances of thousands of its unit),
   so that a line of sight exactly at a corner of the footprint can be taken for a miss.
+- Tests of the extinction laws of Wang and Chen (2019) and of the universal extinction law
+  made of them, and of the extinction coefficients of the Gaia DR2 photometric system,
+  against the numbers and the properties of the papers. One fault that they showed is
+  recorded as an expected failure: the coefficient at exactly 1 micron is 0, as the two
+  ranges of the law are open there.
 
 ### Changed
 
