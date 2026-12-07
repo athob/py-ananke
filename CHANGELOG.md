@@ -164,6 +164,15 @@ here only as far as they reach py-ananke, under the version that pins them.
   of `rshell`; and the keywords `rSun0` to `rSun2` are never recognized, so that they are
   not announced and the observer of the object stays at the default position while the
   survey is made around the position that was given.
+- Tests of the default error model of the Gaia DR2 photometric system: the standard
+  deviations of the magnitudes, the parallax, the position, the proper motion and the radial
+  velocity, checked against the typical uncertainties of the Gaia DR2 papers (to a factor of
+  2, and to a few percent at the magnitude 20) and against what such a model has to be
+  (finite where it is defined, growing with the magnitude, the same for what the release
+  treats as the same, the position in degrees where the parallax is in milliarcseconds, the
+  floor of the radial velocity, the two polynomials of the magnitude of the spectrograph
+  that join at a color of 1.4), with a pin of the numbers that it gives so that a
+  coefficient changed by mistake is seen.
 
 ### Changed
 
