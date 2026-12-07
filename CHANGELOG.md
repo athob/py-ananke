@@ -267,6 +267,17 @@ here only as far as they reach py-ananke, under the version that pins them.
   meeting, and the Roman Infrared Nearby Galaxy Survey application with the five meetings
   that discussed it.
 
+### Removed
+
+- The keywords `r_min`, `r_max`, `rSun0`, `rSun1`, `rSun2`, `vSun0`, `vSun1` and `vSun2`,
+  and the keys `pos` and `vel` of the dictionary of the observer, are no longer accepted by
+  `Ananke`: they raise an error that names what replaces them (the keywords `rshell` and
+  `observer`, the keys `pos3` and `vel3`). Galaxia takes the keywords by itself, so they won
+  in Galaxia over the shell and the observer of the object, without it knowing, and the
+  survey was made around other positions than the extinctions and the observed distances;
+  the deprecation warnings that announced some of them were never given to those who used
+  them, and were given to those who did not.
+
 ### Fixed
 
 - The Zenodo record declared the license GPL-3.0-or-later: the package is

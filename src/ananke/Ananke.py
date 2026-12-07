@@ -23,7 +23,6 @@ from typing import TYPE_CHECKING, Any, Optional, Union, Tuple, List, Dict, Itera
 from numpy.typing import NDArray
 from galaxia_ananke.photometry.PhotoSystem import PhotoSystem
 from warnings import warn
-import re
 import numpy as np
 import pandas as pd
 from astropy import units, coordinates
@@ -124,7 +123,9 @@ class Ananke:
                 enough. If specifying both position and velocity, please
                 provide a dictionary containing both coordinates as array-like
                 objects of shape (3,), respectively denoting the position and
-                velocity coordinates with keys ``{_pos}`` and ``{_vel}``.
+                velocity coordinates with keys ``{_pos}`` and ``{_vel}``. The
+                keywords rSun0, rSun1, rSun2, vSun0, vSun1 and vSun2 of Galaxia
+                are not accepted: this keyword is how to give them.
                 Position coordinates default to::
                 
                     {_def_obs_position}
@@ -135,7 +136,9 @@ class Ananke:
             
             rshell : array-like shape (2,)
                 Range in kpc of distances from the observer position of the
-                particles that are to be considered. Default to::
+                particles that are to be considered. The keywords r_min and
+                r_max of Galaxia are not accepted: this keyword is how to give
+                them. Default to::
                 
                     {_def_uni_rshell}
 
@@ -180,6 +183,7 @@ class Ananke:
         self.__particles: Dict[str, NDArray] = particles
         self.__name: str = name
         self.__ngb: int = ngb
+        self._refuse_removed_keywords(kwargs)
         self.__universe_proxy: Universe = self._prepare_universe_proxy(kwargs)
         self.__photo_sys: str = kwargs.pop(self._photo_sys, Galaxia.DEFAULT_PSYS)
         self.__observer_proxy: Observer = self._prepare_observer_proxy(kwargs)
@@ -207,25 +211,37 @@ class Ananke:
                                                _def_cmd_mags=_def_cmd_mags,
                                                _pos=_pos, _vel=_vel)
 
+    def _refuse_removed_keywords(self, kwargs: Dict[str, Any]) -> None:
+        # Galaxia has keywords of its own for the shell and for the observer, that would win in Galaxia over what the Ananke
+        # object knows of them, and that were once the way to give them to Ananke: whatever the other keywords that are given,
+        # they are refused, with what replaces them
+        replacements = [
+            (('r_min', 'r_max'), "the range of distances is given by the keyword rshell, as rshell=[r_min, r_max]"),
+            (('rSun0', 'rSun1', 'rSun2'), "the position of the observer is given by the keyword observer, "
+                                          "as observer=[x, y, z]"),
+            (('vSun0', 'vSun1', 'vSun2'), f"the velocity of the observer is given by the keyword observer, as "
+                                          f"observer={{'{self._pos}': [x, y, z], '{self._vel}': [vx, vy, vz]}}")]
+        problems = []
+        for names, replacement in replacements:
+            given = [name for name in names if name in kwargs]
+            if given:
+                problems.append(f"The keyword{'s' if len(given) > 1 else ''} {', '.join(given)} "
+                                f"{'are' if len(given) > 1 else 'is'} no longer accepted: {replacement}")
+        if problems:
+            raise TypeError('\n'.join(problems))
+
     def _prepare_universe_proxy(self, kwargs: Dict[str, Any]) -> Universe:
         _rshell = kwargs.pop('rshell', None)
-        if _rshell is None:
-            warn('The use of kwargs r_min & r_max will be deprecated, please use instead kwarg observer', DeprecationWarning, stacklevel=2)
-            _rshell = np.array([kwargs.pop('r_min', np.nan), kwargs.pop('r_max', np.nan)])
-        return Universe(self, _rshell)
+        return Universe(self, np.array([np.nan, np.nan]) if _rshell is None else _rshell)
 
     def _prepare_observer_proxy(self, kwargs: Dict[str, Any]) -> Observer:
         _obs = kwargs.pop('observer', None)
-        if _obs is None and re.match(',rSun[012],', ',,'.join(kwargs.keys())):
-            _obs = {self._pos: np.array([kwargs.pop('rSun0', np.nan), kwargs.pop('rSun1', np.nan), kwargs.pop('rSun2', np.nan)])}
-            warn('The use of kwargs rSun0, rSun1 & rSun2 will be deprecated, please use instead kwarg observer', DeprecationWarning, stacklevel=2)
-        elif not isinstance(_obs, dict):
+        if not isinstance(_obs, dict):
             _obs = {self._pos: _obs}
-        for key in ['pos', 'vel']:
-            if key in _obs.keys():
-                new_key = getattr(self, f'_{key}')
-                warn(f"The use of key '{key}' in the observer dictionary will be deprecated, please use instead key '{new_key}'", DeprecationWarning, stacklevel=2)
-                _obs[new_key] = _obs.pop(key)
+        removed = [f"'{key}' (use '{getattr(self, f'_{key}')}' instead)" for key in ['pos', 'vel'] if key in _obs]
+        if removed:
+            raise ValueError(f"The key{'s' if len(removed) > 1 else ''} {' and '.join(removed)} of the observer dictionary "
+                             f"{'are' if len(removed) > 1 else 'is'} no longer accepted")
         return Observer(self, **_obs)
 
     def _prepare_kernelsdriver_proxy(self, k_params: Dict[str, Any]) -> KernelsDriver:
