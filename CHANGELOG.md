@@ -146,6 +146,10 @@ here only as far as they reach py-ananke, under the version that pins them.
   of the particle. One fault that they showed is recorded as an expected failure: a particle
   whose windows all weigh epsilon or less is given a kernel of 0, which the check that every
   particle has a kernel does not find.
+- Tests of `Observer` and `Universe`: the position and velocity of the observer and the
+  shell of distances are those that are given, each coordinate or limit that is nan is the
+  default of the parameter file of Galaxia, what is given is not changed, and they are given
+  to Galaxia by the names of its parameter file.
 
 ### Changed
 
