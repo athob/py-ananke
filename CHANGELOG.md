@@ -137,6 +137,15 @@ here only as far as they reach py-ananke, under the version that pins them.
   boundaries of the domain, which the documentation says may be given with the edges, are
   refused when they are infinite, and the nodes that the edges give are not always
   increasing, which a number of edges at quantiles of ages does from about 6 edges up.
+- Tests of `KernelsDriver`, on the Ananke object made for the tests and with an estimator
+  that records what it is asked: the kernels that the particles have or make from densities
+  (a deprecated way), their computation for each structure and for the field and the checks
+  of the masks, the age windows applied to the particles (the weighted average of the
+  kernels of the windows, the masses given to the estimator, epsilon, the linear scale), and
+  the kernels of EnBiD for densities of the tests, whose 6-dimensional volume holds the mass
+  of the particle. One fault that they showed is recorded as an expected failure: a particle
+  whose windows all weigh epsilon or less is given a kernel of 0, which the check that every
+  particle has a kernel does not find.
 
 ### Changed
 

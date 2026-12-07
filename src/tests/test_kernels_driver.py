@@ -1,0 +1,341 @@
+#!/usr/bin/env python
+#
+# Author: Adrien CR Thob
+# Copyright (C) 2026  Adrien CR Thob
+#
+# This file is part of the py-ananke project,
+# <https://github.com/athob/py-ananke>, which is licensed
+# under the GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later).
+#
+# The full copyright notice, including terms governing use, modification,
+# and redistribution, is contained in the files LICENSE and COPYRIGHT,
+# which can be found at the root of the source code distribution tree:
+# - LICENSE <https://github.com/athob/py-ananke/blob/main/LICENSE>
+# - COPYRIGHT <https://github.com/athob/py-ananke/blob/main/COPYRIGHT>
+#
+"""
+Tests of KernelsDriver, which gives the kernels of the particles of an Ananke object: the ones that it has, those that it
+makes from densities that it has (a deprecated way), or those that its estimator makes, for each structure and for the field,
+with the age windows that the structure has. They run its code with an Ananke object made for the tests (see fakes.py) and an
+estimator that records what it is asked and gives kernels that tell which call made them. The estimator of EnBiD is given
+densities of the tests, and what it makes of them is checked against what a kernel is: the 6-dimensional volume that it makes,
+with the density, contains the mass of the particle.
+"""
+import contextlib
+import importlib
+import io
+import pathlib
+
+import enbid_ananke
+import numpy as np
+import pytest
+
+from ..ananke._constants import POS_TAG, VEL_TAG
+from ..ananke.KernelsDriver import KernelsDriver
+from .fakes import FakeAnanke
+
+MODULE = importlib.import_module("..ananke.KernelsDriver", __package__)
+
+
+# -- the data of the tests --------------------------------------------------------------------------------
+
+class Estimator:
+    """An estimator of kernels that keeps what it is asked, and gives for each call kernels that are the number of the call,
+    and ten times it, so that a kernel tells which call made it."""
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, positions, velocities, masses, ngb=None, **parameters):
+        self.calls.append({"positions": positions.copy(), "velocities": velocities.copy(), "masses": masses.copy(), "ngb": ngb,
+                           "parameters": parameters})
+        n = len(positions)
+        return np.column_stack([np.full(n, float(len(self.calls))), np.full(n, 10.0 * len(self.calls))])
+
+
+def make_ananke(n=12, ages="none", masses=1.0, kernels=None, **particles):
+    rng = np.random.default_rng(0)
+    given = dict(particles)
+    if kernels is not None:
+        given["kernels"] = kernels
+    return FakeAnanke(particles=given, particle_positions=rng.normal(size=(n, 3)), particle_velocities=rng.normal(size=(n, 3)),
+                      particle_masses=np.full(n, masses), particle_ages=None if isinstance(ages, str) else np.asarray(ages),
+                      name="fake", ngb=64, caching=False)
+
+
+def make_driver(ananke=None, estimator=None, **parameters):
+    estimator = estimator if estimator is not None else Estimator()
+    return KernelsDriver(ananke if ananke is not None else make_ananke(), kernels_estimator=estimator, **parameters), estimator
+
+
+# -- the particles and the parameters ------------------------------------------------------------------------
+
+def test_the_driver_takes_what_it_needs_of_the_particles_from_its_ananke_object():
+    ananke = make_ananke(ages=np.arange(12.0))
+    driver, _ = make_driver(ananke, foo=1, bar="two")
+    for name in ("particle_positions", "particle_velocities", "particle_masses", "particle_ages", "name", "ngb", "caching"):
+        assert getattr(driver, name) is getattr(ananke, name), name
+    assert driver.ananke is ananke and driver.parameters == {"foo": 1, "bar": "two"}
+
+
+def test_the_structures_and_the_field_are_those_that_are_given_normalized():
+    mask = np.arange(12) < 4
+    driver, _ = make_driver(structures={"bulge": {"mask": mask, "age_window": {"nodes": 3}}}, field={"kind": "hat"})
+    assert set(driver.structures) == {"bulge"} and driver.structures["bulge"]["age_window"]["nodes"] == 3
+    assert driver.structures["bulge"]["mask"].tolist() == mask.tolist()
+    assert driver.field["kind"] == "hat" and driver.field["nodes"] == 1
+    assert make_driver()[0].structures == {} and make_driver()[0].field == KernelsDriver._default_age_window
+
+
+def test_the_estimator_that_is_given_is_the_one_that_is_used_and_by_default_it_is_that_of_enbid():
+    driver, estimator = make_driver()
+    assert driver._kernels_estimator is estimator
+    by_default = KernelsDriver(make_ananke(kernels=np.ones((12, 2))))
+    assert by_default._kernels_estimator == by_default._KernelsDriver__enbid_kernel_estimator
+
+
+def test_the_kernels_that_the_particles_have_are_used_and_the_estimator_is_not_asked():
+    kernels = np.arange(24.0).reshape(12, 2)
+    driver, estimator = make_driver(make_ananke(kernels=kernels))
+    assert driver.kernels is kernels and driver.particle_kernels is kernels and estimator.calls == []
+
+
+def test_densities_that_the_particles_have_are_a_deprecated_way_to_give_kernels():
+    rng = np.random.default_rng(1)
+    rho_pos, rho_vel = rng.uniform(1.0, 5.0, 12), rng.uniform(1.0, 5.0, 12)
+    with pytest.warns(DeprecationWarning, match="rho_pos"):
+        both = make_driver(make_ananke(rho_pos=rho_pos, rho_vel=rho_vel))[0]
+    assert both.kernels.shape == (12, 2)
+    # (the radius of a ball that has that density, for a mass of 1)
+    assert both.kernels[:, 0] == pytest.approx(1.0 / np.cbrt(4.0 / 3.0 * np.pi * rho_pos), rel=1e-12)
+    assert both.kernels[:, 1] == pytest.approx(1.0 / np.cbrt(4.0 / 3.0 * np.pi * rho_vel), rel=1e-12)
+    with pytest.warns(DeprecationWarning, match="rho_pos"):
+        only_positions = make_driver(make_ananke(rho_pos=rho_pos))[0]
+    assert only_positions.kernels.shape == (12, 1)
+
+
+def test_without_kernels_the_estimator_is_asked_when_the_kernels_are_first_wanted_and_only_then():
+    driver, estimator = make_driver()
+    assert driver.particle_kernels is None and estimator.calls == []              # nothing is made when the driver is
+    first = driver.kernels
+    assert first.shape == (12, 2) and len(estimator.calls) == 1
+    assert driver.kernels is first and len(estimator.calls) == 1                  # and it is made once
+
+
+def test_the_kernels_can_be_set():
+    driver, estimator = make_driver()
+    given = np.ones((12, 2))
+    driver.kernels = given
+    assert driver.kernels is given and estimator.calls == []
+
+
+def test_the_deprecated_way_to_run_the_estimator_gives_the_kernels_with_a_warning():
+    driver, estimator = make_driver()
+    with pytest.warns(DeprecationWarning, match="will be deprecated"):
+        kernels = driver._run_enbid()
+    assert kernels.shape == (12, 2) and len(estimator.calls) == 1
+
+
+# -- the estimator, for the structures and the field ---------------------------------------------------------
+
+def test_the_estimator_is_given_the_particles_their_velocities_their_masses_the_number_of_neighbors_and_the_parameters():
+    ananke = make_ananke(masses=3.0)
+    driver, estimator = make_driver(ananke, foo=1, bar="two")
+    driver._compute_kernels()
+    (call,) = estimator.calls
+    assert call["positions"].tolist() == ananke.particle_positions.tolist()
+    assert call["velocities"].tolist() == ananke.particle_velocities.tolist()
+    assert call["masses"].tolist() == [3.0] * 12 and call["ngb"] == 64 and call["parameters"] == {"foo": 1, "bar": "two"}
+
+
+def test_the_kernels_are_what_the_estimator_gives_for_all_the_particles_when_there_are_no_structures():
+    driver, estimator = make_driver()
+    kernels = driver._compute_kernels()
+    assert kernels.tolist() == [[1.0, 10.0]] * 12 and driver.kernels is kernels
+
+
+def test_without_age_windows_each_structure_and_the_field_are_one_run_of_the_estimator_on_their_own_particles():
+    ananke = make_ananke()
+    first, second = np.arange(12) < 4, (np.arange(12) >= 4) & (np.arange(12) < 7)
+    driver, estimator = make_driver(ananke, structures={"first": {"mask": first}, "second": {"mask": second}})
+    kernels = driver._compute_kernels()
+    assert len(estimator.calls) == 3                                               # the structures in order, then the field
+    positions = ananke.particle_positions
+    for call, group in zip(estimator.calls, (first, second, ~(first | second))):
+        assert call["positions"].tolist() == positions[group].tolist()
+    assert kernels[first, 0].tolist() == [1.0] * 4 and kernels[second, 0].tolist() == [2.0] * 3
+    assert kernels[~(first | second), 0].tolist() == [3.0] * 5 and kernels[:, 1].tolist() == (10.0 * kernels[:, 0]).tolist()
+
+
+def test_a_structure_that_has_no_particle_is_not_asked_and_when_the_structures_cover_everything_the_field_is_not_either():
+    first, nobody = np.arange(12) < 6, np.zeros(12, dtype=bool)
+    structures = {"nobody": {"mask": nobody}, "first": {"mask": first}, "second": {"mask": ~first}}
+    driver, estimator = make_driver(structures=structures)
+    kernels = driver._compute_kernels()
+    assert len(estimator.calls) == 2 and kernels[first, 0].tolist() == [1.0] * 6 and kernels[~first, 0].tolist() == [2.0] * 6
+
+
+def test_masks_that_overlap_are_refused():
+    first, second = np.arange(12) < 6, np.arange(12) >= 5                         # the particle 5 is in both
+    driver, _ = make_driver(structures={"first": {"mask": first}, "second": {"mask": second}})
+    with pytest.raises(ValueError, match=r"structures\['second'\]\['mask'\] overlaps with an earlier structure's mask"):
+        driver._compute_kernels()
+
+
+def test_a_mask_that_does_not_have_the_shape_of_the_particles_is_refused():
+    driver, _ = make_driver(structures={"short": {"mask": np.ones(7, dtype=bool)}})
+    with pytest.raises(ValueError, match=r"structures\['short'\]\['mask'\] has shape \(7,\), expected \(12,\)"):
+        driver._compute_kernels()
+
+
+def test_the_masks_are_only_looked_at_when_the_kernels_are_made_and_not_when_the_driver_is():
+    make_driver(structures={"short": {"mask": np.ones(7, dtype=bool)}})
+
+
+def test_an_estimator_that_gives_nan_makes_the_computation_fail():
+    driver, _ = make_driver(estimator=lambda positions, velocities, masses, **keywords: np.full((len(positions), 2), np.nan))
+    with pytest.raises(RuntimeError, match="no kernel estimate"):
+        driver._compute_kernels()
+
+
+# -- the age windows applied to the particles --------------------------------------------------------------
+
+AGES = np.array([0.0, 0.25, 0.5, 0.75, 1.0])
+HAT = {"nodes": [0.0, 1.0], "kind": "hat"}
+
+
+def test_a_particle_has_the_average_weighted_by_the_windows_of_the_kernels_that_they_give_it():
+    # a hat between the nodes at 0 and 1: the weights of the particles are 1 - age and age; the first run gives the kernel 1,
+    # the second 2, so that the kernel of a particle is (1 - age) 1 + age 2
+    ananke = make_ananke(n=5, ages=AGES, masses=2.0)
+    driver, estimator = make_driver(ananke, field=HAT)
+    kernels = driver._compute_kernels()
+    assert len(estimator.calls) == 2
+    assert kernels[:, 0] == pytest.approx(1.0 + AGES, abs=1e-12)
+    assert kernels[:, 1] == pytest.approx(10.0 * (1.0 + AGES), abs=1e-12)
+
+
+def test_the_estimator_is_given_the_masses_times_the_weights_of_the_window_and_only_the_particles_that_it_covers():
+    ananke = make_ananke(n=5, ages=AGES, masses=2.0)
+    driver, estimator = make_driver(ananke, field=HAT)
+    driver._compute_kernels()
+    first, second = estimator.calls
+    # (the weights of the first node, which is not 0 for all but the last particle)
+    assert first["masses"] == pytest.approx(2.0 * (1.0 - AGES[:4]), abs=1e-12)
+    assert second["masses"] == pytest.approx(2.0 * AGES[1:], abs=1e-12)
+    assert first["positions"].tolist() == ananke.particle_positions[:4].tolist()
+    assert second["positions"].tolist() == ananke.particle_positions[1:].tolist()
+
+
+def test_a_window_is_not_run_for_the_particles_that_it_weighs_epsilon_or_less_and_the_others_are_renormalized():
+    ananke = make_ananke(n=5, ages=AGES)
+    driver, estimator = make_driver(ananke, field={**HAT, "epsilon": 0.3})
+    kernels = driver._compute_kernels()
+    first, second = estimator.calls
+    # (the weights 1, 0.75 and 0.5 of the first node, and 0.5, 0.75 and 1 of the second)
+    assert first["positions"].tolist() == ananke.particle_positions[:3].tolist()
+    assert second["positions"].tolist() == ananke.particle_positions[2:].tolist()
+    # (with one window, its kernel; with two, their mean)
+    assert kernels[:, 0] == pytest.approx([1.0, 1.0, 1.5, 2.0, 2.0], abs=1e-12)
+
+
+@pytest.mark.xfail(raises=AssertionError, reason=(
+    "a particle whose windows are all epsilon or less is left out of every run of the estimator, and is given a kernel of 0, "
+    "that is not nan and so is not found by the check that every particle has a kernel; the documentation says that epsilon "
+    "is the weight below which a window is dropped, and that it is ignored by the piecewise constant windows, which an "
+    "epsilon of 1 or more is not"))
+@pytest.mark.parametrize("kind, epsilon", [("hat", 0.6), ("piecewise_constant", 1.0)])
+def test_a_particle_always_has_a_kernel_whatever_the_epsilon(kind, epsilon):
+    ananke = make_ananke(n=5, ages=AGES)
+    driver, _ = make_driver(ananke, field={"nodes": [0.0, 1.0], "kind": kind, "epsilon": epsilon})
+    assert (driver._compute_kernels() > 0.0).all()
+
+
+def test_the_nodes_are_in_the_linear_scale_of_the_ages_when_asked_and_the_ages_are_those_that_are_stored_otherwise():
+    ananke = make_ananke(n=3, ages=np.log([1.0, 2.0, 3.0]))                          # the ages that are stored are logarithms
+    linear = make_driver(ananke, field={"nodes": [1.0, 3.0], "kind": "hat", "scale": "linear"})[0]._compute_kernels()
+    # (the age 2 is in the middle of the nodes 1 and 3)
+    assert linear[:, 0] == pytest.approx([1.0, 1.5, 2.0], abs=1e-12)
+    in_log = make_driver(ananke, field={"nodes": [1.0, 3.0], "kind": "hat", "scale": "log"})[0]._compute_kernels()
+    assert not np.allclose(in_log[:, 0], linear[:, 0])
+
+
+def test_the_age_window_of_a_structure_is_its_own_and_the_field_has_its_own():
+    ananke = make_ananke(n=6, ages=np.array([0.0, 0.5, 1.0, 0.0, 0.5, 1.0]))
+    structure = np.arange(6) < 3
+    # (the field has the default age window, which is one window)
+    driver, estimator = make_driver(ananke, structures={"structure": {"mask": structure, "age_window": HAT}})
+    kernels = driver._compute_kernels()
+    assert len(estimator.calls) == 3                                      # two windows for the structure, one for the field
+    assert kernels[structure, 0] == pytest.approx([1.0, 1.5, 2.0], abs=1e-12) and kernels[~structure, 0].tolist() == [3.0] * 3
+
+
+def test_without_ages_the_estimator_runs_once_for_each_group_whatever_the_age_windows():
+    ananke = make_ananke(n=5, ages="none")
+    driver, estimator = make_driver(ananke, field={"nodes": 7, "kind": "hat"})
+    driver._compute_kernels()
+    assert len(estimator.calls) == 1 and estimator.calls[0]["masses"].tolist() == [1.0] * 5
+
+
+# -- the estimator of EnBiD -----------------------------------------------------------------------------
+
+def fake_enbid(monkeypatch, rho_pos, rho_vel, rho_6d):
+    """Replace the estimator of densities of EnBiD by one that gives these: of the positions, of the velocities, and of
+    both."""
+    calls = []
+    def enbid(data, velocities=None, mass=None, name=None, caching=None, **keywords):
+        calls.append({"data": data, "velocities": velocities, "mass": mass, "name": name, "caching": caching,
+                      "keywords": keywords})
+        if velocities is not None:
+            return rho_6d
+        return rho_pos if len(calls) == 1 else rho_vel
+    monkeypatch.setattr(MODULE.EnBiD, "enbid", enbid)
+    return calls
+
+
+def test_the_estimator_of_enbid_asks_for_the_density_of_the_positions_of_the_velocities_and_of_both(monkeypatch):
+    rng = np.random.default_rng(2)
+    rho_pos, rho_vel, rho_6d = (rng.uniform(1.0, 5.0, 12) for _ in range(3))
+    calls = fake_enbid(monkeypatch, rho_pos, rho_vel, rho_6d)
+    ananke = make_ananke(kernels=None, masses=2.0)
+    driver = KernelsDriver(ananke, foo=1)
+    driver._compute_kernels()
+    assert len(calls) == 3
+    positions, velocities = ananke.particle_positions, ananke.particle_velocities
+    assert calls[0]["data"].tolist() == positions.tolist() and calls[0]["velocities"] is None
+    assert calls[1]["data"].tolist() == velocities.tolist() and calls[1]["velocities"] is None
+    assert calls[2]["data"].tolist() == positions.tolist() and calls[2]["velocities"].tolist() == velocities.tolist()
+    assert [c["name"] for c in calls] == [pathlib.Path("fake") / tag for tag in (POS_TAG, VEL_TAG, POS_TAG + VEL_TAG)]
+    for call in calls:
+        assert call["mass"].tolist() == [2.0] * 12 and call["caching"] is False
+        assert call["keywords"] == {"ngb": 64, "foo": 1}
+
+
+def test_the_kernels_of_enbid_are_the_balls_of_the_positions_and_velocities_scaled_to_the_density_of_both(monkeypatch):
+    rng = np.random.default_rng(3)
+    masses = rng.uniform(1.0, 3.0, 12)
+    rho_pos, rho_vel, rho_6d = (rng.uniform(1.0, 5.0, 12) for _ in range(3))
+    fake_enbid(monkeypatch, rho_pos, rho_vel, rho_6d)
+    ananke = make_ananke()
+    ananke.particle_masses = masses
+    kernels = KernelsDriver(ananke)._compute_kernels()
+    assert kernels.shape == (12, 2) and (kernels > 0.0).all()
+    h_position, h_velocity = kernels[:, 0], kernels[:, 1]
+    # the 6-dimensional volume of the kernel, that has these radii in its three position and its three velocity dimensions,
+    # holds the mass of the particle at the 6-dimensional density
+    volume = np.pi ** 3 / 6.0 * h_position ** 3 * h_velocity ** 3
+    assert rho_6d * volume == pytest.approx(masses, rel=1e-10)
+    # and the two radii are in the ratio of the balls that hold the mass at the densities of the positions and of the
+    # velocities
+    ratio = np.cbrt(masses / (4.0 / 3.0 * np.pi * rho_pos)) / np.cbrt(masses / (4.0 / 3.0 * np.pi * rho_vel))
+    assert h_position / h_velocity == pytest.approx(ratio, rel=1e-10)
+
+
+def test_the_documentation_of_enbid_is_printed():
+    printed = io.StringIO()
+    with contextlib.redirect_stdout(printed):
+        KernelsDriver.display_EnBiD_docs()
+    assert printed.getvalue() == f"{enbid_ananke.run_enbid.__doc__}\n"
+
+
+if __name__ == '__main__':
+    pass
