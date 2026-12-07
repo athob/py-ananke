@@ -173,6 +173,14 @@ here only as far as they reach py-ananke, under the version that pins them.
   floor of the radial velocity, the two polynomials of the magnitude of the spectrograph
   that join at a color of 1.4), with a pin of the numbers that it gives so that a
   coefficient changed by mistake is seen.
+- Tests of `marshall2006`, which makes the 3D extinction map of Marshall et al. (2006) from
+  its VizieR catalogue, on a catalogue of the same columns and of known values: it asks
+  VizieR once for all the columns and rows of J/A+A/453/635, it keeps the bins that have a
+  distance and an extinction and no other, the sightline of a bin is the row that it comes
+  from, the longitudes are in [-180, 180) degrees, the extinction is that of the V band made
+  from that of the Ks band by the law of extinction, the cartesian coordinates are those of
+  the galactic frame centered on the Sun, and the descriptions of the columns of the bins do
+  not make the stacked table conflict.
 
 ### Changed
 
