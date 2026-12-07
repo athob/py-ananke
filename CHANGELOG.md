@@ -102,6 +102,13 @@ here only as far as they reach py-ananke, under the version that pins them.
   documentation says: exact along a sightline, barycentric between three sightlines, held or
   nan beyond the last point, the footprint, the shapes of the queries, the longitude seam
   and what is refused.
+- Tests of `LinearNDInterpolatorLOSExtrapolator`, the interpolation over a convex hull with
+  an extrapolation along the lines of sight, written from what its documentation says, on
+  fields with an exact answer and on its helpers. Two faults that they showed are recorded
+  as expected failures: a query at the center changes the results of the other queries of
+  its group, and the circle that the prefilter of the hull faces uses does not contain its
+  own points when the coordinates are large (a map with distances of thousands of its unit),
+  so that a line of sight exactly at a corner of the footprint can be taken for a miss.
 
 ### Changed
 
