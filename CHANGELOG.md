@@ -281,6 +281,10 @@ here only as far as they reach py-ananke, under the version that pins them.
 - The test that runs the whole pipeline no longer leaves its files in the directory that
   pytest runs from: py-Galaxia-ananke fixes its default directory when it is imported, which
   the other tests do when they are collected, so the test now gives `run` its own directory.
+- The tests of the pins no longer ask for the signing key of the user: the git that they run
+  does not read the configuration of the user or of the system, which signed the commits and
+  the tags that they make in temporary repositories, and a test checks it with a
+  configuration that signs everything.
 
 ## [0.6.0] - 2026-08-10
 

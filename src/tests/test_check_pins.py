@@ -36,11 +36,21 @@ _spec.loader.exec_module(check_pins)
 ENBID, GALAXIA, OTHER = "a" * 40, "b" * 40, "c" * 40  # commits that the siblings could be pinned at
 ORIGIN = "https://github.com/athob/py-ananke"
 ENBID_URL, GALAXIA_URL = "https://github.com/athob/py-EnBiD-ananke.git", "https://github.com/athob/py-Galaxia-ananke.git"
-GIT_ENV = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+
+
+def git_env():
+    """The environment that git runs in for a test: the identity of the tests, and none of the configuration of the user or of
+    the system, which may sign the commits and the tags (and ask for a key and a password), run hooks, or use templates, and
+    none of which a test is about. The settings of the signing are also given directly, as the configuration of the command."""
+    return dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t",
+                GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_COUNT="3",
+                GIT_CONFIG_KEY_0="commit.gpgsign", GIT_CONFIG_VALUE_0="false",
+                GIT_CONFIG_KEY_1="tag.gpgsign", GIT_CONFIG_VALUE_1="false",
+                GIT_CONFIG_KEY_2="tag.forceSignAnnotated", GIT_CONFIG_VALUE_2="false")
 
 
 def run(*args, cwd):
-    return subprocess.run(args, cwd=cwd, env=GIT_ENV, check=True, capture_output=True, text=True).stdout
+    return subprocess.run(args, cwd=cwd, env=git_env(), check=True, capture_output=True, text=True).stdout
 
 
 def make_repo(path, enbid=ENBID, galaxia=GALAXIA):
@@ -178,6 +188,31 @@ def test_origin_url_from_the_environment_and_from_an_ssh_remote(tmp_path):
             os.environ.pop(key, None)
             if value is not None:
                 os.environ[key] = value
+
+
+def test_git_is_run_for_the_tests_without_the_configuration_of_the_user_that_signs_commits_and_tags(tmp_path, monkeypatch):
+    # A user who signs everything, with a signer that records that it was asked and refuses: no test may ask for it
+    home = tmp_path / "home"
+    home.mkdir()
+    asked = home / "asked"
+    signer = home / "signer"
+    signer.write_text(f'#!/bin/sh\necho asked >> "{asked}"\nexit 1\n')
+    signer.chmod(0o755)
+    (home / ".gitconfig").write_text("[commit]\n\tgpgsign = true\n"
+                                     "[tag]\n\tgpgSign = true\n\tforceSignAnnotated = true\n"
+                                     f"[gpg]\n\tprogram = {signer}\n")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(home / ".config"))
+    monkeypatch.delenv("GIT_CONFIG_GLOBAL", raising=False)
+    make_repo(tmp_path / "pinned")                                              # commits
+    work = tmp_path / "sibling"
+    work.mkdir()
+    run("git", "init", "-q", "-b", "main", ".", cwd=work)
+    (work / "a").write_text("1")
+    run("git", "add", "a", cwd=work)
+    run("git", "commit", "-q", "-m", "one", cwd=work)
+    run("git", "tag", "-a", "v1", "-m", "annotated", cwd=work)                  # and tags
+    assert not asked.exists()
 
 
 def test_remote_tags_follows_an_annotated_tag_to_its_commit(tmp_path):
