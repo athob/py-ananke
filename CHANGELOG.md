@@ -243,6 +243,9 @@ here only as far as they reach py-ananke, under the version that pins them.
   cannot be created via a new attribute name. `ananke.utils.RecordingDataFrame` is now the
   class of `galaxia_ananke.utils`, which does not warn, and no longer a copy of an older
   version of it.
+- The test that runs the whole pipeline no longer leaves its files in the directory that
+  pytest runs from: py-Galaxia-ananke fixes its default directory when it is imported, which
+  the other tests do when they are collected, so the test now gives `run` its own directory.
 
 ## [0.6.0] - 2026-08-10
 

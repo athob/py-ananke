@@ -13,6 +13,8 @@
 # - LICENSE <https://github.com/athob/py-ananke/blob/main/LICENSE>
 # - COPYRIGHT <https://github.com/athob/py-ananke/blob/main/COPYRIGHT>
 #
+import pathlib
+
 import numpy as np
 
 from .utils import in_tmp_wd
@@ -52,7 +54,9 @@ def test_example_run():
                        observer=observer, rshell=rshell,
                        photo_sys=photo_sys, cmd_magnames=cmd_magnames,
                        **cmd_box)
-    survey = ananke.run()
+    # Galaxia takes the working directory at the time that it is imported as the default directory of its files, and the other
+    # tests import it when they are collected, from where pytest runs: the directory of this test is given, as it works there
+    survey = ananke.run(i_o_dir=pathlib.Path.cwd())
     print(survey)
 
 

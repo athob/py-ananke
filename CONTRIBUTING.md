@@ -229,7 +229,10 @@ done
   configured in `setup.cfg`.
 - **New behaviour comes with a test** in `src/tests`. A test that runs the whole pipeline needs
   the siblings and their backends, and takes about a minute: keep such tests small, as
-  `test_example_run.py` does (a small input, and a `sampling_factor` of 0.01).
+  `test_example_run.py` does (a small input, and a `sampling_factor` of 0.01), and give
+  `run` the directory of the test with `i_o_dir`: py-Galaxia-ananke fixes the directory that
+  it writes to by default when it is imported, which is when the other tests are collected,
+  from where pytest runs.
 - **Every test starts from a seeded random state.** `src/tests/conftest.py` seeds NumPy and
   Python with a number that the name of the test determines, so that a failure can be
   reproduced and two tests do not draw the same values; the seed is in the report of a failing
