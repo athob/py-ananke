@@ -181,6 +181,15 @@ here only as far as they reach py-ananke, under the version that pins them.
   from that of the Ks band by the law of extinction, the cartesian coordinates are those of
   the galactic frame centered on the Sun, and the descriptions of the columns of the bins do
   not make the stacked table conflict.
+- Tests of the two helpers that take the parameters, or the notes, out of a docstring in the
+  numpy style (`extract_parameters_from_docstring` and `extract_notes_from_docstring`) and
+  of the documentation that `Ananke` builds with them out of that of Galaxia: the parameters
+  that are asked for and no other, in the order of the docstring, whole, without the header
+  and with a blank line before each, the parameters that are given together, and that no
+  placeholder is left in the documentation of the constructor and of the run. A fault that
+  they showed is recorded as an expected failure: both helpers raise an `IndexError` when
+  there is nothing to extract (a selection of parameters that is empty, a docstring without
+  notes), as such a docstring is composed without the header that they split at.
 
 ### Changed
 
