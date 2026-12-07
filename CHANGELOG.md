@@ -129,6 +129,14 @@ here only as far as they reach py-ananke, under the version that pins them.
   failures: a coefficient that is a number, which the declared type of the models includes,
   has no `to_numpy`, and a catalogue that has the reddening and lacks the extinction of a
   band makes the pipeline read names that are not bound.
+- Tests of the age windows of the kernels driver, from what its documentation says: the
+  validation of their configuration and of the structures, the placement of the nodes (a
+  number of nodes at quantiles, explicit nodes, or the edges between them), and the
+  partition of unity of the three kinds of window, whose weights are positive, sum to 1, and
+  are linear for a hat. Two faults that they showed are recorded as expected failures: the
+  boundaries of the domain, which the documentation says may be given with the edges, are
+  refused when they are infinite, and the nodes that the edges give are not always
+  increasing, which a number of edges at quantiles of ages does from about 6 edges up.
 
 ### Changed
 
