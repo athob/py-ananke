@@ -178,7 +178,7 @@ def test_the_kernels_that_the_particles_have_are_the_kernels_of_the_pipeline():
 def test_caching_and_the_hash_are_off_and_unset_by_default_and_are_kept_when_given():
     ananke, _ = make_ananke()
     assert ananke.caching is False and ananke.append_hash is None
-    with pytest.warns(Warning, match="caching mode"):
+    with pytest.warns(UserWarning, match="caching mode"):
         cached, _ = make_ananke(caching=True, append_hash=False)
     assert cached.caching is True and cached.append_hash is False
 
@@ -513,7 +513,7 @@ def test_a_run_can_change_the_caching_and_the_hash_for_the_input_and_for_the_obj
     record = fake_galaxia(monkeypatch)
     ananke, _ = make_ananke()
     silence_post_processing(monkeypatch, ananke)
-    with pytest.warns(Warning, match="caching mode"):
+    with pytest.warns(UserWarning, match="caching mode"):
         ananke.run(caching=True, append_hash=True)
     assert ananke.caching is True and ananke.append_hash is True
     assert record.inputs[0][2]["caching"] is True and record.inputs[0][2]["append_hash"] is True

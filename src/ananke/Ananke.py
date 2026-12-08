@@ -514,7 +514,7 @@ class Ananke:
     @caching.setter
     def caching(self, value: bool) -> None:
         if value:
-            warn(f"You have requested caching mode, be aware this feature is currently experimental and may result in unintended behaviour.", DeprecationWarning, stacklevel=2)
+            warn(f"You have requested caching mode, be aware this feature is currently experimental and may result in unintended behaviour.", UserWarning, stacklevel=2)
         self.__caching: bool = value
       
     @property

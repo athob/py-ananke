@@ -266,6 +266,9 @@ here only as far as they reach py-ananke, under the version that pins them.
   the Roman Galactic Plane Survey page, a poster at the Cosmic Cartography with Roman
   meeting, and the Roman Infrared Nearby Galaxy Survey application with the five meetings
   that discussed it.
+- The warning that the caching mode is experimental is a `UserWarning` and no longer a
+  `DeprecationWarning`, which Python does not show by default outside the main script, and
+  which says that something will be removed when this says that something may misbehave.
 
 ### Removed
 
