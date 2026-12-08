@@ -96,11 +96,14 @@ class ExtinctionDriver:
                 names returned by Galaxia (use property galaxia_catalogue_mag_names
                 of the Ananke object). By default, the class will query the chosen
                 photometric system to check if it has a default function to use.
-                If it doesn't find one it will simply fill extinction with nan
-                values. A dictionary of the coefficients per band (numbers, or
-                arrays with one for each star) can be given instead, as well
-                as a list of functions and dictionaries, whose results are
-                merged, the last one for a band being used.
+                If it doesn't find one it will use the universal law of extinction
+                of Wang and Chen (2019) at the effective wavelength of each band,
+                and fill extinction with nan values for the bands that are outside
+                of its range, from 0.3 to 3.33 micron, with a warning. A
+                dictionary of the coefficients per band (numbers, or arrays
+                with one for each star) can be given instead, as well as a
+                list of functions and dictionaries, whose results are merged,
+                the last one for a band being used.
         """
         self.__ananke: Ananke = ananke
         self.__parameters: Dict[str, Any] = kwargs
@@ -291,10 +294,12 @@ class ExtinctionDriver:
     
     @staticmethod
     def __missing_default_extinction_coeff_for_photosystem(photosystem) -> Callable[[utils.PDOrVaexDF], Dict[str, NDArray]]:
-        def __return_nan_coeff_and_warn(df):
-            warn(f"Method default_extinction_coeff isn't defined for photometric system {photosystem.key}", UserWarning, stacklevel=2)
+        def __return_universal_law_coeff_and_warn(df):
+            warn(f"Method default_extinction_coeff isn't defined for photometric system {photosystem.key}: the universal law "
+                 f"of extinction is used, which is nan for the bands outside of its range of 0.3 to 3.33 micron",
+                 UserWarning, stacklevel=2)
             return {mag: np.zeros(df.shape[0])*0. + coeff for mag, coeff in zip(photosystem.to_export_keys, universal_extinction_law(photosystem.effective_wavelengths))}
-        return __return_nan_coeff_and_warn
+        return __return_universal_law_coeff_and_warn
 
 
 if __name__ == '__main__':

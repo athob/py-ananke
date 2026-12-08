@@ -162,6 +162,49 @@ def test_the_default_coefficients_are_those_of_each_photometric_system():
     assert ExtinctionDriver(FakeAnanke(photosystems=systems)).extinction_coeff == [first, second]
 
 
+def wide_system():
+    """A system whose bands are one in the ultraviolet, one in the optical, and one in the mid infrared like those of WISE."""
+    wavelengths = units.Quantity([0.2, 0.55, 3.4], "micron")
+    return FakePhotoSystem("fake/wide", ["uv", "g", "w1"], effective_wavelengths=wavelengths), wavelengths
+
+
+def test_a_band_of_a_system_without_coefficients_that_is_outside_of_the_range_of_the_law_is_nan_with_a_warning():
+    system, wavelengths = wide_system()
+    with pytest.warns(UserWarning) as when_made:                                    # (it is tried when the driver is made)
+        driver = ExtinctionDriver(FakeAnanke(mags=("uv", "g", "w1"), photosystems=[system]))
+    assert any("default_extinction_coeff isn't defined for photometric system fake/wide" in str(warning.message)
+               for warning in when_made)
+    (model,) = driver.extinction_coeff
+    with pytest.warns(UserWarning) as warned:
+        result = model(catalogue(4))
+    messages = [str(warning.message) for warning in warned]
+    assert any("the universal law of extinction is used, which is nan for the bands outside of its range" in message
+               for message in messages)
+    assert any("only known from 0.3 to 3.33 micron" in m and "wavelengths 0.2, 3.4 micron" in m for m in messages)
+    assert np.isnan(result["uv"]).all() and np.isnan(result["w1"]).all()
+    assert result["g"] == pytest.approx(np.full(4, universal_extinction_law(wavelengths[1])), abs=1e-12)
+
+
+def test_the_magnitude_of_a_band_outside_of_the_range_of_the_law_is_nan_and_those_in_it_are_extinguished():
+    system = FakePhotoSystem("fake/wide", ["g", "r"], effective_wavelengths=units.Quantity([0.55, 3.4], "micron"))
+    with pytest.warns(UserWarning):
+        driver = ExtinctionDriver(FakeAnanke(photosystems=[system]))
+    (model,) = driver.extinction_coeff
+    df, original = catalogue(5), catalogue(5)
+    with pytest.warns(UserWarning):
+        run(df, coefficient=model)
+    assert df["A_r"].isna().all() and df["r"].isna().all()
+    assert df["g"].to_numpy() == pytest.approx(
+        (original["g"] + universal_extinction_law(units.Quantity(0.55, "micron")) * df["A_0"]).to_numpy(), abs=1e-12)
+
+
+def test_the_documentation_says_that_the_universal_law_is_used_and_what_it_gives_outside_of_its_range():
+    documentation = ExtinctionDriver.__init__.__doc__
+    assert "universal law of extinction" in documentation and "Wang and Chen (2019)" in documentation
+    assert "nan values for the bands that are outside" in documentation and "0.3 to 3.33 micron" in documentation
+    assert "simply fill extinction with nan" not in documentation
+
+
 def test_the_coefficients_that_are_given_are_used():
     model = [coefficients(g=0.8), {"r": np.array([0.6])}]
     assert make_driver(extinction_coeff=model).extinction_coeff is model

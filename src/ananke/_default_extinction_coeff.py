@@ -20,6 +20,7 @@ existing photometric systems of Galaxia.
 Please note that this module is private.
 """
 from functools import cache
+from warnings import warn
 import numpy as np
 from astroquery import vizier
 from astropy import units, table, coordinates
@@ -47,19 +48,23 @@ def _wang_and_chen_2019_eq_10(lambda_eff):
 
 
 def universal_extinction_law(lambda_eff):
-    # return extinction coefficient A_lambda/A_V at lambda effective
+    # return extinction coefficient A_lambda/A_V at lambda effective: it is nan, with a warning, where the two laws do not say
+    # anything, outside of their range of 0.3 to 3.33 micron
     lambda_eff = np.asarray(units.Quantity(lambda_eff, unit='micron').value, dtype=float)
     # (a coefficient for each wavelength, whatever the shape that they are given in, that is given back)
     shape, lambda_eff = lambda_eff.shape, lambda_eff.reshape(-1)
-    choose = np.vstack([
-        np.zeros(lambda_eff.shape[0]),
-        _wang_and_chen_2019_eq_9(lambda_eff),
-        _wang_and_chen_2019_eq_10(lambda_eff)
-        ]).T
-    choice = choose[:,0].astype('int')
-    choice[(0.3 < lambda_eff) & (lambda_eff <= 1)] = 1  # optical (up to 1 micron, where the two laws join)
-    choice[(1 < lambda_eff) & (lambda_eff < 3.33)] = 2  # NIR
-    return choose[np.arange(choose.shape[0]), choice].reshape(shape)[()]
+    optical = (0.3 <= lambda_eff) & (lambda_eff <= 1)  # up to 1 micron, where the two laws join
+    infrared = (1 < lambda_eff) & (lambda_eff <= 3.33)
+    coefficients = np.full(lambda_eff.shape, np.nan)
+    coefficients[optical] = _wang_and_chen_2019_eq_9(lambda_eff[optical])
+    coefficients[infrared] = _wang_and_chen_2019_eq_10(lambda_eff[infrared])
+    outside = ~(optical | infrared)
+    if outside.any():
+        unknown = np.unique(lambda_eff[outside])
+        warn(f"The universal law of extinction is only known from 0.3 to 3.33 micron: its coefficient is nan at the "
+             f"wavelength{'s' if unknown.size > 1 else ''} {', '.join(f'{wavelength:g}' for wavelength in unknown)} micron",
+             UserWarning, stacklevel=2)
+    return coefficients.reshape(shape)[()]
 
 
 def __remove_description_from_quantity(quantity):

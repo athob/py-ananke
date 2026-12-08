@@ -275,6 +275,14 @@ here only as far as they reach py-ananke, under the version that pins them.
   keyword, after the kernels had been estimated and the input and the survey made.
 - The module of the extinction coefficients no longer imports `pyvo`, which it has not used
   since the map of Marshall et al. is queried with the Vizier of `astroquery`.
+- The universal law of extinction gives not-a-number, with a warning that names the
+  wavelengths, outside of its range of 0.3 to 3.33 micron (the ends are in it), where it
+  gave 0, as nothing is known there. A band of a photometric system without default
+  coefficients that is outside of it, in the ultraviolet or in the mid infrared like the
+  bands of WISE, has an extinction and a magnitude that are not-a-number, where its
+  magnitude was not extinguished, silently. The warning of the system without coefficients
+  says that the universal law is used, which the documentation did not say: it said that
+  extinction was filled with not-a-number.
 
 ### Removed
 

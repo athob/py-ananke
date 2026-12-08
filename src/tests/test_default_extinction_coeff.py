@@ -22,6 +22,8 @@ of Marshall et al. (2006) is not tested here.
 The expected values are the coefficients of the papers, summed by hand, and properties that the laws have: where they are 1,
 how they scale, and that they join where one takes over from the other.
 """
+import warnings
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -84,9 +86,34 @@ def test_the_universal_law_is_in_order_for_wavelengths_given_in_any_order():
     assert universal_extinction_law(wavelengths) == pytest.approx(expected, abs=1e-12)
 
 
-@pytest.mark.parametrize("wavelength", [0.05, 0.1, 0.29, 3.5, 5.0, 12.0])
-def test_outside_the_range_of_the_two_laws_the_coefficient_is_zero(wavelength):
-    assert universal_extinction_law(np.array([wavelength])).tolist() == [0.0]
+@pytest.mark.parametrize("wavelength", [0.05, 0.1, 0.29, 3.34, 3.5, 5.0, 12.0, 0.0, -1.0, np.inf, np.nan])
+def test_outside_the_range_of_the_two_laws_the_coefficient_is_not_known_and_is_nan_with_a_warning(wavelength):
+    said = f"only known from 0.3 to 3.33 micron: its coefficient is nan at the wavelength {wavelength:g} "
+    with pytest.warns(UserWarning, match=said):
+        coefficient = universal_extinction_law(np.array([wavelength]))
+    assert np.isnan(coefficient).all()
+
+
+@pytest.mark.parametrize("wavelength", [0.3, 1.0, 3.33])
+def test_the_ends_of_the_range_and_the_join_of_the_two_laws_are_in_it_without_a_warning(wavelength):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert np.isfinite(universal_extinction_law(np.array([wavelength]))).all()
+
+
+def test_a_wavelength_that_is_outside_of_the_range_does_not_change_the_others_and_one_warning_says_all_of_them():
+    wavelengths = np.array([0.2, 0.55, 3.4, 2.2, 0.2])
+    with pytest.warns(UserWarning) as warned:
+        coefficients = universal_extinction_law(wavelengths)
+    in_the_range = universal_extinction_law(np.array([0.55, 2.2]))
+    assert np.isnan(coefficients[[0, 2, 4]]).all() and coefficients[[1, 3]] == pytest.approx(in_the_range, abs=1e-12)
+    assert len(warned) == 1 and "wavelengths 0.2, 3.4 micron" in str(warned[0].message)
+
+
+def test_nothing_is_warned_for_wavelengths_in_the_range():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert np.isfinite(universal_extinction_law(np.linspace(0.3, 3.33, 500))).all()
 
 
 def test_next_to_the_ends_of_the_range_the_coefficient_is_not_zero():
@@ -104,7 +131,7 @@ def test_the_universal_law_takes_one_wavelength_and_gives_its_coefficient_as_one
 
 @pytest.mark.parametrize("shape", [(0,), (5,), (2, 3), (2, 1, 3)])
 def test_the_universal_law_gives_the_shape_of_the_wavelengths_that_it_is_given(shape):
-    wavelengths = np.random.default_rng(41).uniform(0.1, 5.0, shape)
+    wavelengths = np.random.default_rng(41).uniform(0.31, 3.32, shape)                    # (all in the range)
     coefficients = universal_extinction_law(wavelengths)
     assert coefficients.shape == shape
     assert coefficients.reshape(-1) == pytest.approx(universal_extinction_law(wavelengths.reshape(-1)), abs=1e-12)
