@@ -23,7 +23,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Union, Set, List, Dict, Callable
 from numpy.typing import ArrayLike, NDArray
 from warnings import warn
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 import numpy as np
 import pandas as pd
 
@@ -66,7 +66,11 @@ class ErrorModelDriver:
                 galaxia_catalogue_mag_and_astrometrics of the Ananke object).
                 By default, the class will query the chosen photometric system
                 to check if it has a default model to use. If it doesn't find one
-                it will simply fill errors with nan values.
+                it will simply fill errors with nan values. A dictionary of the
+                standard deviations per property (numbers, or arrays with one for
+                each star) can be given instead, as well as a list of functions
+                and dictionaries, whose results are merged, the last one for a
+                property being used.
         """
         self.__ananke: Ananke = ananke
         self.__parameters: Dict[str, Any] = kwargs
@@ -88,7 +92,8 @@ class ErrorModelDriver:
 
     @staticmethod
     def _expand_and_apply_error_model(df, error_model) -> Dict[str, ArrayLike]:
-        if not isinstance(error_model, Iterable):
+        # (a dictionary, that can be iterated, is one model, as a function is, and not a list of them)
+        if not isinstance(error_model, Iterable) or isinstance(error_model, Mapping):
             error_model = [error_model]
         return {key: error for error_dict in [(err_model(df) if callable(err_model) else err_model) for err_model in error_model] for key,error in error_dict.items()}  # TODO adapt to dataframe type of output?
 

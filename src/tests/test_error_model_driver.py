@@ -110,6 +110,32 @@ def test_a_photometric_system_without_an_error_model_has_errors_of_zero_for_all_
 
 # -- the check of the error model when the driver is made --------------------------------------------------
 
+@pytest.mark.parametrize("model", [{"g": 0.1, "pi": 0.05},
+                                   {"g": np.array([0.1, 0.2, 0.3]), "pi": np.array([0.05, 0.05, 0.05])}],
+                         ids=["numbers", "arrays"])
+def test_a_dictionary_given_on_its_own_is_one_model_as_one_in_a_list_is(model):
+    alone = ErrorModelDriver._expand_and_apply_error_model(catalogue(3), model)
+    in_a_list = ErrorModelDriver._expand_and_apply_error_model(catalogue(3), [model])
+    assert set(alone) == {"g", "pi"} and {prop: np.asarray(value).tolist() for prop, value in alone.items()} == \
+        {prop: np.asarray(value).tolist() for prop, value in in_a_list.items()}
+
+
+def test_a_function_on_its_own_is_still_one_model_and_a_list_of_models_is_still_merged():
+    alone = ErrorModelDriver._expand_and_apply_error_model(catalogue(3), constant_model(g=0.5))
+    assert alone["g"].tolist() == [0.5, 0.5, 0.5]
+    merged = ErrorModelDriver._expand_and_apply_error_model(catalogue(3), [{"g": 1.0, "pi": 2.0}, constant_model(g=3.0)])
+    assert merged["g"].tolist() == [3.0, 3.0, 3.0] and merged["pi"] == 2.0
+
+
+def test_the_driver_accepts_a_dictionary_given_on_its_own_and_the_pipeline_uses_it():
+    driver = ErrorModelDriver(FakeAnanke(), error_model={"g": 0.1, "pi": 0.05})
+    assert driver.error_model == {"g": 0.1, "pi": 0.05}
+    df, original = catalogue(6), catalogue(6)
+    run(df, {"g_Err", "pi_Err"}, driver.error_model)
+    assert df["g_Sig"].tolist() == [0.1] * 6 and df["pi_Sig"].tolist() == [0.05] * 6
+    assert df["g"].to_numpy() == pytest.approx((original["g"] + df["g_Err"]).to_numpy(), abs=1e-12)
+
+
 def test_an_error_model_for_a_part_of_the_magnitudes_and_astrometrics_is_accepted():
     ErrorModelDriver(FakeAnanke(), error_model=constant_model(g=0.1))
     ErrorModelDriver(FakeAnanke(), error_model=[constant_model(g=0.1, pi=0.2), {"mura": 0.3}])

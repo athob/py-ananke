@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Any, Union, Tuple, Set, List, Dict, Callable
 from numpy.typing import ArrayLike, NDArray
 from warnings import warn
 from functools import cached_property
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from numbers import Number
 import numpy as np
 import pandas as pd
@@ -97,7 +97,10 @@ class ExtinctionDriver:
                 of the Ananke object). By default, the class will query the chosen
                 photometric system to check if it has a default function to use.
                 If it doesn't find one it will simply fill extinction with nan
-                values.
+                values. A dictionary of the coefficients per band (numbers, or
+                arrays with one for each star) can be given instead, as well
+                as a list of functions and dictionaries, whose results are
+                merged, the last one for a band being used.
         """
         self.__ananke: Ananke = ananke
         self.__parameters: Dict[str, Any] = kwargs
@@ -175,7 +178,8 @@ class ExtinctionDriver:
 
     @staticmethod
     def _expand_and_apply_extinction_coeff(df, A0, extinction_coeff) -> Dict[str, ArrayLike]:
-        if not isinstance(extinction_coeff, Iterable):
+        # (a dictionary, that can be iterated, is one model, as a function is, and not a list of them)
+        if not isinstance(extinction_coeff, Iterable) or isinstance(extinction_coeff, Mapping):
             extinction_coeff = [extinction_coeff]
         # (a coefficient that is a number is the same for all the stars, and multiplies the extinction as it is)
         return {

@@ -249,6 +249,39 @@ def test_a_coefficient_that_is_a_number_of_any_kind_multiplies_the_extinction_of
     assert merged["g"].shape == (3,) and merged["g"] == pytest.approx(float(number) * extinction_0, abs=1e-7)
 
 
+@pytest.mark.parametrize("model", [{"g": 0.5, "r": 2.0}, {"g": np.array([0.5, 0.25, 0.1]), "r": np.array([2.0, 2.0, 2.0])}],
+                         ids=["numbers", "arrays"])
+def test_a_dictionary_given_on_its_own_is_one_model_as_one_in_a_list_is(model):
+    extinction_0 = np.array([1.0, 2.0, 3.0])
+    alone = ExtinctionDriver._expand_and_apply_extinction_coeff(catalogue(3), extinction_0, model)
+    in_a_list = ExtinctionDriver._expand_and_apply_extinction_coeff(catalogue(3), extinction_0, [model])
+    assert set(alone) == {"g", "r"} and {band: value.tolist() for band, value in alone.items()} == \
+        {band: value.tolist() for band, value in in_a_list.items()}
+
+
+def test_a_function_on_its_own_is_still_one_model_and_a_list_of_models_is_still_merged():
+    extinction_0 = np.array([1.0, 2.0, 3.0])
+    alone = ExtinctionDriver._expand_and_apply_extinction_coeff(catalogue(3), extinction_0, coefficients(g=0.5))
+    assert alone["g"].tolist() == [0.5, 1.0, 1.5]
+    models = [{"g": 1.0, "r": 2.0}, coefficients(g=3.0)]
+    merged = ExtinctionDriver._expand_and_apply_extinction_coeff(catalogue(3), extinction_0, models)
+    assert merged["g"].tolist() == [3.0, 6.0, 9.0] and merged["r"].tolist() == [2.0, 4.0, 6.0]
+
+
+def test_the_driver_accepts_a_dictionary_given_on_its_own_and_the_pipeline_uses_it():
+    driver = make_driver(extinction_coeff={"g": 0.8, "r": 0.6})
+    assert driver.extinction_coeff == {"g": 0.8, "r": 0.6}
+    df, original = catalogue(6), catalogue(6)
+    PIPELINE(df, column_densities_of, 2.5e22, 3.1, {"A_g", "A_r"}, driver.extinction_coeff, "dmod", INTRINSIC)
+    assert df["A_g"].to_numpy() == pytest.approx(0.8 * df["A_0"].to_numpy(), rel=1e-12)
+    assert df["r"].to_numpy() == pytest.approx((original["r"] + 0.6 * df["A_0"]).to_numpy(), abs=1e-12)
+
+
+def test_a_dictionary_given_on_its_own_with_the_wrong_bands_is_refused_when_the_driver_is_made():
+    with pytest.raises(ValueError):
+        make_driver(extinction_coeff={"g": 0.8})                          # (the band r is missing)
+
+
 def test_a_coefficient_that_is_a_number_for_one_band_and_one_for_each_star_for_another_are_both_applied():
     extinction_0 = np.array([1.0, 2.0, 3.0])
     merged = ExtinctionDriver._expand_and_apply_extinction_coeff(

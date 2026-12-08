@@ -369,6 +369,10 @@ here only as far as they reach py-ananke, under the version that pins them.
   selection of parameters that leaves none, a docstring without notes): such a docstring is
   composed without the header that they split at, which would have kept the package from
   being imported with a version of Galaxia whose documentation left it nothing to take.
+- The extinction coefficients and the error model can be given as a dictionary on its own,
+  as they could in a list: a dictionary was iterated as a list of its keys, and failed with
+  an `AttributeError` on the first of them. Their documentation says which forms are
+  accepted (a function, a dictionary, or a list of them whose results are merged).
 
 ## [0.6.0] - 2026-08-10
 
