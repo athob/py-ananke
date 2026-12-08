@@ -69,6 +69,7 @@ class FakeVizier:
 
     def __init__(self, **keywords):
         self.keywords, self.asked = keywords, []
+        self.VIZIER_SERVER = keywords.get("vizier_server", "configured.example.org")        # (as astroquery has it)
         FakeVizier.instances.append(self)
 
     def get_catalogs(self, name):
@@ -81,6 +82,7 @@ def vizier(monkeypatch):
     """Replace VizieR by the fake one, and forget what marshall2006 made, before and after."""
     FakeVizier.instances = []
     monkeypatch.setattr(extinction.vizier, "Vizier", FakeVizier)
+    monkeypatch.setattr(extinction, "_server_answers", lambda server, timeout=3.0: True)      # (no network in a test)
     marshall2006.cache_clear()
     yield FakeVizier
     marshall2006.cache_clear()
@@ -118,6 +120,14 @@ def test_it_asks_vizier_for_all_the_columns_and_all_the_rows_of_the_catalogue_of
     (service,) = vizier.instances
     assert service.keywords["columns"] == ["**"] and service.keywords["row_limit"] == -1
     assert service.asked == ["J/A+A/453/635"]
+
+
+def test_it_asks_the_mirror_that_it_is_given_and_keeps_the_map_of_each_mirror(vizier):
+    first = marshall2006("mirror.example.org")
+    (service,) = vizier.instances
+    assert service.keywords["vizier_server"] == "mirror.example.org" and service.asked == ["J/A+A/453/635"]
+    assert marshall2006("mirror.example.org") is first and len(vizier.instances) == 1
+    assert marshall2006("other.example.org") is not first and len(vizier.instances) == 2
 
 
 def test_what_it_makes_is_kept_and_it_is_made_again_when_it_is_forgotten(vizier):

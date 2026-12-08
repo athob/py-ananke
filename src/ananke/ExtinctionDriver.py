@@ -20,7 +20,7 @@ Please note that this module is private. The ExtinctionDriver class is
 available in the main ``ananke`` namespace - use that instead.
 """
 from __future__ import annotations
-from typing import TYPE_CHECKING, Any, Union, Tuple, Set, List, Dict, Callable
+from typing import TYPE_CHECKING, Any, Union, Tuple, Set, List, Dict, Callable, Optional
 from numpy.typing import ArrayLike, NDArray
 from warnings import warn
 from functools import cached_property
@@ -73,6 +73,16 @@ class ExtinctionDriver:
                 Optional, can be used to request a specific MW extinction model.
                 The only available model is "Marshall2006", future updates may
                 expand model availability.
+
+            vizier_server : str
+                Optional, used with an mw_model: the name of the VizieR mirror
+                that its map is got from, such as "vizier.cfa.harvard.edu" (the
+                mirrors are listed on https://vizier.cds.unistra.fr). By
+                default the server that astroquery is configured to use is
+                asked (it can be chosen in the section [vizier] of the file
+                ~/.astropy/config/astroquery.cfg), and if it does not answer, a
+                mirror that does: the fastest, with an astroquery that can find
+                it (0.4.12 and later), or else the first of those of the CDS.
 
             spherical_interpolation : bool
                 Optional, can be used to request the interpolation to be done
@@ -172,9 +182,10 @@ class ExtinctionDriver:
                                                           spherical_interpolation=self.spherical_interpolation,
                                                           no_extrapolation=self.no_extrapolation)
         elif self.mw_model == 'Marshall2006':
-            extinctions = marshall2006()['ext']
+            marshall2006_map = self._marshall2006
+            extinctions = marshall2006_map['ext']
             col_nh = getattr(extinctions, 'unmasked', extinctions).value*self.q_dust/self.total_to_selective
-            return self._make_sightlines_column_density_interpolator(marshall2006(), col_nh,
+            return self._make_sightlines_column_density_interpolator(marshall2006_map, col_nh,
                                                                      no_extrapolation=self.no_extrapolation)
         else:
             raise ValueError(f"Unknown mw_model {self.mw_model!r}, the only available model is 'Marshall2006'")
@@ -280,6 +291,14 @@ class ExtinctionDriver:
     def mw_model(self) -> str:
         return self.parameters.get('mw_model', None)
     
+    @property
+    def vizier_server(self) -> Optional[str]:
+        return self.parameters.get('vizier_server', None)
+
+    @property
+    def _marshall2006(self):
+        return marshall2006() if self.vizier_server is None else marshall2006(self.vizier_server)
+
     @property
     def spherical_interpolation(self) -> bool:
         return self.parameters.get('spherical_interpolation', False)

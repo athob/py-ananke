@@ -193,6 +193,9 @@ here only as far as they reach py-ananke, under the version that pins them.
 - A floor for the coverage of the tests, of 93% by lines and branches (`fail_under` in
   `pyproject.toml`), which the report of CI on Python 3.12 enforces: when the coverage rises
   it is raised, and a change that lowers it needs a test, not a lower floor.
+- The keyword `vizier_server` of the extinction (`e_params`), with an `mw_model`, for the
+  VizieR mirror that the map of Marshall et al. is got from, such as
+  `vizier.cfa.harvard.edu`; the mirrors are listed on <https://vizier.cds.unistra.fr>.
 
 ### Changed
 
@@ -283,6 +286,14 @@ here only as far as they reach py-ananke, under the version that pins them.
   magnitude was not extinguished, silently. The warning of the system without coefficients
   says that the universal law is used, which the documentation did not say: it said that
   extinction was filled with not-a-number.
+- The map of Marshall et al. is no longer got from a server that is written in the code
+  (`vizier.cfa.harvard.edu`): it is got from the server that astroquery is configured to
+  use, which can be chosen in the section `[vizier]` of `~/.astropy/config/astroquery.cfg`,
+  if it answers a request within three seconds, and if it does not from the fastest mirror,
+  with an astroquery that can find it (0.4.12 and later), or else from the first that
+  answers of those that the CDS lists, so that the map can be got while the servers of
+  Strasbourg are down. When it cannot be got, the error says which server was asked and why,
+  and how to choose another, with the documentation. No requirement on astroquery changes.
 
 ### Removed
 

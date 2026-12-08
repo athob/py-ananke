@@ -20,7 +20,11 @@ existing photometric systems of Galaxia.
 Please note that this module is private.
 """
 from functools import cache
+from typing import Optional
 from warnings import warn
+import inspect
+import urllib.error
+import urllib.request
 import numpy as np
 from astroquery import vizier
 from astropy import units, table, coordinates
@@ -72,24 +76,80 @@ def __remove_description_from_quantity(quantity):
     return quantity
 
 
+# The mirrors of VizieR that the CDS lists (https://vizier.cds.unistra.fr), for an astroquery that cannot find one by itself
+_VIZIER_MIRRORS = ('vizier.idia.ac.za', 'vizier.cfa.harvard.edu', 'vizier.nao.ac.jp', 'vizier.china-vo.org')
+_MARSHALL_CATALOGUE = 'J/A+A/453/635'
+
+
+def _server_answers(server: str, timeout: float = 3.0) -> bool:
+    # whether a VizieR server answers at all, to a head request as astroquery does to find a mirror: an answer of the
+    # server that is an error of the request (404) shows that it is there, one that is an error of the server (503) not
+    request = urllib.request.Request(f"https://{server}/viz-bin/votable", method='HEAD')
+    try:
+        urllib.request.urlopen(request, timeout=timeout).close()
+    except urllib.error.HTTPError as error:
+        return error.code < 500
+    except OSError:  # (no connection, no answer in time, no such server: the errors of urllib are errors of the system)
+        return False
+    return True
+
+
+def _astroquery_finds_a_mirror() -> bool:
+    return 'find_mirror' in inspect.signature(vizier.VizierClass).parameters  # astroquery 0.4.12 and later
+
+
+def _vizier(vizier_server: Optional[str] = None):
+    """
+    The VizieR to query. The server that is asked for is used as it is. Otherwise the server of the configuration of
+    astroquery is used (that the user can choose, in the section vizier of ~/.astropy/config/astroquery.cfg), if it answers.
+    If it does not, a mirror that does is looked for: the fastest by astroquery, if it can (0.4.12 and later), and
+    otherwise the first that answers of the mirrors that the CDS lists.
+    """
+    options = dict(columns=['**'], row_limit=-1)
+    if vizier_server is not None:
+        return vizier.Vizier(vizier_server=vizier_server, **options)
+    configured = vizier.Vizier(**options)
+    if _server_answers(configured.VIZIER_SERVER):
+        return configured
+    if _astroquery_finds_a_mirror():
+        return vizier.Vizier(find_mirror=True, **options)
+    for server in _VIZIER_MIRRORS:
+        if server != configured.VIZIER_SERVER and _server_answers(server):
+            return vizier.Vizier(vizier_server=server, **options)
+    return configured  # none answers: the query will say it
+
+
+def _vizier_failure(server: Optional[str], error: Exception) -> RuntimeError:
+    where = f"at {server}" if server else "(no mirror could be chosen)"
+    return RuntimeError(
+        f"The 3D extinction map of Marshall et al. (2006), the catalogue {_MARSHALL_CATALOGUE} of VizieR, could not be "
+        f"got from VizieR {where}: {type(error).__name__}: {error}\n"
+        f"Another mirror of VizieR can be chosen for the run, with the keyword "
+        f"e_params={{'vizier_server': 'vizier.cfa.harvard.edu'}} of Ananke, or for good on the machine, with the line "
+        f"vizier_server = vizier.cfa.harvard.edu in the section [vizier] of the file ~/.astropy/config/astroquery.cfg "
+        f"(how to configure astroquery: https://docs.astropy.org/projects/astroquery/en/latest/configuration.html). "
+        f"The mirrors are listed, with the state of the servers of the CDS, on https://vizier.cds.unistra.fr")
+
+
 @cache
-def marshall2006() -> table.Table:
+def marshall2006(vizier_server: Optional[str] = None) -> table.Table:
     """
     Returns the 3D extinction map of Marshall et al. 2006 (VizieR J/A+A/453/635), as a table with one row per
     distance bin of each sightline: its galactic longitude GLON (within [-180, 180) degrees) and latitude GLAT,
     the distance r of the bin, the extinction ext (converted from Ks to V band), the heliocentric galactic
     cartesian coordinates x, y, z of the bin, and the identifier sightline of its sightline (the row of the
-    catalogue it comes from).
+    catalogue it comes from). It is got from the VizieR mirror vizier_server, or, by default, from the one that
+    astroquery is configured to use, or from one that answers if that does not.
     """
-    # voresource = pyvo.registry.search(ivoid="ivo://CDS.VizieR/J/A+A/453/635")[0]
-    # marshall2006 = voresource.get_service("tap").run_sync(f'select * from "{list(voresource.get_tables().keys())[0]}"').to_qtable()
-    #
-    v = vizier.Vizier(
-        columns=['**'], 
-        row_limit=-1, 
-        vizier_server='vizier.cfa.harvard.edu'  # Or 'vizier.idia.ac.za'
-    )
-    catalogs = v.get_catalogs('J/A+A/453/635')
+    server = vizier_server
+    try:
+        v = _vizier(vizier_server)
+        server = v.VIZIER_SERVER
+        catalogs = v.get_catalogs(_MARSHALL_CATALOGUE)
+        if len(catalogs) == 0:
+            raise LookupError(f"the catalogue is not in the mirror {server}")
+    except Exception as error:
+        raise _vizier_failure(server, error) from error
     marshall2006 = table.QTable(catalogs[0])
     # identify each sightline by its row in the catalogue
     marshall2006['sightline'] = np.arange(len(marshall2006))
