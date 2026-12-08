@@ -25,6 +25,7 @@ from numpy.typing import ArrayLike, NDArray
 from warnings import warn
 from functools import cached_property
 from collections.abc import Iterable
+from numbers import Number
 import numpy as np
 import pandas as pd
 
@@ -176,8 +177,9 @@ class ExtinctionDriver:
     def _expand_and_apply_extinction_coeff(df, A0, extinction_coeff) -> Dict[str, ArrayLike]:
         if not isinstance(extinction_coeff, Iterable):
             extinction_coeff = [extinction_coeff]
+        # (a coefficient that is a number is the same for all the stars, and multiplies the extinction as it is)
         return {
-            key: ((coeff if isinstance(coeff, np.ndarray) else coeff.to_numpy())*
+            key: ((coeff if isinstance(coeff, (np.ndarray, Number)) else coeff.to_numpy())*
                   (A0 if isinstance(A0, np.ndarray) else A0.to_numpy()))  # TODO temporary fix while waiting issue https://github.com/vaexio/vaex/issues/2405 to be fixed
             for coeff_dict in [
                 (ext_coeff(df) if callable(ext_coeff) else ext_coeff)

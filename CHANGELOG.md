@@ -360,6 +360,10 @@ here only as far as they reach py-ananke, under the version that pins them.
   property that is not a magnitude, which only a vaex frame has. It reads the names of all
   the columns of either kind of frame, so that the virtual columns of a vaex frame, that its
   columns do not list, are still found.
+- An extinction coefficient that is a number, in a dictionary of the numbers of each band or
+  returned by a function, is accepted as the type of the coefficients says, and is the same
+  for all the stars: it was refused with an `AttributeError` as the code asked of whatever
+  was not an array to be a column.
 
 ## [0.6.0] - 2026-08-10
 

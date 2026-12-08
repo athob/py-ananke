@@ -234,15 +234,43 @@ def test_when_two_models_have_the_same_band_the_last_one_is_used():
     assert merged["g"].tolist() == [3.0, 3.0] and merged["r"].tolist() == [2.0, 2.0]
 
 
-@pytest.mark.xfail(raises=AttributeError, reason=(
-    "a coefficient that is a number has no to_numpy, which the code asks of whatever is not an array: the type that the code "
-    "gives to the models, a function, or a dictionary of the numbers of each band, includes a constant coefficient, that the "
-    "error model driver accepts"))
 @pytest.mark.parametrize("model", [[{"g": 0.5}], [lambda df: {"g": 0.5}]],
                          ids=["a dictionary of numbers", "a function of numbers"])
 def test_a_coefficient_that_is_a_number_is_the_same_for_all_the_stars(model):
     merged = ExtinctionDriver._expand_and_apply_extinction_coeff(catalogue(3), np.array([1.0, 2.0, 3.0]), model)
     assert merged["g"].tolist() == [0.5, 1.0, 1.5]
+
+
+@pytest.mark.parametrize("number", [0.5, np.float64(0.5), np.float32(0.5), np.array(0.5), 1, np.int64(2)],
+                         ids=["float", "numpy float64", "numpy float32", "array of no dimension", "int", "numpy int"])
+def test_a_coefficient_that_is_a_number_of_any_kind_multiplies_the_extinction_of_each_star(number):
+    extinction_0 = np.array([1.0, 2.0, 3.0])
+    merged = ExtinctionDriver._expand_and_apply_extinction_coeff(catalogue(3), extinction_0, [{"g": number}])
+    assert merged["g"].shape == (3,) and merged["g"] == pytest.approx(float(number) * extinction_0, abs=1e-7)
+
+
+def test_a_coefficient_that_is_a_number_for_one_band_and_one_for_each_star_for_another_are_both_applied():
+    extinction_0 = np.array([1.0, 2.0, 3.0])
+    merged = ExtinctionDriver._expand_and_apply_extinction_coeff(
+        catalogue(3), extinction_0, [{"g": 0.5, "r": np.array([1.0, 0.5, 0.1])}])
+    assert merged["g"].tolist() == [0.5, 1.0, 1.5] and merged["r"] == pytest.approx([1.0, 1.0, 0.3], abs=1e-12)
+
+
+def test_a_coefficient_that_is_a_column_of_the_catalogue_still_multiplies_the_extinction_of_each_star():
+    df = catalogue(3)
+    df["coefficient"] = [0.5, 0.25, 0.1]
+    model = [lambda frame: {"g": frame["coefficient"]}]
+    merged = ExtinctionDriver._expand_and_apply_extinction_coeff(df, pd.Series([1.0, 2.0, 3.0]), model)
+    assert merged["g"] == pytest.approx([0.5, 0.5, 0.3], abs=1e-12)
+
+
+def test_the_driver_accepts_coefficients_that_are_numbers_and_the_pipeline_uses_them():
+    driver = make_driver(extinction_coeff=[{"g": 0.8, "r": 0.6}])                   # (it is checked when it is made)
+    assert driver.extinction_coeff == [{"g": 0.8, "r": 0.6}]
+    df, original = catalogue(6), catalogue(6)
+    run(df, coefficient={"g": 0.8, "r": 0.6})
+    assert df["A_g"].to_numpy() == pytest.approx(0.8 * df["A_0"].to_numpy(), rel=1e-12)
+    assert df["r"].to_numpy() == pytest.approx((original["r"] + 0.6 * df["A_0"]).to_numpy(), abs=1e-12)
 
 
 # -- the column densities ------------------------------------------------------------------------------
