@@ -378,6 +378,10 @@ here only as far as they reach py-ananke, under the version that pins them.
 - The universal law of extinction takes one wavelength, as a number or a quantity, and gives
   its coefficient as a number, where it failed with an `IndexError`; and it gives the shape
   of the wavelengths that it is given, whatever it is, where it only handled one dimension.
+- A position or a velocity of the observer that does not have the shape (3,), and a range of
+  distances `rshell` that does not have the shape (2,), are refused with a `ValueError` that
+  says which argument it is and what shape it got, where NumPy failed with an `IndexError`
+  about a boolean index.
 
 ## [0.6.0] - 2026-08-10
 

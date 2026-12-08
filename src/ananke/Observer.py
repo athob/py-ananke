@@ -68,16 +68,19 @@ class Observer:  # TODO SkyCoord for center point: SkyCoord(u=-rSun[0], v=-rSun[
         self.__parameters: Dict[str, Any] = kwargs
 
     @classmethod
-    def __prepare_against_default(cls, vector: ArrayLike, default: NDArray) -> NDArray:
+    def __prepare_against_default(cls, vector: ArrayLike, default: NDArray, name: str) -> NDArray:
         vector = np.array(len(default)*[np.nan] if vector is None else vector)
+        if vector.shape != default.shape:
+            raise ValueError(f"The {name} of the observer must be an array-like of shape {default.shape}, "
+                             f"got shape {vector.shape}")
         vector[np.isnan(vector)] = default[np.isnan(vector)]
         return vector
     
     def __prepare_position(self, pos: ArrayLike) -> NDArray:
-        return self.__prepare_against_default(pos, self._default_position)
+        return self.__prepare_against_default(pos, self._default_position, 'position')
 
     def __prepare_velocity(self, vel: ArrayLike) -> NDArray:
-        return self.__prepare_against_default(vel, self._default_velocity)
+        return self.__prepare_against_default(vel, self._default_velocity, 'velocity')
 
     @property
     def ananke(self) -> Ananke:

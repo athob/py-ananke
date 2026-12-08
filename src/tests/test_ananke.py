@@ -244,6 +244,16 @@ def test_the_observer_can_be_given_as_a_position_or_as_a_dictionary_of_a_positio
     assert ananke.observer_velocity.tolist() == (default_velocity.tolist() if velocity is None else velocity)
 
 
+@pytest.mark.parametrize("keywords, said", [
+    (dict(rshell=[1.0, 2.0, 3.0]), "rshell must be an array-like of shape \\(2,\\), got shape \\(3,\\)"),
+    (dict(observer=[1.0, 2.0]), "position of the observer must be an array-like of shape \\(3,\\), got shape \\(2,\\)"),
+    (dict(observer={Ananke._vel: [1.0, 2.0, 3.0, 4.0]}), "velocity of the observer must be an array-like of shape \\(3,\\)"),
+], ids=["a shell of three limits", "a position of two coordinates", "a velocity of four coordinates"])
+def test_a_shell_or_an_observer_of_the_wrong_shape_is_refused_when_the_object_is_made(keywords, said):
+    with pytest.raises(ValueError, match=said):
+        make_ananke(**keywords)
+
+
 def test_the_particles_are_seen_from_the_observer():
     ananke, particles = make_ananke(observer={Ananke._pos: [1.0, 2.0, 3.0], Ananke._vel: [4.0, 5.0, 6.0]})
     assert ananke.particle_observed_positions == pytest.approx(particles[Ananke._pos] - [1.0, 2.0, 3.0], abs=1e-12)

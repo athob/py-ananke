@@ -60,6 +60,9 @@ class Universe:
     
     def __prepare_rshell(self, rshell: ArrayLike) -> NDArray:
         rshell = np.array(rshell)
+        if rshell.shape != self._default_rshell.shape:
+            raise ValueError(f"The range of distances rshell must be an array-like of shape {self._default_rshell.shape}, "
+                             f"got shape {rshell.shape}")
         rshell[np.isnan(rshell)] = self._default_rshell[np.isnan(rshell)]
         return rshell
 
