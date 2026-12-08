@@ -848,7 +848,8 @@ class LinearNDInterpolatorLOSExtrapolator:
         Determines a cone (axis and half-angle) containing the directions of the given points, using
         their mean direction as axis. For grouped directions, this is close to the smallest such cone,
         at a fraction of the cost of optimizing the axis. Falls back to the whole sky (half-angle pi)
-        when the directions average out to no particular one.
+        when the directions average out to no particular one, or when none of the points has one: a
+        point at the origin has no direction, and is left out.
 
         Parameters
         ----------
@@ -862,7 +863,11 @@ class LinearNDInterpolatorLOSExtrapolator:
         float
             Half-angle of the cone in radians.
         """
-        unit_vectors = points / np.linalg.norm(points, axis=1)[:, np.newaxis]
+        norms = np.linalg.norm(points, axis=1)
+        has_direction = norms > 0.
+        if not has_direction.any():
+            return np.array([1., 0., 0.]), np.pi
+        unit_vectors = points[has_direction] / norms[has_direction, np.newaxis]
         cone_axis = np.mean(unit_vectors, axis=0)
         norm = np.linalg.norm(cone_axis)
         if norm < 1e-12:

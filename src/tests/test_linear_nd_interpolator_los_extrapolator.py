@@ -24,6 +24,7 @@ map whose values only depend on the distance, or on the distance and an angle, i
 layer. Where a result depends on rounding (a query exactly on the edge of a footprint) no test relies on it.
 """
 import itertools
+import warnings
 
 import numpy as np
 import pytest
@@ -144,16 +145,42 @@ def test_a_hull_with_flat_faces_gives_a_linear_field_exactly_beyond_it_along_its
             assert interpolate_(u * alpha * beyond) == pytest.approx(alpha * (u @ FIELD), abs=1e-12), (direction, beyond)
 
 
-@pytest.mark.xfail(raises=AssertionError, reason="a query at the center has no direction, and the prefilter of the hull faces "
-                   "divides by its distance (with a warning of invalid values in a division): the cone of its group of "
-                   "lines of sight is nan, every face is left out, and the other queries of that group take the miss "
-                   "value, silently")
 def test_a_query_at_the_center_does_not_change_the_result_of_the_other_queries(ball):
     interpolate_ = Interpolator(ball, ball @ FIELD, miss_value=-99.0)
     # in about the same direction as the center, which counts as longitude 0 and latitude 0: the same group of lines of sight
     others = np.array([[0.30, 0.10, 0.05], [0.20, 0.08, 0.02], [0.45, 0.05, 0.10], [3.0, 0.6, 0.3], [9.0, 1.5, 0.9]])
     with_the_center = interpolate_(np.vstack([np.zeros(3), others]))
     assert with_the_center[1:] == pytest.approx(interpolate_(others), abs=1e-12)
+    assert (with_the_center[1:3] != -99.0).all()                                 # (those inside the data are not misses)
+
+
+def test_the_queries_at_the_center_among_others_anywhere_in_the_array_do_not_change_the_others(ball):
+    interpolate_ = Interpolator(ball, ball @ FIELD, miss_value=-99.0)
+    rng = np.random.default_rng(21)
+    others = directions(60, rng) * rng.uniform(0.05, 4.0, 60)[:, None]
+    expected = interpolate_(others)
+    for positions in ([0], [30], [60], [0, 7, 7, 31, 60]):                      # the center, once or often, anywhere
+        queries = np.insert(others, positions, 0.0, axis=0)
+        result = interpolate_(queries)
+        is_center = np.all(queries == 0.0, axis=1)
+        assert result[~is_center] == pytest.approx(expected, abs=1e-12), positions
+        assert result[is_center] == pytest.approx(np.zeros(is_center.sum()), abs=1e-9), positions   # (0 at the center)
+
+
+def test_a_query_at_the_center_does_not_warn(ball):
+    interpolate_ = Interpolator(ball, ball @ FIELD, value_at_center=2.0)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")                                           # (no division by the distance of the center)
+        result = interpolate_(np.array([[0.0, 0.0, 0.0], [0.3, 0.1, 0.05]]))
+    assert result[0] == pytest.approx(2.0, abs=1e-12)                            # (the value at the center)
+
+
+def test_queries_that_are_all_at_the_center_all_have_the_value_there_without_a_warning():
+    cloud = np.random.default_rng(22).uniform(0.5, 2.0, (60, 3))
+    interpolate_ = Interpolator(cloud, np.full(60, 3.0), value_at_center=1.0)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert interpolate_(np.zeros((4, 3))).tolist() == [1.0] * 4
 
 
 def test_the_miss_value_is_the_value_at_the_center_unless_it_is_given():
@@ -500,6 +527,24 @@ def test_the_cone_that_contains_directions_has_their_mean_for_axis_and_reaches_t
     different_lengths = around_z * [[1], [3], [0.5], [20]]                                 # which do not matter
     axis, angle = Interpolator._determine_cone_containing_points(different_lengths)
     assert axis.tolist() == pytest.approx([0.0, 0.0, 1.0], abs=1e-12) and angle == pytest.approx(tilt)
+
+
+def test_the_points_at_the_origin_have_no_direction_and_are_left_out_of_the_cone():
+    tilt = np.radians(10.0)
+    azimuths = np.radians([0.0, 90.0, 180.0, 270.0])
+    around_z = np.stack([np.sin(tilt) * np.cos(azimuths), np.sin(tilt) * np.sin(azimuths), np.full(4, np.cos(tilt))],
+                        axis=1)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")                                        # (a division of the origin by its distance)
+        axis, angle = Interpolator._determine_cone_containing_points(np.vstack([np.zeros(3), around_z, np.zeros(3)]))
+    assert axis.tolist() == pytest.approx([0.0, 0.0, 1.0], abs=1e-12) and angle == pytest.approx(tilt)
+
+
+def test_points_that_are_all_at_the_origin_have_the_whole_sky_for_cone():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        axis, angle = Interpolator._determine_cone_containing_points(np.zeros((3, 3)))
+    assert axis.tolist() == [1.0, 0.0, 0.0] and angle == pytest.approx(np.pi)
 
 
 def test_directions_that_average_out_have_the_whole_sky_for_cone():

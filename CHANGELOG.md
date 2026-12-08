@@ -323,6 +323,11 @@ here only as far as they reach py-ananke, under the version that pins them.
   does not read the configuration of the user or of the system, which signed the commits and
   the tags that they make in temporary repositories, and a test checks it with a
   configuration that signs everything.
+- A query exactly at the center of `LinearNDInterpolatorLOSExtrapolator` (the origin, in
+  cartesian coordinates) no longer makes the other queries of its group of lines of sight
+  take the miss value, silently: having no direction, it made the cone of the group
+  not-a-number, with a warning of invalid values in a division, which left every face of the
+  hull out of the search; it is now left out of the cone.
 
 ## [0.6.0] - 2026-08-10
 
