@@ -556,6 +556,18 @@ def test_the_links_of_the_readme_can_become_pages_of_the_documentation():
         assert not link.startswith("#"), f"the README has an anchor, {link}, which the documentation build cannot follow"
         assert (ROOT / link).exists(), f"the README links {link}, which does not exist"
 
+def test_the_readme_explains_the_age_windows_with_the_three_figures_that_the_documentation_has_of_them():
+    readme = read("README.md")
+    assert "\n### Age windows\n" in readme.split("\n## What's under the hood\n")[1].split("\n## Project genesis\n")[0]
+    pattern = r"raw\.githubusercontent\.com/athob/py-ananke/main/docs/source/_static/(age_windows_\w+\.svg)"
+    shown = set(re.findall(pattern, readme))
+    assert shown == {path.name for path in (ROOT / "docs" / "source" / "_static").glob("age_windows_*.svg")}
+    section = readme.split("### Age windows")[1].split("\n## ")[0]
+    for key in ("edges", "nodes", "kind", "width", "epsilon", "scale", "k_params", "structures", "field", "mask",
+                "age_window"):
+        assert f"`{key}`" in section, key
+
+
 def test_the_figures_of_the_readme_that_come_from_this_repository_exist_and_are_well_formed():
     # the README shows them through the raw URL of the main branch, because the documentation build copies the README elsewhere
     for path in re.findall(r"raw\.githubusercontent\.com/athob/py-ananke/main/([^)\s]+)", read("README.md")):

@@ -82,6 +82,43 @@ The two C++ programs, EnBiD and a modified version of Galaxia called [Galaxia-an
 
 Galaxia-ananke includes isochrones for several photometric systems, made with the [CMD web interface](http://stev.oapd.inaf.it/cgi-bin/cmd) (the Padova isochrones): HST, Gaia, Euclid, Rubin, JWST and Roman, among others.
 
+### Age windows
+
+By default, the kernel of a particle comes from the particles around it in phase space, whatever their ages. **Age windows** condition the kernels on age: the ages are split into bins, each bin has a window that gives every particle a weight, [EnBiD](http://ascl.net/1109.012) runs once for each window on the masses of the particles multiplied by their weights, and each particle gets the average of its kernels, weighted the same way. The kernel of a particle then comes mostly from particles of similar age. The price is one EnBiD run per window, so that more bins take more time.
+
+You choose the windows with `k_params`, for each structure and for the field. `structures` maps a name to a boolean `mask` over the particles and to the `age_window` of those particles. `field` is the age window of every particle that no structure selects, which is all of them when there is no structure. A group without an age window is a single run, with no age conditioning. For example, to cut a halo in three bins of age, and the rest of the galaxy in four bins with soft windows:
+
+```python
+import ananke as an
+
+# the ages of the particles are decimal logarithms of years: 9.5 is 3.2 Gyr, and 10 is 10 Gyr
+k_params = {'structures': {'halo': {'mask': is_halo,
+                                    'age_window': {'edges': [9.5, 10.0]}}},
+            'field': {'edges': [8.5, 9.5, 10.0], 'kind': 'hat'}}
+ananke = an.Ananke(particles, 'my_galaxy', k_params=k_params, **survey_settings)  # the other settings of the run
+```
+
+The keys of an age window are:
+
+- `edges`, the edges between the bins: N edges make N+1 bins, the first up to the first edge and the last from the last edge, with at least 2 edges. An integer gives that many edges at equal-count quantiles of the ages.
+- `nodes`, instead of `edges`, the points where the windows peak: the edge between two bins is then at the middle of their two nodes. An integer gives that many nodes at quantiles, and the default is 1, a single bin.
+- `kind`, the shape of the windows: `'piecewise_constant'` (the default, hard bins: each particle is in exactly one window), the soft `'hat'` and `'gaussian'`, or a function of your own.
+- `width`, `epsilon` and `scale`: how wide the windows are compared with their bins, the weight below which a window is dropped, and the scale of the edges and nodes (`'log'` by default, that of the ages as the particles are given).
+
+Whatever the kind, **the edges are where two windows hand over to each other**. The window of a bin is a profile placed on the node of the bin, which is its middle when you give edges, and scaled so that it is 1/2 at the two edges of the bin. With the default windows, a window is then exactly its bin, from its lower edge up to its upper edge, so that a particle whose age is an edge is in the bin above it.
+
+![Six bins from five edges and their windows, piecewise constant, hat and gaussian: the solid lines are the weights, the dashed lines the profiles before the weights of every age are made to sum to 1](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_edges.svg)
+
+*Five edges make six bins. A solid line is the weight of a window, which sums to 1 with the others for every age, and a dashed line is its profile before that, 1/2 at the two edges of its bin. The piecewise constant windows are the bins.*
+
+The weights of an age are made to sum to 1. Where no other window reaches an edge, the two windows that meet there are 1/2 each. Where one does, they are still equal to each other, and each is a bit less than 1/2: a hat does when a bin is more than twice as wide as its neighbor, and a gaussian does a little all the time, as its tails are never zero.
+
+![Hat and gaussian windows of a bin three times wider than its neighbors, whose window reaches the first and the last edge](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_uneven.svg)
+
+*A bin three times wider than its neighbors takes some of their weight: its window reaches the first and the last edge, where the two windows that meet are 0.43 each for the hat.*
+
+With `nodes`, the bins are those between the middles of the nodes, as in [this figure](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_nodes.svg). Every key is documented by the class method `Ananke.display_kernels_docs()`.
+
 ## Project genesis
 
 [![Gaia mock star survey from FIRE](https://bpb-us-e1.wpmucdn.com/sites.northwestern.edu/dist/6/84/files/2018/06/m12f-lsr1-threecolor-medfilt-crop-50-28irpjo.png)](https://fire.northwestern.edu/ananke/)

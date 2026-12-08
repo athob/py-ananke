@@ -201,6 +201,10 @@ here only as far as they reach py-ananke, under the version that pins them.
   weight of a window and a dashed one its profile before the weights of an age are made to
   sum to 1. They are drawn by `docs/make_age_window_figures.py` from the code of the
   windows, and a test checks that they are what the code draws.
+- A section of the README on the age windows of the kernels: what they do, how to give them
+  for the structures and the field with `k_params`, the keys of an age window, the rule that
+  makes the edges the places where two windows hand over, and its figures. The example of
+  the README is run by a test through the code that reads it, so that it stays true.
 
 ### Changed
 
@@ -452,6 +456,9 @@ here only as far as they reach py-ananke, under the version that pins them.
   that are stacked each have from VizieR a null value that is not-a-number, which is not
   equal to itself, so that two of them were taken for a conflict. They are the same value,
   and the stacking is told so.
+- The documentation of `Ananke` told to call `display_kernel_docs` to find the parameters of
+  the kernels, which does not exist: the class method is `display_kernels_docs`. A test
+  checks every method that the documentation and the README name.
 
 ## [0.6.0] - 2026-08-10
 

@@ -597,5 +597,24 @@ def test_the_photometric_systems_that_are_available_are_those_of_galaxia():
     assert Ananke.display_available_photometric_systems() is MODULE.Galaxia_photo.available_photo_systems
 
 
+def test_every_display_method_that_the_documentation_of_ananke_names_exists():
+    import re
+    named = set(re.findall(r"``(display_\w+_docs)``", Ananke.__init__.__doc__))
+    assert named == {"display_kernels_docs", "display_extinction_docs", "display_errormodel_docs",
+                     "display_integratedlight_docs"}
+    for name in named:
+        assert callable(getattr(Ananke, name)), name
+
+
+def test_every_method_that_the_readme_tells_to_call_to_display_documentation_exists():
+    import pathlib
+    import re
+    readme = (pathlib.Path(__file__).resolve().parents[2] / "README.md").read_text()
+    named = set(re.findall(r"Ananke\.(display_\w+)\(\)", readme))
+    assert "display_kernels_docs" in named                                    # (the section of the age windows says it)
+    for name in named:
+        assert callable(getattr(Ananke, name)), name
+
+
 if __name__ == '__main__':
     pass

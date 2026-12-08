@@ -305,6 +305,28 @@ def test_the_documentation_gives_the_rule_of_the_windows_and_the_edge_that_belon
     assert "0 as far beyond an edge as the edge is from the node" in documentation
 
 
+def test_the_example_of_the_age_windows_in_the_readme_is_what_the_driver_accepts_and_makes_the_bins_that_it_says():
+    import pathlib
+    import re
+    from types import SimpleNamespace
+    readme = (pathlib.Path(__file__).resolve().parents[2] / "README.md").read_text()
+    section = readme.split("### Age windows")[1].split("\n## ")[0]
+    code = re.search(r"```python\n(.*?)```", section, flags=re.S).group(1).replace("import ananke as an\n", "")
+    called = {}
+    namespace = {"an": SimpleNamespace(Ananke=lambda *args, **keywords: called.update(args=args, keywords=keywords)),
+                 "particles": {}, "is_halo": np.arange(20) < 8, "survey_settings": {"sampling_factor": 1}}
+    exec(code, namespace)                                                            # (the example, as a user would run it)
+    assert called["args"] == ({}, "my_galaxy") and called["keywords"]["sampling_factor"] == 1
+    k_params = called["keywords"]["k_params"]
+    structures = parse_structures(k_params["structures"])                           # (what the driver makes of it)
+    field = parse_age_window(k_params["field"])
+    ages = np.linspace(8.0, 10.5, 40)
+    halo_bins, field_bins = age_bins(ages, structures["halo"]["age_window"]), age_bins(ages, field)
+    assert halo_bins.size == 3 and halo_bins.edges.tolist() == [9.5, 10.0]          # "three bins of age" for the halo
+    assert field_bins.size == 4 and field_bins.edges.tolist() == [8.5, 9.5, 10.0]   # "four bins" for the rest
+    assert field["kind"] == "hat" and structures["halo"]["age_window"]["kind"] == "piecewise_constant"
+
+
 def test_the_figures_that_the_documentation_points_to_are_in_the_repository_and_are_all_of_them():
     import pathlib
     import re

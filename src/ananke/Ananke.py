@@ -98,7 +98,7 @@ class Ananke:
 
             k_params : dict
                 Parameters to configure the kernel sizes estimation. Use
-                class method ``display_kernel_docs`` to find what parameters
+                class method ``display_kernels_docs`` to find what parameters
                 can be defined
 
             e_params : dict
