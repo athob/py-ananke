@@ -345,6 +345,11 @@ here only as far as they reach py-ananke, under the version that pins them.
   exactly 1 micron, where the optical and the infrared laws of Wang and Chen (2019) join and
   give 0.371 and 0.372: both ranges excluded it, and a band at that wavelength was given no
   extinction, silently. The optical range now includes it.
+- A particle whose age windows all weigh the `epsilon` of the age window or less is no
+  longer given a kernel of exactly 0, silently, which the check that every particle has a
+  kernel did not find as it looks for not-a-number: it keeps its largest window. The
+  piecewise constant windows now ignore `epsilon` as the documentation says, where an
+  `epsilon` of 1 or more left all their particles without a kernel.
 
 ## [0.6.0] - 2026-08-10
 

@@ -231,16 +231,52 @@ def test_a_window_is_not_run_for_the_particles_that_it_weighs_epsilon_or_less_an
     assert kernels[:, 0] == pytest.approx([1.0, 1.0, 1.5, 2.0, 2.0], abs=1e-12)
 
 
-@pytest.mark.xfail(raises=AssertionError, reason=(
-    "a particle whose windows are all epsilon or less is left out of every run of the estimator, and is given a kernel of 0, "
-    "that is not nan and so is not found by the check that every particle has a kernel; the documentation says that epsilon "
-    "is the weight below which a window is dropped, and that it is ignored by the piecewise constant windows, which an "
-    "epsilon of 1 or more is not"))
 @pytest.mark.parametrize("kind, epsilon", [("hat", 0.6), ("piecewise_constant", 1.0)])
 def test_a_particle_always_has_a_kernel_whatever_the_epsilon(kind, epsilon):
     ananke = make_ananke(n=5, ages=AGES)
     driver, _ = make_driver(ananke, field={"nodes": [0.0, 1.0], "kind": kind, "epsilon": epsilon})
     assert (driver._compute_kernels() > 0.0).all()
+
+
+# ages between the nodes 0 and 1 whose largest window is not a tie: the weights are 1 - age and age
+UNTIED_AGES = np.array([0.0, 0.4, 0.45, 0.6, 1.0])
+
+
+@pytest.mark.parametrize("epsilon", [0.7, 0.99, 1.0, 5.0, 1e6])
+def test_a_particle_whose_windows_all_weigh_epsilon_or_less_has_the_kernel_of_its_largest_window(epsilon):
+    # the run of the first window gives the kernel 1, and of the second 2: the particles at 0.4 and 0.45 have the first as
+    # their largest window, and the one at 0.6 the second, whereas the others are at their nodes
+    ananke = make_ananke(n=5, ages=UNTIED_AGES)
+    driver, estimator = make_driver(ananke, field={"nodes": [0.0, 1.0], "kind": "hat", "epsilon": epsilon})
+    kernels = driver._compute_kernels()
+    assert kernels[:, 0] == pytest.approx([1.0, 1.0, 1.0, 2.0, 2.0], abs=1e-12)
+    assert kernels[:, 1] == pytest.approx([10.0, 10.0, 10.0, 20.0, 20.0], abs=1e-12)
+    assert len(estimator.calls) == 2
+
+
+@pytest.mark.parametrize("epsilon, expected", [
+    (0.3, [1.0, 1.4, 1.45, 1.6, 2.0]),             # all the weights that are not 0 are above it: the mean of the kernels
+    (0.42, [1.0, 1.0, 1.45, 2.0, 2.0]),            # the weights 0.4 are dropped, not the 0.45, nor the 0.55 and the 0.6
+    (0.5, [1.0, 1.0, 1.0, 2.0, 2.0]),              # the weights 0.4 and 0.45 are dropped: the windows that are left are alone
+], ids=["below all", "between 0.4 and 0.45", "between 0.45 and 0.55"])
+def test_the_windows_of_a_particle_that_weigh_epsilon_or_less_are_dropped_unless_they_are_all_it_has(epsilon, expected):
+    ananke = make_ananke(n=5, ages=UNTIED_AGES)
+    driver, _ = make_driver(ananke, field={"nodes": [0.0, 1.0], "kind": "hat", "epsilon": epsilon})
+    assert driver._compute_kernels()[:, 0] == pytest.approx(expected, abs=1e-12)
+
+
+@pytest.mark.parametrize("epsilon", [0.3, 0.5, 1.0, 2.0, 1e6])
+def test_the_piecewise_constant_windows_ignore_epsilon_as_the_documentation_says(epsilon):
+    ananke = make_ananke(n=5, ages=UNTIED_AGES)
+    reference = make_driver(ananke, field={"nodes": [0.0, 1.0], "kind": "piecewise_constant"})[0]._compute_kernels()
+    driver, _ = make_driver(ananke, field={"nodes": [0.0, 1.0], "kind": "piecewise_constant", "epsilon": epsilon})
+    assert driver._compute_kernels().tolist() == reference.tolist()
+
+
+def test_one_window_for_all_the_particles_is_kept_whatever_the_epsilon():
+    ananke = make_ananke(n=5, ages=UNTIED_AGES)                              # (the default age window is one window)
+    kernels = make_driver(ananke, field={"epsilon": 5.0})[0]._compute_kernels()
+    assert kernels[:, 0] == pytest.approx(np.ones(5), abs=1e-12)
 
 
 def test_the_nodes_are_in_the_linear_scale_of_the_ages_when_asked_and_the_ages_are_those_that_are_stored_otherwise():

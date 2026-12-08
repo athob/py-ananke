@@ -124,8 +124,9 @@ class KernelsDriver:
 
                     'epsilon' : float, default 0.0
                         Weight threshold below which a window is
-                        dropped without an estimator call. Ignored by
-                        'piecewise_constant'.
+                        dropped without an estimator call, unless it is
+                        the largest of a particle whose windows all weigh
+                        less. Ignored by 'piecewise_constant'.
 
                     'width' : float, default 1.0
                         Window width as a multiple of the local node
@@ -360,9 +361,14 @@ class KernelsDriver:
 
         epsilon = age_window_config[self._age_window_epsilon_tag]
 
+        # the windows that are kept are those that weigh more than epsilon, and the largest of each particle (which is one of
+        # those, unless they all weigh epsilon or less), so that no particle is left without a kernel
+        kept = W > epsilon
+        kept[np.arange(W.shape[0]), np.argmax(W, axis=1)] = True
+
         for k in range(K):
             w_k = W[:, k]
-            active = w_k > epsilon
+            active = kept[:, k]
             if not active.any():
                 continue
 
