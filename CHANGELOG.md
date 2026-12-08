@@ -269,6 +269,10 @@ here only as far as they reach py-ananke, under the version that pins them.
 - The warning that the caching mode is experimental is a `UserWarning` and no longer a
   `DeprecationWarning`, which Python does not show by default outside the main script, and
   which says that something will be removed when this says that something may misbehave.
+- `Ananke.run` refuses at once, before it does anything, and says where they are given, the
+  keywords of Galaxia for the shell and the observer (`r_min`, `r_max`, `rSun0` to `rSun2`,
+  `vSun0` to `vSun2`), where it used to fail with a `TypeError` about multiple values for a
+  keyword, after the kernels had been estimated and the input and the survey made.
 
 ### Removed
 

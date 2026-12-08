@@ -211,10 +211,11 @@ class Ananke:
                                                _def_cmd_mags=_def_cmd_mags,
                                                _pos=_pos, _vel=_vel)
 
-    def _refuse_removed_keywords(self, kwargs: Dict[str, Any]) -> None:
+    def _refuse_removed_keywords(self, kwargs: Dict[str, Any], when_running: bool = False) -> None:
         # Galaxia has keywords of its own for the shell and for the observer, that would win in Galaxia over what the Ananke
         # object knows of them, and that were once the way to give them to Ananke: whatever the other keywords that are given,
-        # they are refused, with what replaces them
+        # they are refused, with what replaces them. The run refuses them too, before it does anything, as the shell and the
+        # observer are those that the object was made with
         replacements = [
             (('r_min', 'r_max'), "the range of distances is given by the keyword rshell, as rshell=[r_min, r_max]"),
             (('rSun0', 'rSun1', 'rSun2'), "the position of the observer is given by the keyword observer, "
@@ -226,7 +227,9 @@ class Ananke:
             given = [name for name in names if name in kwargs]
             if given:
                 problems.append(f"The keyword{'s' if len(given) > 1 else ''} {', '.join(given)} "
-                                f"{'are' if len(given) > 1 else 'is'} no longer accepted: {replacement}")
+                                f"{'are' if len(given) > 1 else 'is'} "
+                                f"{'not accepted by run' if when_running else 'no longer accepted'}: {replacement}"
+                                f"{', when the Ananke object is made' if when_running else ''}")
         if problems:
             raise TypeError('\n'.join(problems))
 
@@ -399,6 +402,11 @@ class Ananke:
             
             Notes
             -----
+            The shell and the observer of the survey are those that the Ananke
+            object was made with: the keywords r_min, r_max, rSun0, rSun1,
+            rSun2, vSun0, vSun1 and vSun2 of Galaxia are not accepted by this
+            method.
+
             {notes_from_run_galaxia}
 
             Ananke complements this set of properties with those that are
@@ -425,6 +433,7 @@ class Ananke:
             * The reddening index via key ``{E_B_V}``
             * The reference extinction (which extinction coefficients are based on) via key ``{A_0}``
         """
+        self._refuse_removed_keywords(kwargs, when_running=True)
         if caching is not None:  self.caching: bool = caching
         if append_hash is not None:  self.append_hash: bool = append_hash
         if 'i_o_dir' in kwargs:  kwargs['input_dir'] = kwargs['output_dir'] = kwargs.pop('i_o_dir')

@@ -86,6 +86,7 @@ def test_keywords_that_are_refused_together_are_all_said_in_one_error():
     assert sentences[1].startswith("The keywords rSun0, rSun2 are no longer accepted")
     assert "position of the observer" in sentences[1]
     assert sentences[2].startswith("The keyword vSun1 is no longer accepted") and "velocity of the observer" in sentences[2]
+    assert not any("by run" in sentence or "when the Ananke object is made" in sentence for sentence in sentences)
 
 
 def test_the_other_keywords_of_galaxia_are_still_given_to_it():
@@ -108,6 +109,50 @@ def test_the_documentation_of_the_constructor_says_that_the_keywords_are_not_acc
     for name in ("r_min", "r_max", "rSun0", "rSun1", "rSun2", "vSun0", "vSun1", "vSun2"):
         assert name in documentation, name
     assert "not accepted" in documentation
+
+
+# -- the same keywords given to the run -------------------------------------------------------------------------
+
+REFUSED = ["r_min", "r_max", "rSun0", "rSun1", "rSun2", "vSun0", "vSun1", "vSun2"]
+
+
+@pytest.fixture
+def galaxia_runs(monkeypatch):
+    """Replace what a run does with Galaxia by what says that it was done."""
+    runs = []
+    monkeypatch.setattr(Ananke, "_run_galaxia", lambda self, **keywords: runs.append(keywords))
+    return runs
+
+
+@pytest.mark.parametrize("name", REFUSED)
+def test_the_keywords_are_refused_by_the_run_too_before_anything_is_done(name, galaxia_runs):
+    ananke = make_ananke(rshell=[0, 400])
+    with pytest.raises(TypeError, match=rf"{name} is not accepted by run.*when the Ananke object is made"):
+        ananke.run(**{name: 1.0})
+    assert galaxia_runs == []
+
+
+def test_a_run_that_is_refused_changes_nothing_of_the_object(galaxia_runs):
+    ananke = make_ananke(rshell=[0, 400])
+    with pytest.raises(TypeError):
+        ananke.run(caching=True, append_hash=True, r_max=999.0)
+    assert ananke.caching is False and ananke.append_hash is None and galaxia_runs == []
+
+
+def test_the_run_says_all_the_keywords_that_it_refuses_with_where_they_are_given(galaxia_runs):
+    ananke = make_ananke(rshell=[0, 400])
+    with pytest.raises(TypeError) as raised:
+        ananke.run(r_min=1.0, vSun0=1.0)
+    sentences = str(raised.value).splitlines()
+    assert len(sentences) == 2
+    assert sentences[0].startswith("The keyword r_min is not accepted by run") and "keyword rshell" in sentences[0]
+    assert sentences[1].startswith("The keyword vSun0 is not accepted by run") and "velocity of the observer" in sentences[1]
+    assert all(sentence.endswith("when the Ananke object is made") for sentence in sentences)
+
+
+def test_the_documentation_of_the_run_says_that_the_keywords_are_not_accepted():
+    documentation = Ananke.run.__doc__
+    assert all(name in documentation for name in REFUSED) and "not accepted by this" in documentation
 
 
 # -- the keys pos and vel of the dictionary of the observer -----------------------------------------------------
