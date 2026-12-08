@@ -170,16 +170,40 @@ def test_the_edges_of_a_linear_scale_may_start_at_zero():
     assert with_zero.tolist() == without.tolist() == [0.5, 1.5, 2.5, 3.5]
 
 
-@pytest.mark.xfail(raises=ValueError, reason=(
-    "the finiteness of explicit edges is checked before the boundaries are taken out, so that the boundary +infinity, or "
-    "-infinity in a log scale, that the documentation says may be given, is refused with a message that says it refuses the "
-    "values other than the boundaries"))
 @pytest.mark.parametrize("scale, edges", [("log", [-np.inf, -1.0, 0.0, 1.0, np.inf]), ("log", [-1.0, 0.0, 1.0, np.inf]),
+                                          ("log", [-np.inf, -1.0, 0.0, 1.0]),
                                           ("linear", [1.0, 2.0, 3.0, np.inf]), ("linear", [0.0, 1.0, 2.0, 3.0, np.inf])])
 def test_the_edges_may_be_given_with_the_boundaries_of_the_domain(scale, edges):
     finite = [e for e in edges if np.isfinite(e) and not (scale == "linear" and e == 0.0)]
     with_boundaries = place_nodes(AGES, config(edges=edges, scale=scale))
     assert with_boundaries.tolist() == place_nodes(AGES, config(edges=finite, scale=scale)).tolist()
+
+
+@pytest.mark.parametrize("scale, edges", [
+    ("log", [1.0, np.inf, 2.0, 3.0]),             # infinite, and not at an end
+    ("log", [np.inf, 1.0, 2.0, 3.0]),             # the upper boundary at the lower end
+    ("log", [1.0, 2.0, 3.0, -np.inf]),            # the lower boundary at the upper end
+    ("linear", [-np.inf, 1.0, 2.0, 3.0]),         # the boundary of the log scale, that the linear scale does not have
+    ("linear", [-1.0, 1.0, 2.0, np.nan]),
+    ("log", [np.nan, 1.0, 2.0, 3.0]),
+], ids=["in the middle", "upper at the lower end", "lower at the upper end", "-inf in linear", "nan at the end",
+        "nan at the start"])
+def test_the_edges_that_are_not_finite_are_refused_unless_they_are_the_boundaries_at_their_ends(scale, edges):
+    with pytest.raises(ValueError, match="contains non-finite values other than the domain boundaries"):
+        place_nodes(AGES, config(edges=edges, scale=scale))
+
+
+@pytest.mark.parametrize("scale, edges", [("log", [1.0, np.inf]), ("log", [-np.inf, 1.0, np.inf]),
+                                          ("linear", [0.0, np.inf]), ("linear", [2.0, np.inf])])
+def test_the_edges_that_are_left_when_the_boundaries_are_taken_out_must_be_two_at_least(scale, edges):
+    with pytest.raises(ValueError, match="at least 2 internal edges"):
+        place_nodes(AGES, config(edges=edges, scale=scale))
+
+
+@pytest.mark.parametrize("scale", ["log", "linear"])
+def test_the_edges_that_are_given_with_the_boundaries_must_still_increase(scale):
+    with pytest.raises(ValueError, match="must be strictly increasing"):
+        place_nodes(AGES, config(edges=[1.0, 3.0, 2.0, np.inf], scale=scale))
 
 
 @pytest.mark.parametrize("edges, error, message", [

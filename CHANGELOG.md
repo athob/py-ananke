@@ -350,6 +350,11 @@ here only as far as they reach py-ananke, under the version that pins them.
   kernel did not find as it looks for not-a-number: it keeps its largest window. The
   piecewise constant windows now ignore `epsilon` as the documentation says, where an
   `epsilon` of 1 or more left all their particles without a kernel.
+- Explicit edges of the age window may be given with the domain boundary at an end (`+inf`,
+  and `-inf` in a log scale), as the documentation says: the finiteness of the edges was
+  checked before the boundaries were taken out, so that the boundary was refused with a
+  message that said that it refused the values other than the boundaries. Infinite values
+  anywhere else, and not-a-number, are still refused.
 
 ## [0.6.0] - 2026-08-10
 

@@ -530,7 +530,8 @@ class KernelsDriver:
                 raise ValueError(
                     f"age_window['{cls._age_window_edges_tag}'] array is empty"
                 )
-            if not np.all(np.isfinite(edges)):
+            # (the domain boundaries, that may be given, are not asked to be finite)
+            if not np.all(np.isfinite(cls.__strip_boundary_edges(edges, scale))):
                 raise ValueError(
                     f"age_window['{cls._age_window_edges_tag}'] contains non-finite "
                     "values other than the domain boundaries."
