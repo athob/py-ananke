@@ -298,9 +298,11 @@ here only as far as they reach py-ananke, under the version that pins them.
   can find it (0.4.12 and later), then the mirrors that the CDS lists, leaving out those
   that do not respond to a request within three seconds, so that the map can be got while
   the servers of Strasbourg are down, and a server that responds with an error, as they did,
-  is not the end of it. When it cannot be got, the error says what each server was asked and
-  why, and how to choose another, with the documentation. No requirement on astroquery
-  changes.
+  is not the end of it. A warning says so for each server that could not give the map, and
+  when the map is got from another server than the first, a warning says how to ask that one
+  first, with the keyword `vizier_server` or the file. When it cannot be got, the error says
+  what each server was asked and why, and how to choose another, with the documentation. No
+  requirement on astroquery changes.
 - The age windows of the kernels are built from bins, with the edges as what a window is
   made around: the window of a bin is the profile of its `kind` placed on the node of the
   bin and scaled so that the profile is 1/2 at the two edges of the bin, so that the edges
@@ -445,6 +447,11 @@ here only as far as they reach py-ananke, under the version that pins them.
 - The documentation of `field` said that it was the smooth component, and two places still
   named a `catchall` that no longer exists: `field` is the age window of every particle that
   no structure selects, whatever they are.
+- The map of Marshall et al. no longer warns, when it is made, that it cannot merge the key
+  `null` of the metadata of its columns (`MergeConflictWarning`): the columns of the bins
+  that are stacked each have from VizieR a null value that is not-a-number, which is not
+  equal to itself, so that two of them were taken for a conflict. They are the same value,
+  and the stacking is told so.
 
 ## [0.6.0] - 2026-08-10
 

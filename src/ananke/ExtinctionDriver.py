@@ -83,7 +83,10 @@ class ExtinctionDriver:
                 section [vizier] of the file ~/.astropy/config/astroquery.cfg),
                 and if it does not answer or cannot give the map, the fastest
                 mirror, with an astroquery that can find it (0.4.12 and later),
-                and then those of the CDS, in turn.
+                and then those of the CDS, in turn. A warning says so for each
+                server that could not give the map, and when the map is got
+                from another server than the first, a warning says how to ask
+                the one that worked first, with this keyword or the file.
 
             spherical_interpolation : bool
                 Optional, can be used to request the interpolation to be done

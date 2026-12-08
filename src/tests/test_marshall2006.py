@@ -48,7 +48,8 @@ GARBAGE = 99.0                                                                  
 
 def make_catalogue(sightlines=SIGHTLINES):
     """A table as VizieR gives it: a row for each sightline, with GLON, GLAT, nb, and r1..rN and ext1..extN of the bins, masked
-    where there is no measurement, and a description for each of the columns that is not the same for each bin."""
+    where there is no measurement, a description for each of the columns that is not the same for each bin, and the metadata
+    that VizieR gives to its columns, a null value that is nan among them."""
     n = max(len(s["r"]) for s in sightlines)
     catalogue = table.Table(masked=True)
     catalogue["GLON"] = table.MaskedColumn([s["lon"] for s in sightlines], unit="deg", description="Galactic longitude")
@@ -59,7 +60,8 @@ def make_catalogue(sightlines=SIGHTLINES):
             values = [s[name][i] if i < len(s[name]) else GARBAGE for s in sightlines]   # (beyond nb, a value that is no bin)
             mask = [i < len(s[name]) and s[name][i] is None for s in sightlines]
             catalogue[f"{name}{i + 1}"] = table.MaskedColumn(
-                [GARBAGE if v is None else v for v in values], mask=mask, unit=unit, description=f"{description} {i + 1}")
+                [GARBAGE if v is None else v for v in values], mask=mask, unit=unit, description=f"{description} {i + 1}",
+                meta={"ucd": f"phys.{name}", "null": float("nan")})                      # (a column of VizieR has these)
     return catalogue
 
 
@@ -210,12 +212,30 @@ def test_the_bins_of_a_sightline_have_the_same_direction_and_their_distance_is_h
     assert norm == pytest.approx(by_bin["r"], abs=1e-9)
 
 
-def test_the_descriptions_of_the_columns_of_the_bins_do_not_make_the_table_of_the_bins_conflict(vizier):
-    # The bins of the catalogue have a column each, with a description that is its own: tables that are stacked warn when the
-    # descriptions of a column are not the same, unless they have been taken out
+def test_the_descriptions_and_the_metadata_of_the_columns_of_the_bins_do_not_make_the_table_of_the_bins_conflict(vizier):
+    # The bins of the catalogue have a column each, with a description that is its own, and the metadata of VizieR, with a
+    # null value that is nan: tables that are stacked warn when the descriptions of a column are not the same, unless they
+    # have been taken out, and when two nan are merged, as one is not equal to the other, unless that is said to be silent
     with warnings.catch_warnings():
         warnings.simplefilter("error", MergeConflictWarning)
         marshall2006()
+
+
+def test_the_catalogue_of_the_tests_has_the_null_value_that_is_nan_of_the_columns_of_vizier():
+    # (otherwise the test above would pass for what it is not asked to check)
+    column = make_catalogue()["r1"]
+    assert column.meta["null"] != column.meta["null"] and column.meta["ucd"] == "phys.r"
+
+
+def test_stacking_columns_that_have_a_null_value_that_is_nan_warns_unless_it_is_told_to_be_silent():
+    # what the table of the bins relies on: two columns of VizieR that are stacked have a meta null that is nan on each side
+    def one_bin():
+        return table.QTable({"r": table.MaskedColumn([1.0, 2.0], unit="kpc", meta={"null": float("nan")})})
+    with pytest.warns(MergeConflictWarning, match="Cannot merge meta key 'null'"):
+        table.vstack([one_bin(), one_bin()])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", MergeConflictWarning)
+        table.vstack([one_bin(), one_bin()], metadata_conflicts="silent")
 
 
 if __name__ == '__main__':

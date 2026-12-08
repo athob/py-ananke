@@ -136,12 +136,42 @@ def _vizier_failure(failures) -> RuntimeError:
         f"The mirrors are listed, with the state of the servers of the CDS, on https://vizier.cds.unistra.fr")
 
 
+class _CatalogueNotInMirror(LookupError):
+    """The server answers, and does not have the catalogue."""
+
+
+_NO_ANSWER = "no answer to a request within 3 seconds"
+
+
+def _vizier_warning(label: str, reason) -> str:
+    # what is said when a server could not give the map and the next one is tried
+    subject = label[0].upper() + label[1:] if label.startswith("the ") else f"VizieR at {label}"
+    if isinstance(reason, str):
+        said = "did not answer a request within 3 seconds, so that the map of Marshall et al. (2006) was not asked of it"
+    elif isinstance(reason, _CatalogueNotInMirror):
+        said = f"does not have the catalogue {_MARSHALL_CATALOGUE} of the map of Marshall et al. (2006)"
+    else:
+        said = (f"could not give the map of Marshall et al. (2006), the catalogue {_MARSHALL_CATALOGUE}: "
+                f"{type(reason).__name__}: {reason}")
+    return f"{subject} {said}; the next server is tried"
+
+
+def _vizier_recommendation(server: str, first: str) -> str:
+    # what is said when the map was got from another server than the first that was asked
+    return (f"The 3D extinction map of Marshall et al. (2006) was got from VizieR at {server}, and not from {first}, the "
+            f"server that astroquery is configured to use. To ask {server} first, use the keyword "
+            f"e_params={{'vizier_server': '{server}'}} of Ananke, or for good on the machine the line "
+            f"vizier_server = {server} in the section [vizier] of the file ~/.astropy/config/astroquery.cfg (how to "
+            f"configure astroquery: https://docs.astropy.org/projects/astroquery/en/latest/configuration.html)")
+
+
 def _marshall_catalogs(vizier_server: Optional[str] = None):
     """
     Ask the servers of ``_vizier_attempts`` in turn for the catalogue of the map, and return ``(server, catalogs)`` of the
     first that gives it. A server that does not answer, or answers with an error (the servers of the CDS can answer
-    that the service is not found), or does not have the catalogue, is left for the next one, and what each said is kept for
-    the error that is raised when none gives it.
+    that the service is not found), or does not have the catalogue, is left for the next one, with a warning that says so,
+    and what each said is kept for the error that is raised when none gives it. When the map is got from another server
+    than the first that was asked, a warning says how to ask that one first.
     """
     failures = []
     try:
@@ -149,22 +179,30 @@ def _marshall_catalogs(vizier_server: Optional[str] = None):
     except Exception as error:
         raise _vizier_failure([("VizieR as astroquery makes it", error)]) from error
     asked = set()
-    for label, make in attempts:
-        service = None
+    for position, (label, make) in enumerate(attempts):
+        service, reason, catalogs = None, None, None
         try:
             service = make()
             if service is None:
-                failures.append((label, "no answer to a request within 3 seconds"))
+                reason = _NO_ANSWER
+            elif service.VIZIER_SERVER in asked:  # (the mirror that astroquery found is one that was asked already)
                 continue
-            if service.VIZIER_SERVER in asked:  # (the mirror that astroquery found is one that was asked already)
-                continue
-            asked.add(service.VIZIER_SERVER)
-            catalogs = service.get_catalogs(_MARSHALL_CATALOGUE)
-            if len(catalogs) == 0:
-                raise LookupError("the catalogue is not in this mirror")
-            return service.VIZIER_SERVER, catalogs
+            else:
+                asked.add(service.VIZIER_SERVER)
+                catalogs = service.get_catalogs(_MARSHALL_CATALOGUE)
+                if len(catalogs) == 0:
+                    raise _CatalogueNotInMirror("the catalogue is not in this mirror")
         except Exception as error:
-            failures.append((getattr(service, 'VIZIER_SERVER', label), error))
+            reason = error
+        # (what is said is said outside of the try: a warning that is an error is not a server that failed)
+        if reason is None:
+            if failures:
+                warn(_vizier_recommendation(service.VIZIER_SERVER, attempts[0][0]), UserWarning, stacklevel=3)
+            return service.VIZIER_SERVER, catalogs
+        label = getattr(service, 'VIZIER_SERVER', label)
+        failures.append((label, reason))
+        if position < len(attempts) - 1:  # (the last one is said by the error)
+            warn(_vizier_warning(label, reason), UserWarning, stacklevel=3)
     last = next((reason for _, reason in reversed(failures) if isinstance(reason, Exception)), None)
     raise _vizier_failure(failures) from last
 
@@ -185,13 +223,15 @@ def marshall2006(vizier_server: Optional[str] = None) -> table.Table:
     marshall2006['sightline'] = np.arange(len(marshall2006))
     #
     marshall2006.sort('nb')
+    # (the columns of the bins that are stacked have each the metadata of VizieR, among which a null value, that is nan, that
+    # nan is not equal to itself, so that stacking them warns that two nan cannot be merged: that is the same value)
     marshall2006 = table.vstack([
             table.vstack([
                 table.QTable({
                     k.replace(f'{i}',''): __remove_description_from_quantity(t[k])
                     for k in ['sightline', 'GLON', 'GLAT', f'r{i}', f'ext{i}']})
-                for i in range(1,t['nb'][0]+1)])
-            for t in marshall2006.group_by('nb').groups])
+                for i in range(1,t['nb'][0]+1)], metadata_conflicts='silent')
+            for t in marshall2006.group_by('nb').groups], metadata_conflicts='silent')
     # leave out bins without a measurement, if any (bins beyond nb are never read)
     without_measurement = np.zeros(len(marshall2006), dtype=bool)
     for column in ('r', 'ext'):
