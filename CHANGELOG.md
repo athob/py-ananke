@@ -277,6 +277,8 @@ here only as far as they reach py-ananke, under the version that pins them.
   survey was made around other positions than the extinctions and the observed distances;
   the deprecation warnings that announced some of them were never given to those who used
   them, and were given to those who did not.
+- The property `galaxia_isochrones` of `Ananke`, that was replaced by `galaxia_photosystems`
+  and announced as deprecated since v0.2.0-beta.
 
 ### Fixed
 

@@ -602,11 +602,6 @@ class Ananke:
         return Galaxia.Survey.prepare_photosystems(self.photo_sys)
    
     @property
-    def galaxia_isochrones(self):
-        warn('This property will be deprecated, please use instead property galaxia_photosystems', DeprecationWarning, stacklevel=2)
-        return self.galaxia_photosystems
-
-    @property
     def galaxia_catalogue_mag_names(self) -> Tuple[str]:
         return Galaxia.Output._compile_export_mag_names(self.galaxia_photosystems)
 
