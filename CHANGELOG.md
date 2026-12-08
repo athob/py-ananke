@@ -294,6 +294,9 @@ here only as far as they reach py-ananke, under the version that pins them.
   method `KernelsDriver._run_enbid`, that were aliases of `Ananke._galaxia_output`, of the
   static methods for the photometric system, and of `KernelsDriver._compute_kernels`, and
   announced as deprecated.
+- The requirement on `pyvo`, that nothing in the package uses any more: the map of Marshall
+  et al. is queried with the Vizier of `astroquery`, which requires `pyvo` itself, so that
+  it stays installed with it.
 
 ### Fixed
 
