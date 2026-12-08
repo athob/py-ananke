@@ -385,6 +385,13 @@ here only as far as they reach py-ananke, under the version that pins them.
   distances `rshell` that does not have the shape (2,), are refused with a `ValueError` that
   says which argument it is and what shape it got, where NumPy failed with an `IndexError`
   about a boolean index.
+- The extinction and the error pipelines no longer fail on a band whose extinction, or a
+  property whose error, is not-a-number for all the stars of a catalogue (a `ValueError` on
+  `pandas` 3, and a star at the position -1 on `pandas` 2, whose `argmax` of such a series
+  is -1 with a warning): the check that the value has not already been added takes a star
+  that has one, and with none it adds the not-a-number, which gives the same magnitudes or
+  properties, that are not-a-number, as before. A partition of faint stars, whose radial
+  velocity has no error, was an example.
 
 ## [0.6.0] - 2026-08-10
 

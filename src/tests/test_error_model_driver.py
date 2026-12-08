@@ -266,6 +266,48 @@ def test_a_property_that_is_not_a_magnitude_keeps_a_clean_copy_and_is_given_the_
     pd.testing.assert_frame_equal(df, once)
 
 
+def test_a_property_whose_error_is_nan_for_all_the_stars_is_nan_and_the_others_are_given_their_error():
+    df, original = catalogue(6), catalogue(6)
+    run(df, {"g_Err", "pi_Err"}, [{"g": 0.1, "pi": np.nan}])                       # (it did not run: argmax of nothing)
+    assert df["pi_Sig"].isna().all() and df["pi_Err"].isna().all() and df["pi"].isna().all()
+    assert df["g"].to_numpy() == pytest.approx((original["g"] + df["g_Err"]).to_numpy(), abs=1e-12)
+    assert df["g_Err"].notna().all() and (df["g_Err"] != 0.0).any()
+
+
+def test_a_property_whose_error_is_nan_for_some_of_the_stars_has_nan_for_them_and_the_others_are_given_their_error():
+    df, original = catalogue(6), catalogue(6)
+    sigma = np.array([0.1, np.nan, 0.1, 0.1, np.nan, 0.1])
+    run(df, {"g_Err"}, [{"g": sigma}])
+    nan = np.isnan(sigma)
+    assert df["g"].isna().tolist() == nan.tolist()
+    assert df["g"].to_numpy()[~nan] == pytest.approx((original["g"] + df["g_Err"]).to_numpy()[~nan], abs=1e-12)
+
+
+def test_a_stopped_run_goes_on_for_a_property_whose_error_is_nan_for_some_of_the_stars_without_giving_the_others_two_errors():
+    sigma = np.array([0.1, np.nan, 0.1, 0.1, np.nan, 0.1])
+    df, original = catalogue(6), catalogue(6)
+    run(df, {"g_Err"}, [{"g": sigma}])
+    stopped = df.drop(columns=["g_Sig", "g_Err"])                                  # stopped before the error of g was kept
+    stopped["g_Err"] = df["g_Err"]                                                 # (but the error that was drawn is there)
+    run(stopped, {"g_Err", "g_Sig"}, [{"g": sigma}])
+    nan = np.isnan(sigma)
+    assert stopped["g"].to_numpy()[~nan] == pytest.approx((original["g"] + df["g_Err"]).to_numpy()[~nan], abs=1e-12)
+
+
+def test_a_star_that_has_no_error_does_not_keep_the_others_from_being_given_theirs():
+    df, original = catalogue(6), catalogue(6)
+    sigma = np.array([0.0, 0.1, 0.1, 0.1, 0.1, 0.1])                               # the first star has no error
+    run(df, {"g_Err"}, [{"g": sigma}])
+    assert df["g"].to_numpy() == pytest.approx((original["g"] + df["g_Err"]).to_numpy(), abs=1e-12)
+    assert df["g"][0] == original["g"][0] and (df["g"][1:] != original["g"][1:]).all()
+
+
+def test_a_catalogue_without_stars_goes_through_with_an_error_that_is_nan():
+    df = catalogue(0)
+    run(df, {"g_Err", "pi_Err"}, [{"g": 0.1, "pi": np.nan}])
+    assert df.shape[0] == 0 and {"g_Sig", "pi_Sig"} <= set(df.columns)
+
+
 def test_a_clean_copy_that_the_catalogue_has_is_kept_and_not_made_again_from_the_property():
     # a run that stopped after the clean copy and before the error: the property is not the clean copy here
     df, original = catalogue(6), catalogue(6)

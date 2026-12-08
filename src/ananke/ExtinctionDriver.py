@@ -226,9 +226,13 @@ class ExtinctionDriver:
                 if extinction_mag_name not in df.columns:
                     # assign the column of the extinction values for filter mag_name in the final catalogue output 
                     df[extinction_mag_name] = extinction
-                # determine if extinction value has already been added to photometric magnitude
-                if df.shape[0]:
-                    i_max_ext = np.abs(df[extinction_mag_name] if isinstance(df, pd.DataFrame) else df[extinction_mag_name].to_pandas_series()).argmax()
+                # determine if extinction value has already been added to photometric magnitude (which takes a star that
+                # has an extinction: if none has, because it is nan for all the stars, adding it gives the same magnitudes,
+                # that are nan)
+                abs_ext = np.abs(df[extinction_mag_name] if isinstance(df, pd.DataFrame)
+                                 else df[extinction_mag_name].to_pandas_series())
+                if df.shape[0] and abs_ext.notna().any():
+                    i_max_ext = abs_ext.argmax()
                     max_ext = df[extinction_mag_name][i_max_ext:i_max_ext+1].to_numpy()[0]
                     mag_at_max_ext = df[mag_name][i_max_ext:i_max_ext+1].to_numpy()[0]
                     unext_mag_at_max_ext = (

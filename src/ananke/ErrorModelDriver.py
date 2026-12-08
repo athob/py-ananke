@@ -138,9 +138,11 @@ class ErrorModelDriver:
                     # (all the columns: a vaex frame has virtual ones that its columns do not have, a pandas frame has none)
                     if prop_clean_name not in getattr(df, 'column_names', df.columns):
                         df[prop_clean_name] = df[prop_name]
-                # determine if drawn error has already been added to property
-                if df.shape[0]:
-                    i_max_err = np.abs(df[prop_err_name] if isinstance(df, pd.DataFrame) else df[prop_err_name].to_pandas_series()).argmax()
+                # determine if drawn error has already been added to property (which takes a star that has an error: if
+                # none has, because it is nan for all the stars, adding it gives the same property, that is nan)
+                abs_err = np.abs(df[prop_err_name] if isinstance(df, pd.DataFrame) else df[prop_err_name].to_pandas_series())
+                if df.shape[0] and abs_err.notna().any():
+                    i_max_err = abs_err.argmax()
                     max_err = df[prop_err_name][i_max_err:i_max_err+1].to_numpy()[0]
                     prop_at_max_err = df[prop_name][i_max_err:i_max_err+1].to_numpy()[0]
                     clean_prop_at_max_err = (

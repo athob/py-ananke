@@ -282,6 +282,57 @@ def test_a_dictionary_given_on_its_own_with_the_wrong_bands_is_refused_when_the_
         make_driver(extinction_coeff={"g": 0.8})                          # (the band r is missing)
 
 
+def test_a_band_whose_extinction_is_nan_for_all_the_stars_has_nan_magnitudes_and_the_others_are_extinguished():
+    df, original = catalogue(6), catalogue(6)
+    run(df, coefficient={"g": 0.8, "r": np.nan})                                    # (it did not run: argmax of nothing)
+    assert df["A_r"].isna().all() and df["r"].isna().all()
+    assert df["g"].to_numpy() == pytest.approx((original["g"] + 0.8 * df["A_0"]).to_numpy(), abs=1e-12)
+
+
+def test_a_band_whose_extinction_is_nan_for_some_of_the_stars_has_nan_for_them_and_the_others_are_extinguished():
+    df, original = catalogue(6), catalogue(6)
+    coefficient = np.array([0.6, np.nan, 0.6, 0.6, np.nan, 0.6])
+    run(df, coefficient={"g": 0.8, "r": coefficient})
+    nan = np.isnan(coefficient)
+    assert df["r"].isna().tolist() == nan.tolist()
+    assert df["r"].to_numpy()[~nan] == pytest.approx((original["r"] + 0.6 * df["A_0"]).to_numpy()[~nan], abs=1e-12)
+
+
+def test_a_stopped_run_goes_on_for_a_band_that_is_nan_for_all_the_stars_without_extinguishing_the_other_twice():
+    df, original = catalogue(6), catalogue(6)
+    run(df, coefficient={"g": 0.8, "r": 0.6})                                       # a run that went through
+    stopped = df.drop(columns=["A_r"])                                              # and was stopped before the band r
+    stopped["r"] = original["r"]
+    run(stopped, coefficient={"g": 0.8, "r": np.nan})
+    assert stopped["g"].tolist() == df["g"].tolist() and stopped["A_g"].tolist() == df["A_g"].tolist()
+    assert stopped["A_r"].isna().all() and stopped["r"].isna().all()
+
+
+def test_a_stopped_run_goes_on_for_a_band_that_is_nan_for_some_of_the_stars_without_extinguishing_the_others_twice():
+    coefficient = np.array([0.6, np.nan, 0.6, 0.6, np.nan, 0.6])
+    df, original = catalogue(6), catalogue(6)
+    run(df, coefficient={"g": 0.8, "r": coefficient})
+    stopped = df.drop(columns=["A_r"])                                           # stopped before the extinction of r was kept
+    run(stopped, coefficient={"g": 0.8, "r": coefficient})
+    pd.testing.assert_series_equal(stopped["r"], df["r"], check_names=False)
+    assert stopped["r"].to_numpy()[~np.isnan(coefficient)] == pytest.approx(
+        (original["r"] + 0.6 * df["A_0"]).to_numpy()[~np.isnan(coefficient)], abs=1e-12)
+
+
+def test_a_star_that_has_no_extinction_does_not_keep_the_others_from_being_extinguished():
+    df, original = catalogue(6), catalogue(6)
+    coefficient = np.array([0.0, 0.8, 0.8, 0.8, 0.8, 0.8])                          # the first star is not extinguished
+    run(df, coefficient={"g": coefficient, "r": 0.6})
+    assert df["g"].to_numpy() == pytest.approx((original["g"] + coefficient * df["A_0"]).to_numpy(), abs=1e-12)
+    assert df["g"][0] == original["g"][0] and (df["g"][1:] > original["g"][1:]).all()
+
+
+def test_a_catalogue_without_stars_goes_through_with_a_band_that_is_nan():
+    df = catalogue(0)
+    run(df, coefficient={"g": 0.8, "r": np.nan})
+    assert df.shape[0] == 0 and {"A_g", "A_r"} <= set(df.columns)
+
+
 def test_a_coefficient_that_is_a_number_for_one_band_and_one_for_each_star_for_another_are_both_applied():
     extinction_0 = np.array([1.0, 2.0, 3.0])
     merged = ExtinctionDriver._expand_and_apply_extinction_coeff(
