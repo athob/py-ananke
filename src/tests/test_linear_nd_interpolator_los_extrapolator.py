@@ -571,19 +571,105 @@ def test_the_circle_that_encloses_points_contains_them_within_the_margin_that_th
     assert np.linalg.norm(points - center, axis=1).max() <= radius + Interpolator._PREFILTER_MARGIN
 
 
-@pytest.mark.xfail(raises=AssertionError, reason=(
-    "the points are given to OpenCV in float32, whose rounding is relative to the coordinate (about 6e-8 of it) "
-    "while the padding that OpenCV puts on the radius, 1e-4, is not: from coordinates of a few thousand up, that is "
-    "distances of thousands of the unit of the map, as the coordinates are the degrees times the angular scale, the "
-    "circle does not contain its own points, and a line of sight exactly at a corner of the footprint is taken for "
-    "a miss (all four corners of a map with distances of 1e4 were, in a real run, with a warning of invalid values "
-    "in a multiplication when the interpolator is made). A map in kpc does not meet it"))
 def test_the_circle_that_encloses_points_contains_them_when_the_coordinates_are_large():
     # The degrees times the angular scale of a map with distances of tens of thousands: float32 spaces numbers by about
     # 0.008 here
     points = np.array([[7.0e4 + 0.1, -3.0e4 + 0.3]])
     center, radius = Interpolator._determine_smallest_circle_enclosing_points(points)
     assert np.linalg.norm(points - center, axis=1).max() <= radius + Interpolator._PREFILTER_MARGIN
+
+
+def exact_smallest_circle(points):
+    """The smallest circle that encloses 2D points, by the incremental algorithm, in float64: the center and the radius."""
+    points = [tuple(point) for point in points]
+    np.random.default_rng(0).shuffle(points)
+    distance = lambda a, b: np.hypot(a[0] - b[0], a[1] - b[1])
+    def around(a, b):
+        return ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0), distance(a, b) / 2.0
+    def through(a, b, c):
+        sa, sb, sc = (p[0] ** 2 + p[1] ** 2 for p in (a, b, c))
+        d = 2.0 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]))
+        ux = (sa * (b[1] - c[1]) + sb * (c[1] - a[1]) + sc * (a[1] - b[1])) / d
+        uy = (sa * (c[0] - b[0]) + sb * (a[0] - c[0]) + sc * (b[0] - a[0])) / d
+        return (ux, uy), distance(a, (ux, uy))
+    center, radius = points[0], 0.0
+    outside = lambda point: distance(point, center) > radius * (1 + 1e-12)
+    for i, p in enumerate(points):
+        if outside(p):
+            center, radius = p, 0.0
+            for j, q in enumerate(points[:i]):
+                if outside(q):
+                    center, radius = around(p, q)
+                    for r in points[:j]:
+                        if outside(r):
+                            center, radius = through(p, q, r)
+    return np.array(center), radius
+
+
+@pytest.mark.parametrize("scale", [1.0, 1e2, 1e4, 1e6])
+@pytest.mark.parametrize("offset", [0.0, 2.0e4, -7.0e5], ids=["at the origin", "at 2e4", "at -7e5"])
+def test_the_circle_contains_its_points_whatever_the_size_and_the_position_of_the_cloud(scale, offset):
+    points = offset + scale * np.random.default_rng(31).uniform(-1.0, 1.0, (60, 2))
+    center, radius = Interpolator._determine_smallest_circle_enclosing_points(points)
+    assert np.linalg.norm(points - center, axis=1).max() <= radius + Interpolator._PREFILTER_MARGIN
+
+
+@pytest.mark.parametrize("scale", [1.0, 1e2, 1e4, 1e6])
+@pytest.mark.parametrize("offset", [0.0, 2.0e4, -7.0e5], ids=["at the origin", "at 2e4", "at -7e5"])
+def test_the_circle_is_still_the_smallest_one_whatever_the_size_and_the_position_of_the_cloud(scale, offset):
+    points = offset + scale * np.random.default_rng(32).normal(size=(40, 2))
+    center, radius = Interpolator._determine_smallest_circle_enclosing_points(points)
+    expected_center, expected_radius = exact_smallest_circle(points)
+    assert radius == pytest.approx(expected_radius, rel=1e-5)
+    assert np.linalg.norm(center - expected_center) <= 1e-5 * expected_radius
+
+
+def test_the_circle_of_one_point_or_of_points_that_are_the_same_is_that_point_with_no_radius():
+    for points in (np.array([[7.0e4 + 0.1, -3.0e4 + 0.3]]), np.full((5, 2), 123456.789)):
+        center, radius = Interpolator._determine_smallest_circle_enclosing_points(points)
+        assert center.tolist() == pytest.approx(points[0].tolist(), abs=1e-9) and radius == pytest.approx(0.0, abs=1e-9)
+
+
+def test_the_circle_of_points_on_a_line_has_their_extent_for_diameter():
+    along = np.linspace(-3.0, 5.0, 9)
+    for scale in (1.0, 1e4):
+        points = scale * np.c_[along, 0.5 * along + 1.0]
+        center, radius = Interpolator._determine_smallest_circle_enclosing_points(points)
+        assert radius == pytest.approx(0.5 * np.linalg.norm(points[-1] - points[0]), rel=1e-6)
+        assert center.tolist() == pytest.approx(points.mean(axis=0).tolist(), rel=1e-6)
+
+
+def corners_map(unit):
+    """A map of lines of sight over 40 by 40 degrees, in layers up to the distance 4 of the given unit, with a linear field."""
+    lon, lat, r = (a.ravel() for a in np.meshgrid(np.arange(0.0, 41.0, 10.0), np.arange(-20.0, 21.0, 10.0),
+                                                  np.array([1.0, 2.0, 3.0, 4.0]) * unit, indexing="ij"))
+    field = lambda lon, lat, r: 2.0 + 0.5 * r / unit + 0.03 * lon - 0.02 * lat
+    return Interpolator(cartesian(lon, lat, r), field(lon, lat, r), spherical=True), field
+
+
+# The corners themselves are not asked for: a line of sight exactly at one lies in the plane of a side face of the hull, and
+# what it gives there depends on rounding. A hundred times what rounding changes, 1e-7 degrees, is inside or outside.
+INSIDE = 1e-7
+CORNERS = [((0.0, -20.0), (1, 1)), ((0.0, 20.0), (1, -1)), ((40.0, -20.0), (-1, 1)), ((40.0, 20.0), (-1, -1))]
+
+
+@pytest.mark.parametrize("unit", [1.0, 1e3, 1e4, 1e5], ids=["kpc", "pc", "ten times more", "a hundred times more"])
+def test_the_lines_of_sight_just_inside_the_corners_of_the_footprint_are_not_misses_whatever_the_unit_of_the_distances(unit):
+    # the footprint, in degrees times the angular scale, has coordinates that grow with the distances that the map is in
+    interpolate_, field = corners_map(unit)
+    for (lon, lat), (towards_lon, towards_lat) in CORNERS:
+        lon_in, lat_in = lon + towards_lon * INSIDE, lat + towards_lat * INSIDE
+        query = cartesian(np.array([lon_in]), np.array([lat_in]), np.array([4.0 * unit]))
+        assert interpolate_(query)[0] == pytest.approx(field(lon_in, lat_in, 4.0 * unit), abs=1e-6), (lon, lat)
+
+
+@pytest.mark.parametrize("unit", [1.0, 1e3, 1e4, 1e5], ids=["kpc", "pc", "ten times more", "a hundred times more"])
+def test_the_lines_of_sight_just_outside_the_corners_of_the_footprint_are_still_misses_whatever_the_unit(unit):
+    interpolate_, _ = corners_map(unit)
+    for (lon, lat), (towards_lon, towards_lat) in CORNERS:
+        outside = (np.array([lon - towards_lon * INSIDE]), np.array([lat - towards_lat * INSIDE]))
+        query = cartesian(*outside, np.array([4.0 * unit]))
+        assert interpolate_(query)[0] == 0.0, (lon, lat)                      # (the miss value, the value at the center)
 
 
 def test_the_center_is_added_to_the_data_in_cartesian_coordinates_unless_the_data_have_it():

@@ -333,6 +333,14 @@ here only as far as they reach py-ananke, under the version that pins them.
   and lacks a later quantity: each is made from the one before it, read from the catalogue,
   so that a catalogue that has the first part of what the pipeline makes ends as one that
   has none, and what it already has is used and not made again.
+- The prefilter of the hull faces of `LinearNDInterpolatorLOSExtrapolator` no longer leaves
+  out of its search the lines of sight that are at the edge of the footprint of a map of
+  large distances (thousands of the unit of the map and more), which were silently taken for
+  misses: the circle that encloses a group of them is found by OpenCV in float32, whose
+  rounding is relative to the coordinates, while the padding that it puts on the radius is a
+  fixed 1e-4, so that the circle did not contain its own points. It is now found around the
+  mean of the points, and its radius is the distance to the farthest point from its center,
+  in float64.
 
 ## [0.6.0] - 2026-08-10
 

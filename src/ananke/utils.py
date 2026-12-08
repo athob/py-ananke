@@ -890,8 +890,16 @@ class LinearNDInterpolatorLOSExtrapolator:
     
     @staticmethod
     def _determine_smallest_circle_enclosing_points(points: NDArray) -> Tuple[NDArray,float]:
-        center, radius = cv2.minEnclosingCircle(points.astype('float32'))
-        return np.array(center), radius
+        # OpenCV works in float32, whose rounding is relative to the numbers that it is given, while the padding that it puts
+        # on the radius, so that the circle contains its points, is a fixed 1e-4: for the large coordinates of a map of large
+        # distances the circle did not contain its own points. It is given the points around their mean, where the numbers are
+        # as small as the cloud is, and its circle is taken back to where the points are, with for radius the distance to the
+        # farthest point from its center, in float64, so that no point is left out of the circle by rounding
+        points = np.asarray(points, dtype=float)
+        shift = points.mean(axis=0)
+        center, _ = cv2.minEnclosingCircle((points - shift).astype('float32'))
+        center = shift + np.array(center, dtype=float)
+        return center, float(np.linalg.norm(points - center, axis=1).max())
 
 
 class _LinearLOSProfiles:
