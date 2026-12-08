@@ -196,6 +196,11 @@ here only as far as they reach py-ananke, under the version that pins them.
 - The keyword `vizier_server` of the extinction (`e_params`), with an `mw_model`, for the
   VizieR mirror that the map of Marshall et al. is got from, such as
   `vizier.cfa.harvard.edu`; the mirrors are listed on <https://vizier.cds.unistra.fr>.
+- Figures of the age windows, from edges, from nodes and for a bin that is much wider than
+  its neighbors, that the documentation of `KernelsDriver` points to: a solid line is the
+  weight of a window and a dashed one its profile before the weights of an age are made to
+  sum to 1. They are drawn by `docs/make_age_window_figures.py` from the code of the
+  windows, and a test checks that they are what the code draws.
 
 ### Changed
 

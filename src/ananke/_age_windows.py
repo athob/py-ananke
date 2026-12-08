@@ -124,13 +124,14 @@ class AgeBins:
         """The number of bins, and of windows."""
         return self.nodes.size
 
-    def weights(self, ages, kind: Union[str, Callable] = "piecewise_constant", width: float = 1.0) -> NDArray:
+    def profiles(self, ages, kind: Union[str, Callable] = "piecewise_constant", width: float = 1.0) -> NDArray:
         """
-        The weight of each age for the window of each bin, a ``(len(ages), size)`` array of weights that are not negative and
-        sum to 1 for an age. ``kind`` and ``width`` are those of ``window_profile``: with a ``width`` of 1 the profile is
-        1/2 at the edges of the bins, and a width that is smaller or larger makes the windows narrower or wider about their
-        nodes. The ages need not be sorted. An age that no window reaches (the windows that are not wide enough, or whose
-        profile has a compact support, may leave some) has all its weight in the window of the nearest node.
+        The profile of the window of each bin at each age, before the profiles of an age are made to sum to 1: a
+        ``(len(ages), size)`` array. ``kind`` and ``width`` are those of ``window_profile``. With a ``width`` of 1 the profile
+        of a window is 1/2 at the two edges of its bin, whatever the kind (but the piecewise constant one, that is 1 on its
+        bin and 0 outside), and a width that is smaller or larger makes the windows narrower or wider about their nodes. The
+        window of an open bin only reaches as far as its scale on its open side, which is what ``weights`` completes: the
+        ages that no profile reaches are given to the window of the nearest node.
         """
         ages = np.asarray(ages, dtype=float)
         if self.size == 1:
@@ -146,7 +147,19 @@ class AgeBins:
         # the profile is at 1/2 at half of the scale: the scale of a side is twice the distance to its edge
         diff = ages[:, None] - self.nodes[None, :]
         scale = 2.0 * np.where(diff < 0.0, to_left[None, :], to_right[None, :])
-        W: NDArray = profile(diff / (scale_multiplier * scale))
+        return np.array(profile(diff / (scale_multiplier * scale)), dtype=float)
+
+    def weights(self, ages, kind: Union[str, Callable] = "piecewise_constant", width: float = 1.0) -> NDArray:
+        """
+        The weight of each age for the window of each bin, a ``(len(ages), size)`` array of weights that are not negative and
+        sum to 1 for an age: the profiles of ``profiles``, divided by their sum for the age. The ages need not be sorted. An
+        age that no window reaches (the windows that are not wide enough, or whose profile has a compact support, may leave
+        some) has all its weight in the window of the nearest node.
+        """
+        ages = np.asarray(ages, dtype=float)
+        W = self.profiles(ages, kind, width)
+        if self.size == 1:
+            return W
 
         row_sum = W.sum(axis=1, keepdims=True)
         nonzero = row_sum[:, 0] > 0.0

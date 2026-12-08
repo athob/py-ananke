@@ -564,9 +564,18 @@ def test_the_figures_of_the_readme_that_come_from_this_repository_exist_and_are_
             xml.etree.ElementTree.parse(ROOT / path)   # raises when the file is not well-formed
 
 
-def test_the_schematic_has_a_dark_mode_for_every_color_it_sets():
+FIGURES = sorted((ROOT / "docs" / "source" / "_static").glob("*.svg"))
+
+
+def test_the_figures_of_the_documentation_are_the_schematic_and_those_of_the_age_windows():
+    assert [path.name for path in FIGURES] == ["age_windows_edges.svg", "age_windows_nodes.svg", "age_windows_uneven.svg",
+                                               "pipeline.svg"]
+
+
+@pytest.mark.parametrize("figure", FIGURES, ids=lambda path: path.name)
+def test_a_figure_has_a_dark_mode_for_every_color_it_sets(figure):
     # the figure follows the color mode of the reader, so a color rule added for the light mode needs its twin in the dark one
-    css = re.search(r"<style>(.*?)</style>", read("docs/source/_static/pipeline.svg"), flags=re.S).group(1)
+    css = re.search(r"<style>(.*?)</style>", figure.read_text(encoding="utf-8"), flags=re.S).group(1)
     light, _, dark = css.partition("@media")
     assert "prefers-color-scheme:dark" in dark.replace(" ", ""), "the schematic has no dark mode"
 

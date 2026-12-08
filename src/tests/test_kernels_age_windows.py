@@ -305,5 +305,16 @@ def test_the_documentation_gives_the_rule_of_the_windows_and_the_edge_that_belon
     assert "0 as far beyond an edge as the edge is from the node" in documentation
 
 
+def test_the_figures_that_the_documentation_points_to_are_in_the_repository_and_are_all_of_them():
+    import pathlib
+    import re
+    root = pathlib.Path(__file__).resolve().parents[2]
+    pointed = re.findall(r"raw\.githubusercontent\.com/athob/py-ananke/main/(docs/source/_static/[\w.]+\.svg)",
+                         KernelsDriver.__init__.__doc__)
+    figures = (root / "docs/source/_static").glob("age_windows_*.svg")
+    assert sorted(pointed) == sorted(f"docs/source/_static/{path.name}" for path in figures)
+    assert all((root / path).is_file() for path in pointed)
+
+
 if __name__ == '__main__':
     pass

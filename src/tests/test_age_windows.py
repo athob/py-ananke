@@ -183,6 +183,48 @@ def test_a_window_of_an_open_bin_is_symmetric_with_the_scale_that_it_has_on_the_
     assert t[3, 2] == pytest.approx(0.5 / (2 * 1.0), abs=1e-12)
 
 
+@pytest.mark.parametrize("kind", ["hat", "gaussian"])
+def test_the_profile_of_the_window_of_each_bin_is_one_half_at_its_two_edges_and_one_at_its_node(kind):
+    rng = np.random.default_rng(8)
+    for _ in range(30):
+        edges = random_edges(rng)
+        bins = AgeBins.from_edges(edges)
+        profiles = bins.profiles(np.concatenate([edges, bins.nodes]), kind)
+        i = np.arange(len(edges))
+        assert profiles[i, i] == pytest.approx(np.full(len(edges), 0.5), abs=1e-12)            # the upper edge of bin i
+        assert profiles[i, i + 1] == pytest.approx(np.full(len(edges), 0.5), abs=1e-12)        # the lower edge of bin i + 1
+        j = np.arange(bins.size)
+        assert profiles[len(edges) + j, j] == pytest.approx(np.ones(bins.size), abs=1e-12)     # the node
+
+
+def test_the_profiles_of_a_piecewise_constant_are_one_on_its_bin_and_zero_outside():
+    # (the ages are within the reach of the windows of the bins that are open: 0 to 1, with a node at 0.5, and 4 to 6, with one
+    # at 5, that have the width of their neighbors; the ages that are beyond them are given to them by the weights)
+    ages = np.array([0.2, 1.0, 1.5, 2.0, 3.9, 4.0, 5.5])
+    profiles = AgeBins.from_edges([1.0, 2.0, 4.0]).profiles(ages, "piecewise_constant")
+    assert profiles.argmax(axis=1).tolist() == [0, 1, 1, 2, 2, 3, 3] and set(np.unique(profiles)) == {0.0, 1.0}
+    assert profiles.sum(axis=1).tolist() == [1.0] * 7
+    beyond = AgeBins.from_edges([1.0, 2.0, 4.0]).profiles(np.array([-1.0, 9.0]), "piecewise_constant")
+    assert (beyond == 0.0).all()
+
+
+def test_the_weights_complete_the_windows_of_the_open_bins_with_the_ages_beyond_their_reach():
+    weights = AgeBins.from_edges([1.0, 2.0, 4.0]).weights(np.array([-1.0, 9.0]), "piecewise_constant")
+    assert weights.argmax(axis=1).tolist() == [0, 3] and weights.max(axis=1).tolist() == [1.0, 1.0]
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_the_weights_are_the_profiles_made_to_sum_to_one(kind):
+    bins, ages = AgeBins.from_edges([1.0, 2.0, 4.0]), np.linspace(0.5, 4.5, 41)
+    profiles = bins.profiles(ages, kind)
+    assert bins.weights(ages, kind) == pytest.approx(profiles / profiles.sum(axis=1, keepdims=True), abs=1e-12)
+
+
+def test_the_profiles_of_a_single_bin_are_one_and_the_ones_of_a_function_are_made_a_float_array():
+    assert (AgeBins.from_nodes([2.0]).profiles(np.array([1.0, 5.0])) == 1.0).all()
+    assert AgeBins.from_nodes(NODES).profiles(np.array([1.0, 2.0]), lambda t: (np.abs(t) < 1).astype(int)).dtype == float
+
+
 @pytest.mark.parametrize("kind", KINDS[1:])
 def test_the_two_windows_that_meet_at_an_edge_are_equal_there_whatever_the_edges(kind):
     rng = np.random.default_rng(11)

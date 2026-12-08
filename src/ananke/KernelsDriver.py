@@ -172,6 +172,15 @@ class KernelsDriver:
                         stored; 'linear' converts them via ``exp``
                         before placement and windowing.
 
+                    Figures of the windows (a solid line is the weight of a
+                    window, a dashed one its profile before the weights of
+                    an age are made to sum to 1), from edges:
+                    https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_edges.svg
+                    where a bin is three times wider than its neighbors:
+                    https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_uneven.svg
+                    and from nodes:
+                    https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_nodes.svg
+
                 If None, no structures are defined and every particle is
                 handled by ``field``.
 
