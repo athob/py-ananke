@@ -77,12 +77,13 @@ class ExtinctionDriver:
             vizier_server : str
                 Optional, used with an mw_model: the name of the VizieR mirror
                 that its map is got from, such as "vizier.cfa.harvard.edu" (the
-                mirrors are listed on https://vizier.cds.unistra.fr). By
-                default the server that astroquery is configured to use is
-                asked (it can be chosen in the section [vizier] of the file
-                ~/.astropy/config/astroquery.cfg), and if it does not answer, a
-                mirror that does: the fastest, with an astroquery that can find
-                it (0.4.12 and later), or else the first of those of the CDS.
+                mirrors are listed on https://vizier.cds.unistra.fr), the only
+                one that is asked. By default the server that astroquery is
+                configured to use is asked first (it can be chosen in the
+                section [vizier] of the file ~/.astropy/config/astroquery.cfg),
+                and if it does not answer or cannot give the map, the fastest
+                mirror, with an astroquery that can find it (0.4.12 and later),
+                and then those of the CDS, in turn.
 
             spherical_interpolation : bool
                 Optional, can be used to request the interpolation to be done

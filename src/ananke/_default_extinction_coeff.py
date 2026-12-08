@@ -82,13 +82,14 @@ _MARSHALL_CATALOGUE = 'J/A+A/453/635'
 
 
 def _server_answers(server: str, timeout: float = 3.0) -> bool:
-    # whether a VizieR server answers at all, to a head request as astroquery does to find a mirror: an answer of the
-    # server that is an error of the request (404) shows that it is there, one that is an error of the server (503) not
+    # whether there is anything at all at a VizieR server: it answers a head request, with whatever status. That is no
+    # sign that it can be asked for a catalogue (a server that is down can answer with a 404, as those of the CDS did):
+    # only the query says that, and this is only there not to wait for the servers that do not answer at all
     request = urllib.request.Request(f"https://{server}/viz-bin/votable", method='HEAD')
     try:
         urllib.request.urlopen(request, timeout=timeout).close()
-    except urllib.error.HTTPError as error:
-        return error.code < 500
+    except urllib.error.HTTPError:
+        return True
     except OSError:  # (no connection, no answer in time, no such server: the errors of urllib are errors of the system)
         return False
     return True
@@ -98,37 +99,74 @@ def _astroquery_finds_a_mirror() -> bool:
     return 'find_mirror' in inspect.signature(vizier.VizierClass).parameters  # astroquery 0.4.12 and later
 
 
-def _vizier(vizier_server: Optional[str] = None):
+def _vizier_attempts(vizier_server: Optional[str] = None):
     """
-    The VizieR to query. The server that is asked for is used as it is. Otherwise the server of the configuration of
-    astroquery is used (that the user can choose, in the section vizier of ~/.astropy/config/astroquery.cfg), if it answers.
-    If it does not, a mirror that does is looked for: the fastest by astroquery, if it can (0.4.12 and later), and
-    otherwise the first that answers of the mirrors that the CDS lists.
+    The VizieR services to ask for the map, as a list of ``(label, make)`` to try in turn until one gives it, where ``make``
+    gives the service, or None for a server that does not answer. The server that is asked for is the only one to try. By
+    default the server of the configuration of astroquery is tried first (the user can choose it, in the section vizier of
+    ~/.astropy/config/astroquery.cfg), then the fastest mirror, that astroquery finds if it can (0.4.12 and later), and then
+    the mirrors that the CDS lists.
     """
     options = dict(columns=['**'], row_limit=-1)
     if vizier_server is not None:
-        return vizier.Vizier(vizier_server=vizier_server, **options)
+        return [(vizier_server, lambda: vizier.Vizier(vizier_server=vizier_server, **options))]
+
     configured = vizier.Vizier(**options)
-    if _server_answers(configured.VIZIER_SERVER):
-        return configured
+
+    def a_mirror(server):
+        return lambda: vizier.Vizier(vizier_server=server, **options) if _server_answers(server) else None
+
+    attempts = [(configured.VIZIER_SERVER, lambda: configured if _server_answers(configured.VIZIER_SERVER) else None)]
     if _astroquery_finds_a_mirror():
-        return vizier.Vizier(find_mirror=True, **options)
-    for server in _VIZIER_MIRRORS:
-        if server != configured.VIZIER_SERVER and _server_answers(server):
-            return vizier.Vizier(vizier_server=server, **options)
-    return configured  # none answers: the query will say it
+        attempts.append(("the fastest mirror that astroquery finds", lambda: vizier.Vizier(find_mirror=True, **options)))
+    attempts += [(server, a_mirror(server)) for server in _VIZIER_MIRRORS if server != configured.VIZIER_SERVER]
+    return attempts
 
 
-def _vizier_failure(server: Optional[str], error: Exception) -> RuntimeError:
-    where = f"at {server}" if server else "(no mirror could be chosen)"
+def _vizier_failure(failures) -> RuntimeError:
+    asked = "\n".join(f"  {label}: {reason if isinstance(reason, str) else f'{type(reason).__name__}: {reason}'}"
+                      for label, reason in failures)
     return RuntimeError(
         f"The 3D extinction map of Marshall et al. (2006), the catalogue {_MARSHALL_CATALOGUE} of VizieR, could not be "
-        f"got from VizieR {where}: {type(error).__name__}: {error}\n"
+        f"got from VizieR, where it was asked of:\n{asked}\n"
         f"Another mirror of VizieR can be chosen for the run, with the keyword "
         f"e_params={{'vizier_server': 'vizier.cfa.harvard.edu'}} of Ananke, or for good on the machine, with the line "
         f"vizier_server = vizier.cfa.harvard.edu in the section [vizier] of the file ~/.astropy/config/astroquery.cfg "
         f"(how to configure astroquery: https://docs.astropy.org/projects/astroquery/en/latest/configuration.html). "
         f"The mirrors are listed, with the state of the servers of the CDS, on https://vizier.cds.unistra.fr")
+
+
+def _marshall_catalogs(vizier_server: Optional[str] = None):
+    """
+    Ask the servers of ``_vizier_attempts`` in turn for the catalogue of the map, and return ``(server, catalogs)`` of the
+    first that gives it. A server that does not answer, or answers with an error (the servers of the CDS can answer
+    that the service is not found), or does not have the catalogue, is left for the next one, and what each said is kept for
+    the error that is raised when none gives it.
+    """
+    failures = []
+    try:
+        attempts = _vizier_attempts(vizier_server)
+    except Exception as error:
+        raise _vizier_failure([("VizieR as astroquery makes it", error)]) from error
+    asked = set()
+    for label, make in attempts:
+        service = None
+        try:
+            service = make()
+            if service is None:
+                failures.append((label, "no answer to a request within 3 seconds"))
+                continue
+            if service.VIZIER_SERVER in asked:  # (the mirror that astroquery found is one that was asked already)
+                continue
+            asked.add(service.VIZIER_SERVER)
+            catalogs = service.get_catalogs(_MARSHALL_CATALOGUE)
+            if len(catalogs) == 0:
+                raise LookupError("the catalogue is not in this mirror")
+            return service.VIZIER_SERVER, catalogs
+        except Exception as error:
+            failures.append((getattr(service, 'VIZIER_SERVER', label), error))
+    last = next((reason for _, reason in reversed(failures) if isinstance(reason, Exception)), None)
+    raise _vizier_failure(failures) from last
 
 
 @cache
@@ -138,18 +176,10 @@ def marshall2006(vizier_server: Optional[str] = None) -> table.Table:
     distance bin of each sightline: its galactic longitude GLON (within [-180, 180) degrees) and latitude GLAT,
     the distance r of the bin, the extinction ext (converted from Ks to V band), the heliocentric galactic
     cartesian coordinates x, y, z of the bin, and the identifier sightline of its sightline (the row of the
-    catalogue it comes from). It is got from the VizieR mirror vizier_server, or, by default, from the one that
-    astroquery is configured to use, or from one that answers if that does not.
+    catalogue it comes from). It is got from the VizieR mirror vizier_server, or, by default, from the server that
+    astroquery is configured to use, and if that cannot give it from a mirror that can.
     """
-    server = vizier_server
-    try:
-        v = _vizier(vizier_server)
-        server = v.VIZIER_SERVER
-        catalogs = v.get_catalogs(_MARSHALL_CATALOGUE)
-        if len(catalogs) == 0:
-            raise LookupError(f"the catalogue is not in the mirror {server}")
-    except Exception as error:
-        raise _vizier_failure(server, error) from error
+    _, catalogs = _marshall_catalogs(vizier_server)
     marshall2006 = table.QTable(catalogs[0])
     # identify each sightline by its row in the catalogue
     marshall2006['sightline'] = np.arange(len(marshall2006))

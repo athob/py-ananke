@@ -15,9 +15,12 @@
 #
 """
 Tests of how the map of Marshall et al. chooses the VizieR server that it is got from, and of what a user is told when it
-cannot be got: the server that is asked for is used as it is, otherwise the one that astroquery is configured to use if it
-answers, and if it does not the fastest mirror, with an astroquery that can find it, or the first that answers of the mirrors
-that the CDS lists. No network is used: the servers and their answers are made up.
+cannot be got. The server that is asked for is the only one that is asked. Otherwise the servers are asked in turn until one
+gives the map: the one that astroquery is configured to use, the fastest mirror (with an astroquery that can find it), and the
+mirrors that the CDS lists. Only the query says that a server can give the map: a server that is down can answer a request with
+a 404, as those of the CDS did, so that a server that answers is no sign that it works, and the head request that is made to
+every server is only there not to wait for those that do not answer at all. No network is used: the servers, what they answer
+and what their queries give are made up.
 """
 import socket
 import urllib.error
@@ -32,36 +35,47 @@ CONFIGURED = "configured.example.org"
 MIRRORS = extinction._VIZIER_MIRRORS
 
 
+class HTTPError(Exception):
+    """What a query of astroquery raises when the server answers with an error (that of requests)."""
+
+
 class FakeVizier:
     """The service of VizieR as astroquery makes it: it has the server that it asks, the one of the configuration unless it
-    is given one, or the fastest when it is asked to find a mirror."""
-    instances = []
+    is given one, or the fastest when it is asked to find a mirror. What its query gives depends on its server."""
+    instances, asked = [], []
     fastest = "fastest.example.org"
     configured = CONFIGURED
-    failure = None
-    catalogs = None
+    failures = {}                                                    # the error that the query of a server raises
+    find_mirror_failure = None                                       # the error that finding a mirror raises
+    catalogs = {}                                                    # what the query of a server gives (a table if not here)
 
     def __init__(self, **keywords):
         self.keywords = keywords
         self.VIZIER_SERVER = keywords.get("vizier_server", FakeVizier.configured)
         if keywords.get("find_mirror"):
+            if FakeVizier.find_mirror_failure is not None:
+                raise FakeVizier.find_mirror_failure
             self.VIZIER_SERVER = FakeVizier.fastest
         FakeVizier.instances.append(self)
 
     def get_catalogs(self, name):
-        if FakeVizier.failure is not None:
-            raise FakeVizier.failure
-        return FakeVizier.catalogs if FakeVizier.catalogs is not None else ["a table"]
+        FakeVizier.asked.append(self.VIZIER_SERVER)
+        if self.VIZIER_SERVER in FakeVizier.failures:
+            raise FakeVizier.failures[self.VIZIER_SERVER]
+        return FakeVizier.catalogs.get(self.VIZIER_SERVER, ["a table"])
 
 
 @pytest.fixture
 def servers(monkeypatch):
-    """VizieR made up: which servers answer is a set that a test changes, and whether astroquery can find a mirror."""
-    FakeVizier.instances, FakeVizier.failure, FakeVizier.catalogs = [], None, None
-    state = SimpleNamespace(answering={CONFIGURED, *MIRRORS}, finds_a_mirror=True, asked=[])
+    """VizieR made up: which servers answer a head request is a set that a test changes, and whether astroquery can find a
+    mirror; what the servers are asked, and what they are asked about, is kept."""
+    FakeVizier.instances, FakeVizier.asked = [], []
+    FakeVizier.failures, FakeVizier.catalogs, FakeVizier.find_mirror_failure = {}, {}, None
+    FakeVizier.fastest, FakeVizier.configured = "fastest.example.org", CONFIGURED
+    state = SimpleNamespace(answering={CONFIGURED, FakeVizier.fastest, *MIRRORS}, finds_a_mirror=True, probed=[])
 
     def answers(server, timeout=3.0):
-        state.asked.append(server)
+        state.probed.append(server)
         return server in state.answering
 
     monkeypatch.setattr(extinction.vizier, "Vizier", FakeVizier)
@@ -72,57 +86,103 @@ def servers(monkeypatch):
     marshall2006.cache_clear()
 
 
-def chosen(vizier_server=None):
-    """The server that the VizieR chosen asks, and how it was made."""
-    service = extinction._vizier(vizier_server)
-    return service.VIZIER_SERVER, service.keywords
+def got(vizier_server=None):
+    """The server that gave the catalogue."""
+    return extinction._marshall_catalogs(vizier_server)[0]
 
 
 # -- the choice of the server -------------------------------------------------------------------------------------
 
-def test_the_server_that_is_asked_for_is_used_as_it_is_without_asking_whether_it_answers(servers):
+def test_the_server_that_is_asked_for_is_the_only_one_that_is_asked_and_it_is_not_probed(servers):
     servers.answering = set()
-    assert chosen("mirror.example.org") == ("mirror.example.org", {"columns": ["**"], "row_limit": -1,
-                                                                    "vizier_server": "mirror.example.org"})
-    assert servers.asked == []
+    assert got("mirror.example.org") == "mirror.example.org"
+    assert servers.probed == [] and FakeVizier.asked == ["mirror.example.org"]
+    assert FakeVizier.instances[0].keywords == {"columns": ["**"], "row_limit": -1, "vizier_server": "mirror.example.org"}
 
 
-def test_the_server_of_the_configuration_of_astroquery_is_used_when_it_answers_even_if_a_mirror_could_be_found(servers):
-    server, keywords = chosen()
-    assert server == CONFIGURED and keywords == {"columns": ["**"], "row_limit": -1}         # (no server, no mirror to find)
-    assert servers.asked == [CONFIGURED]
+def test_a_server_that_is_asked_for_and_cannot_give_the_map_is_not_replaced_by_another(servers):
+    FakeVizier.failures["mirror.example.org"] = HTTPError("404 Client Error")
+    with pytest.raises(RuntimeError, match="mirror.example.org: HTTPError: 404 Client Error"):
+        got("mirror.example.org")
+    assert FakeVizier.asked == ["mirror.example.org"]
 
 
-def test_when_the_configured_server_does_not_answer_the_fastest_mirror_is_found_if_astroquery_can_find_it(servers):
-    servers.answering = set(MIRRORS)
-    server, keywords = chosen()
-    assert server == FakeVizier.fastest and keywords["find_mirror"] is True and "vizier_server" not in keywords
+def test_the_server_of_the_configuration_of_astroquery_is_asked_first_and_alone_when_it_gives_the_map(servers):
+    assert got() == CONFIGURED
+    assert servers.probed == [CONFIGURED] and FakeVizier.asked == [CONFIGURED]
+    assert len(FakeVizier.instances) == 1 and "find_mirror" not in FakeVizier.instances[0].keywords
+    assert FakeVizier.instances[0].keywords == {"columns": ["**"], "row_limit": -1}
 
 
-def test_when_astroquery_cannot_find_a_mirror_the_first_that_answers_of_the_mirrors_of_the_cds_is_used(servers):
+@pytest.mark.parametrize("finds_a_mirror, expected", [(True, "fastest.example.org"), (False, MIRRORS[0])])
+def test_a_server_that_answers_a_head_request_and_fails_the_query_is_left_for_the_next_as_those_of_the_cds_did(
+        servers, finds_a_mirror, expected):
+    # the servers of Strasbourg answered a request, and a query with: 404 Client Error: Not Found for url: .../viz-bin/votable
+    servers.finds_a_mirror = finds_a_mirror
+    FakeVizier.failures[CONFIGURED] = HTTPError("404 Client Error: Not Found for url: https://x.org/viz-bin/votable")
+    assert got() == expected
+    assert FakeVizier.asked == [CONFIGURED, expected]
+
+
+def test_the_mirror_that_astroquery_finds_is_not_asked_again_when_it_is_the_server_that_failed(servers):
+    FakeVizier.fastest = CONFIGURED                                         # (the fastest to answer is the one that is down)
+    FakeVizier.failures[CONFIGURED] = HTTPError("404 Client Error")
+    assert got() == MIRRORS[0]
+    assert FakeVizier.asked == [CONFIGURED, MIRRORS[0]]
+
+
+def test_the_servers_that_do_not_answer_a_head_request_are_not_asked_for_the_map(servers):
+    servers.finds_a_mirror, servers.answering = False, {MIRRORS[1]}
+    assert got() == MIRRORS[1]
+    assert servers.probed == [CONFIGURED, MIRRORS[0], MIRRORS[1]] and FakeVizier.asked == [MIRRORS[1]]
+
+
+def test_a_server_that_does_not_have_the_catalogue_is_left_for_the_next(servers):
     servers.finds_a_mirror = False
-    servers.answering = {MIRRORS[1], MIRRORS[3]}                                               # (not the first, nor the third)
-    server, keywords = chosen()
-    assert server == MIRRORS[1] and keywords["vizier_server"] == MIRRORS[1] and "find_mirror" not in keywords
-    assert servers.asked == [CONFIGURED, MIRRORS[0], MIRRORS[1]]                  # (it stops at the one that answers)
+    FakeVizier.catalogs[CONFIGURED], FakeVizier.catalogs[MIRRORS[0]] = [], []
+    assert got() == MIRRORS[1] and FakeVizier.asked == [CONFIGURED, MIRRORS[0], MIRRORS[1]]
 
 
-def test_the_mirrors_are_asked_in_the_order_of_the_cds_and_the_configured_server_is_not_asked_twice(servers, monkeypatch):
-    servers.finds_a_mirror, servers.answering = False, {MIRRORS[-1]}
-    monkeypatch.setattr(FakeVizier, "configured", MIRRORS[0])                                   # (it is one of the mirrors)
-    assert chosen()[0] == MIRRORS[-1]
-    assert servers.asked == list(MIRRORS)                                                      # (once each, in the order)
+def test_whatever_a_server_fails_with_the_next_is_asked(servers):
+    servers.finds_a_mirror = False
+    FakeVizier.failures[CONFIGURED] = TimeoutError("timed out")
+    FakeVizier.failures[MIRRORS[0]] = HTTPError("503 Server Error")
+    FakeVizier.failures[MIRRORS[1]] = ConnectionError("Network is unreachable")
+    assert got() == MIRRORS[2] and FakeVizier.asked == [CONFIGURED, MIRRORS[0], MIRRORS[1], MIRRORS[2]]
 
 
-def test_when_no_server_answers_the_configured_one_is_given_and_the_query_says_what_went_wrong(servers):
-    servers.finds_a_mirror, servers.answering = False, set()
-    server, keywords = chosen()
-    assert server == CONFIGURED and keywords == {"columns": ["**"], "row_limit": -1}
-    assert servers.asked == [CONFIGURED, *MIRRORS]
+def test_the_mirrors_are_asked_in_the_order_of_the_cds_and_the_configured_one_is_not_asked_twice(servers, monkeypatch):
+    servers.finds_a_mirror = False
+    monkeypatch.setattr(FakeVizier, "configured", MIRRORS[0])                      # (it is one of the mirrors)
+    for server in MIRRORS[:-1]:
+        FakeVizier.failures[server] = HTTPError("404 Client Error")
+    assert got() == MIRRORS[-1]
+    assert FakeVizier.asked == list(MIRRORS) and servers.probed == list(MIRRORS)    # (once each, in the order)
+
+
+def test_a_mirror_that_astroquery_cannot_find_is_left_for_the_mirrors_of_the_cds(servers):
+    FakeVizier.failures[CONFIGURED] = HTTPError("404 Client Error")
+    FakeVizier.find_mirror_failure = ConnectionError("no mirror answers")
+    assert got() == MIRRORS[0] and FakeVizier.asked == [CONFIGURED, MIRRORS[0]]
+
+
+def test_the_error_names_the_attempt_of_a_mirror_that_astroquery_could_not_find_and_not_the_server_before_it(servers):
+    servers.answering = {CONFIGURED}
+    FakeVizier.failures[CONFIGURED] = HTTPError("404 Client Error")
+    FakeVizier.find_mirror_failure = ConnectionError("no mirror answers")
+    with pytest.raises(RuntimeError) as raised:
+        got()
+    message = str(raised.value)
+    assert f"  {CONFIGURED}: HTTPError: 404 Client Error\n" in message
+    assert "  the fastest mirror that astroquery finds: ConnectionError: no mirror answers\n" in message
+    assert message.count(f"  {CONFIGURED}:") == 1
 
 
 def test_the_catalogue_is_asked_with_all_its_columns_and_all_its_rows(servers):
-    assert chosen()[1]["columns"] == ["**"] and chosen("x.example.org")[1]["row_limit"] == -1
+    got()
+    assert FakeVizier.instances[0].keywords["columns"] == ["**"] and FakeVizier.instances[0].keywords["row_limit"] == -1
+    got("x.example.org")
+    assert FakeVizier.instances[-1].keywords["columns"] == ["**"] and FakeVizier.instances[-1].keywords["row_limit"] == -1
 
 
 # -- whether a server answers -------------------------------------------------------------------------------------
@@ -157,15 +217,11 @@ def test_a_server_that_answers_is_asked_with_a_head_request_for_the_votable_serv
     assert timeout == 2.5 and web.outcome.closed
 
 
-def test_a_server_that_answers_with_an_error_of_the_request_is_there(web):
-    web.outcome = urllib.error.HTTPError("https://x/viz-bin/votable", 405, "Method Not Allowed", {}, None)
+@pytest.mark.parametrize("code", [400, 404, 405, 500, 503])
+def test_a_server_that_answers_with_any_error_answers_which_does_not_say_that_it_works(web, code):
+    # a 404 is what the servers of the CDS answered while they were down: only the query can say that a server works
+    web.outcome = urllib.error.HTTPError("https://x/viz-bin/votable", code, "an error", {}, None)
     assert extinction._server_answers("mirror.example.org") is True
-
-
-@pytest.mark.parametrize("code", [500, 502, 503, 504])
-def test_a_server_that_answers_with_an_error_of_the_server_is_not_usable(web, code):
-    web.outcome = urllib.error.HTTPError("https://x/viz-bin/votable", code, "Server Error", {}, None)
-    assert extinction._server_answers("mirror.example.org") is False
 
 
 @pytest.mark.parametrize("failure", [urllib.error.URLError("Network is unreachable"), socket.timeout("timed out"),
@@ -183,54 +239,66 @@ def test_the_time_to_answer_is_a_few_seconds_by_default_and_not_the_minute_of_as
 
 # -- what is said when the map cannot be got ---------------------------------------------------------------------
 
-def test_when_the_map_cannot_be_got_the_error_says_where_it_was_asked_why_and_how_to_choose_another_server(servers):
-    FakeVizier.failure = ConnectionError("Network is unreachable")
+def test_when_no_server_gives_the_map_the_error_says_what_each_was_asked_and_how_to_choose_another(servers):
+    servers.answering = {CONFIGURED, MIRRORS[1]}
+    FakeVizier.failures[CONFIGURED] = HTTPError("404 Client Error: Not Found")
+    FakeVizier.failures[MIRRORS[1]] = ConnectionError("Network is unreachable")
+    servers.finds_a_mirror = False
     with pytest.raises(RuntimeError) as raised:
         marshall2006()
     message = str(raised.value)
-    assert f"at {CONFIGURED}" in message and "J/A+A/453/635" in message
-    assert "ConnectionError: Network is unreachable" in message
+    assert "J/A+A/453/635" in message
+    assert f"  {CONFIGURED}: HTTPError: 404 Client Error: Not Found" in message
+    assert f"  {MIRRORS[1]}: ConnectionError: Network is unreachable" in message
+    assert f"  {MIRRORS[0]}: no answer to a request within 3 seconds" in message
     assert "e_params={'vizier_server': 'vizier.cfa.harvard.edu'}" in message
     assert "vizier_server = vizier.cfa.harvard.edu" in message and "[vizier]" in message
     assert "~/.astropy/config/astroquery.cfg" in message
     assert "https://docs.astropy.org/projects/astroquery/en/latest/configuration.html" in message
     assert "https://vizier.cds.unistra.fr" in message
-    assert isinstance(raised.value.__cause__, ConnectionError)                                 # (the cause is kept)
+    assert isinstance(raised.value.__cause__, ConnectionError)                      # (the last error is the cause)
 
 
 def test_the_error_names_the_server_that_was_asked_for(servers):
-    FakeVizier.failure = TimeoutError("timed out")
-    with pytest.raises(RuntimeError, match="at mirror.example.org: TimeoutError: timed out"):
+    FakeVizier.failures["mirror.example.org"] = TimeoutError("timed out")
+    with pytest.raises(RuntimeError, match="mirror.example.org: TimeoutError: timed out"):
         marshall2006("mirror.example.org")
 
 
-def test_the_error_names_the_mirror_that_was_found(servers):
-    servers.answering = set(MIRRORS)
-    FakeVizier.failure = TimeoutError("timed out")
-    with pytest.raises(RuntimeError, match=f"at {FakeVizier.fastest}"):
-        marshall2006()
+def test_the_error_names_the_mirror_that_astroquery_found_and_not_the_name_of_the_attempt(servers):
+    servers.answering = {FakeVizier.fastest}
+    FakeVizier.failures[FakeVizier.fastest] = TimeoutError("timed out")
+    with pytest.raises(RuntimeError) as raised:
+        got()
+    assert f"  {FakeVizier.fastest}: TimeoutError: timed out" in str(raised.value)
 
 
-def test_a_catalogue_that_the_mirror_does_not_have_is_an_error_that_says_so(servers):
-    FakeVizier.catalogs = []
-    with pytest.raises(RuntimeError, match="LookupError: the catalogue is not in the mirror configured.example.org"):
-        marshall2006()
+def test_a_catalogue_that_no_mirror_has_is_an_error_that_says_so(servers):
+    servers.finds_a_mirror = False
+    for server in (CONFIGURED, *MIRRORS):
+        FakeVizier.catalogs[server] = []
+    with pytest.raises(RuntimeError, match="LookupError: the catalogue is not in this mirror") as raised:
+        got()
+    assert isinstance(raised.value.__cause__, LookupError)
 
 
-def test_when_no_mirror_can_be_chosen_the_error_says_so(servers, monkeypatch):
-    def refuse(vizier_server=None):
-        raise ConnectionError("no mirror answers")
-    monkeypatch.setattr(extinction, "_vizier", refuse)
-    with pytest.raises(RuntimeError, match=r"\(no mirror could be chosen\): ConnectionError: no mirror answers"):
-        marshall2006()
+def test_a_vizier_that_astroquery_cannot_make_is_an_error_that_says_so(servers, monkeypatch):
+    def refuse(**keywords):
+        raise TypeError("unexpected keyword")
+    monkeypatch.setattr(extinction.vizier, "Vizier", refuse)
+    with pytest.raises(RuntimeError, match=r"VizieR as astroquery makes it: TypeError: unexpected keyword") as raised:
+        got()
+    assert isinstance(raised.value.__cause__, TypeError)
 
 
 def test_an_error_is_not_kept_and_the_map_is_asked_again_the_next_time(servers):
-    FakeVizier.failure = ConnectionError("down")
+    servers.finds_a_mirror = False
+    for server in (CONFIGURED, *MIRRORS):
+        FakeVizier.failures[server] = ConnectionError("down")
     for _ in range(2):
         with pytest.raises(RuntimeError):
             marshall2006()
-    assert len(FakeVizier.instances) == 2
+    assert FakeVizier.asked.count(CONFIGURED) == 2
 
 
 def test_the_extinction_driver_gives_the_server_that_it_is_given_to_the_map(monkeypatch):
@@ -247,11 +315,12 @@ def test_the_extinction_driver_gives_the_server_that_it_is_given_to_the_map(monk
     assert asked == [("mirror.example.org",), ()]
 
 
-def test_the_documentation_of_the_extinction_says_how_to_choose_the_server_of_the_map():
+def test_the_documentation_of_the_extinction_says_how_the_server_of_the_map_is_chosen():
     from ..ananke.ExtinctionDriver import ExtinctionDriver
-    documentation = ExtinctionDriver.__init__.__doc__
+    documentation = " ".join(ExtinctionDriver.__init__.__doc__.split())
     assert "vizier_server : str" in documentation and "~/.astropy/config/astroquery.cfg" in documentation
     assert "https://vizier.cds.unistra.fr" in documentation and "0.4.12" in documentation
+    assert "the only one that is asked" in documentation and "cannot give the map" in documentation
 
 
 if __name__ == '__main__':

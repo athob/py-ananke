@@ -292,13 +292,15 @@ here only as far as they reach py-ananke, under the version that pins them.
   says that the universal law is used, which the documentation did not say: it said that
   extinction was filled with not-a-number.
 - The map of Marshall et al. is no longer got from a server that is written in the code
-  (`vizier.cfa.harvard.edu`): it is got from the server that astroquery is configured to
-  use, which can be chosen in the section `[vizier]` of `~/.astropy/config/astroquery.cfg`,
-  if it answers a request within three seconds, and if it does not from the fastest mirror,
-  with an astroquery that can find it (0.4.12 and later), or else from the first that
-  answers of those that the CDS lists, so that the map can be got while the servers of
-  Strasbourg are down. When it cannot be got, the error says which server was asked and why,
-  and how to choose another, with the documentation. No requirement on astroquery changes.
+  (`vizier.cfa.harvard.edu`): the servers are asked in turn until one gives the map, the
+  server that astroquery is configured to use, which can be chosen in the section `[vizier]`
+  of `~/.astropy/config/astroquery.cfg`, then the fastest mirror, with an astroquery that
+  can find it (0.4.12 and later), then the mirrors that the CDS lists, leaving out those
+  that do not respond to a request within three seconds, so that the map can be got while
+  the servers of Strasbourg are down, and a server that responds with an error, as they did,
+  is not the end of it. When it cannot be got, the error says what each server was asked and
+  why, and how to choose another, with the documentation. No requirement on astroquery
+  changes.
 - The age windows of the kernels are built from bins, with the edges as what a window is
   made around: the window of a bin is the profile of its `kind` placed on the node of the
   bin and scaled so that the profile is 1/2 at the two edges of the bin, so that the edges
