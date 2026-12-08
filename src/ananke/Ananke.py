@@ -638,11 +638,6 @@ class Ananke:
         return self._kernelsdriver_proxy.kernels
 
     @property
-    def _output(self):
-        warn('This property will be deprecated, please use instead property _galaxia_output', DeprecationWarning, stacklevel=2)
-        return self._galaxia_output
-
-    @property
     def _galaxia_output(self) -> Galaxia.Output:
         if self.__galaxia_output is None:
             raise RuntimeError("You must use the `run` method before accessing the catalogue")

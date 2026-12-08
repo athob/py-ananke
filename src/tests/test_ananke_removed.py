@@ -132,22 +132,13 @@ def test_the_new_keys_of_the_observer_are_accepted_without_a_warning_and_the_dic
     assert ananke.observer_position.tolist() == [1.0, 2.0, 3.0] and ananke.observer_velocity.tolist() == [4.0, 5.0, 6.0]
 
 
-# -- the properties galaxia_isochrones, that is gone, and _output, that is still deprecated ---------------------------
+# -- the property galaxia_isochrones -----------------------------------------------------------------------------
 
 def test_the_property_galaxia_isochrones_is_gone_and_galaxia_photosystems_is_what_replaces_it():
     ananke = make_ananke(rshell=[0, 400])
     with pytest.raises(AttributeError, match="galaxia_isochrones"):
         ananke.galaxia_isochrones
     assert not hasattr(Ananke, "galaxia_isochrones") and len(ananke.galaxia_photosystems) >= 1
-
-
-def test_the_output_is_the_output_of_galaxia_and_the_property_is_announced_as_deprecated():
-    ananke = make_ananke(rshell=[0, 400])
-    output = object()
-    ananke._Ananke__galaxia_output = output
-    caught, result = warnings_of(lambda: ananke._output)
-    assert len(deprecations(caught)) == 1 and "_galaxia_output" in deprecations(caught)[0]
-    assert result is output
 
 
 if __name__ == '__main__':

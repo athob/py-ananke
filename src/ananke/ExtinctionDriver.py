@@ -284,11 +284,6 @@ class ExtinctionDriver:
             return {mag: np.zeros(df.shape[0])*0. + coeff for mag, coeff in zip(photosystem.to_export_keys, universal_extinction_law(photosystem.effective_wavelengths))}
         return __return_nan_coeff_and_warn
 
-    @staticmethod
-    def __missing_default_extinction_coeff_for_isochrone(photosystem):
-        warn('This static method will be deprecated, please use instead static method __missing_default_extinction_coeff_for_photosystem', DeprecationWarning, stacklevel=2)
-        return ExtinctionDriver.__missing_default_extinction_coeff_for_photosystem(photosystem)
-
 
 if __name__ == '__main__':
     raise NotImplementedError()

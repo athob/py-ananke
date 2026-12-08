@@ -182,14 +182,6 @@ def test_a_photometric_system_without_coefficients_has_those_of_the_universal_la
     assert expected[0] == pytest.approx(1.0, abs=2e-3) and expected[1] == pytest.approx(0.0728, abs=1e-3)
 
 
-def test_the_function_for_the_system_without_coefficients_that_is_deprecated_is_the_same_with_a_warning():
-    system = FakePhotoSystem("fake/missing", ["g"], effective_wavelengths=units.Quantity([0.55], "micron"))
-    with pytest.warns(DeprecationWarning, match="will be deprecated"):
-        model = ExtinctionDriver._ExtinctionDriver__missing_default_extinction_coeff_for_isochrone(system)
-    with pytest.warns(UserWarning, match="fake/missing"):
-        assert model(catalogue(3))["g"] == pytest.approx(np.full(3, universal_extinction_law([0.55])[0]), abs=1e-12)
-
-
 # -- the check of the coefficients when the driver is made ----------------------------------------------
 
 def test_coefficients_for_all_the_bands_of_the_catalogue_and_no_other_are_accepted():

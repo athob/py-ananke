@@ -706,10 +706,6 @@ class KernelsDriver:
             f"'piecewise_constant', 'hat', 'gaussian', or a callable."  # TODO modularize?
         )
 
-    def _run_enbid(self):
-        warn('This method will be deprecated, please use instead method _compute_kernels', DeprecationWarning, stacklevel=2)
-        return self._compute_kernels()
-
     def __enbid_kernel_estimator(self, positions, velocities, masses, **kwargs):
         path = pathlib.Path(self.name)
         rho_pos = EnBiD.enbid(positions, mass=masses, name=path / POS_TAG, caching=self.caching, **kwargs)

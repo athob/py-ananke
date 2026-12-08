@@ -128,13 +128,6 @@ def test_the_kernels_can_be_set():
     assert driver.kernels is given and estimator.calls == []
 
 
-def test_the_deprecated_way_to_run_the_estimator_gives_the_kernels_with_a_warning():
-    driver, estimator = make_driver()
-    with pytest.warns(DeprecationWarning, match="will be deprecated"):
-        kernels = driver._run_enbid()
-    assert kernels.shape == (12, 2) and len(estimator.calls) == 1
-
-
 # -- the estimator, for the structures and the field ---------------------------------------------------------
 
 def test_the_estimator_is_given_the_particles_their_velocities_their_masses_the_number_of_neighbors_and_the_parameters():

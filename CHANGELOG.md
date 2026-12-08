@@ -279,6 +279,12 @@ here only as far as they reach py-ananke, under the version that pins them.
   them, and were given to those who did not.
 - The property `galaxia_isochrones` of `Ananke`, that was replaced by `galaxia_photosystems`
   and announced as deprecated since v0.2.0-beta.
+- The private property `Ananke._output`, the private static methods
+  `ErrorModelDriver.__missing_default_error_model_for_isochrone` and
+  `ExtinctionDriver.__missing_default_extinction_coeff_for_isochrone`, and the private
+  method `KernelsDriver._run_enbid`, that were aliases of `Ananke._galaxia_output`, of the
+  static methods for the photometric system, and of `KernelsDriver._compute_kernels`, and
+  announced as deprecated.
 
 ### Fixed
 

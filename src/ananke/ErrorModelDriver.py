@@ -188,11 +188,6 @@ class ErrorModelDriver:
             return {mag: np.zeros(df.shape[0]) for mag in photosystem.to_export_keys}
         return __return_zero_error_and_warn
 
-    @staticmethod
-    def __missing_default_error_model_for_isochrone(photosystem):
-        warn('This static method will be deprecated, please use instead static method __missing_default_error_model_for_photosystem', DeprecationWarning, stacklevel=2)
-        return ErrorModelDriver.__missing_default_error_model_for_photosystem(photosystem)
-
 
 if __name__ == '__main__':
     raise NotImplementedError()

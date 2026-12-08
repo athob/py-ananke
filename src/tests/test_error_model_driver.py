@@ -108,14 +108,6 @@ def test_a_photometric_system_without_an_error_model_has_errors_of_zero_for_all_
     assert set(errors) == {"g", "r"} and all(np.array_equal(value, np.zeros(4)) for value in errors.values())
 
 
-def test_the_function_for_the_system_without_an_error_model_that_is_deprecated_is_the_same_with_a_warning():
-    system = FakePhotoSystem("fake/missing", ["g"])
-    with pytest.warns(DeprecationWarning, match="will be deprecated"):
-        model = ErrorModelDriver._ErrorModelDriver__missing_default_error_model_for_isochrone(system)
-    with pytest.warns(UserWarning, match="fake/missing"):
-        assert np.array_equal(model(catalogue(3))["g"], np.zeros(3))
-
-
 # -- the check of the error model when the driver is made --------------------------------------------------
 
 def test_an_error_model_for_a_part_of_the_magnitudes_and_astrometrics_is_accepted():
