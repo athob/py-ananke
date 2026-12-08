@@ -149,12 +149,18 @@ def test_the_lines_of_a_description_are_indented_under_their_parameter():
     assert lines[position + 2].startswith(" ") and "over two lines." in lines[position + 2]
 
 
-@pytest.mark.xfail(raises=IndexError, reason=(
-    "a selection that leaves no parameter (a name that is not one, or all that are ignored) makes a docstring with nothing in "
-    "it, that is composed as an empty string, with no header to split at, so that what comes after the header, that the "
-    "helper takes, is not there"))
-def test_a_selection_that_leaves_no_parameter_gives_nothing_and_does_not_fail():
-    assert parameters(parameters=["nothing"]).strip() == ""
+EVERY_PARAMETER = ["alpha", "beta", "gamma, delta", "epsilon"]
+
+
+@pytest.mark.parametrize("keywords", [dict(parameters=["nothing"]), dict(parameters=[]), dict(ignore=EVERY_PARAMETER),
+                                      dict(parameters=["alpha"], ignore=["alpha"])],
+                         ids=["a name that is not a parameter", "no name", "all of them ignored", "asked for and ignored"])
+def test_a_selection_that_leaves_no_parameter_gives_nothing_and_does_not_fail(keywords):
+    assert parameters(**keywords) == ""
+
+
+def test_a_docstring_that_has_no_parameter_gives_nothing_and_does_not_fail():
+    assert utils.extract_parameters_from_docstring("Summary line of the function.\n\nNotes\n-----\nA note.\n") == ""
 
 
 # -- the notes --------------------------------------------------------------------------------------------
@@ -171,11 +177,8 @@ def test_the_header_of_the_notes_is_not_given():
     assert "Notes" not in result and not any(set(line) == {"-"} for line in result.splitlines() if line)
 
 
-@pytest.mark.xfail(raises=IndexError, reason=(
-    "a docstring without notes makes a docstring with nothing in it, that is composed as an empty string, with no header to "
-    "split at, so that what comes after the header, that the helper takes, is not there"))
 def test_a_docstring_without_notes_gives_no_notes_and_does_not_fail():
-    assert utils.extract_notes_from_docstring(NO_NOTES).strip() == ""
+    assert utils.extract_notes_from_docstring(NO_NOTES) == ""
 
 
 # -- the documentation that is built with them -----------------------------------------------------------------

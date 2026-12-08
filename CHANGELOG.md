@@ -364,6 +364,11 @@ here only as far as they reach py-ananke, under the version that pins them.
   returned by a function, is accepted as the type of the coefficients says, and is the same
   for all the stars: it was refused with an `AttributeError` as the code asked of whatever
   was not an array to be a column.
+- `extract_parameters_from_docstring` and `extract_notes_from_docstring` give an empty
+  string, and no longer fail with an `IndexError`, when there is nothing to extract (a
+  selection of parameters that leaves none, a docstring without notes): such a docstring is
+  composed without the header that they split at, which would have kept the package from
+  being imported with a version of Galaxia whose documentation left it nothing to take.
 
 ## [0.6.0] - 2026-08-10
 

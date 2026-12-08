@@ -43,6 +43,13 @@ RecordingDataFrame = Gutils.RecordingDataFrame
 PDOrVaexDF = Union[pd.DataFrame, vaex.DataFrame]
 
 
+def _remove_header(composed: str) -> str:
+    # the docstring that docstring_parser composes starts with the header of its section, that is taken off: a docstring with
+    # nothing in it (no parameter that is asked for, no notes) is composed as an empty string, that has no header
+    split = re.split("\n-*\n", composed, maxsplit=1)
+    return split[1] if len(split) > 1 else ''
+
+
 def extract_parameters_from_docstring(docstring: str, parameters: Optional[List[str]] = None, ignore: Optional[List[str]] = None) -> str:
     input_DS = DS_parser.parse(docstring)
     output_DS = DS_parser.Docstring()
@@ -50,7 +57,7 @@ def extract_parameters_from_docstring(docstring: str, parameters: Optional[List[
     output_DS.meta = [param
                       for param in input_DS.params
                       if (True if parameters is None else param.arg_name in parameters) and (True if ignore is None else param.arg_name not in ignore)]
-    temp_docstring = re.split("\n-*\n",DS_parser.compose(output_DS),maxsplit=1)[1]
+    temp_docstring = _remove_header(DS_parser.compose(output_DS))
     return '\n'.join([line if line[:1] in ['', ' '] else f"\n{line}" for line in temp_docstring.split('\n')])
 
 
@@ -59,7 +66,7 @@ def extract_notes_from_docstring(docstring: str) -> str:
     output_DS = DS_parser.Docstring()
     output_DS.style = input_DS.style
     output_DS.meta = [meta for meta in input_DS.meta if 'notes' in meta.args]
-    return re.split("\n-*\n",DS_parser.compose(output_DS),maxsplit=1)[1]
+    return _remove_header(DS_parser.compose(output_DS))
 
 
 class LinearNDInterpolatorNNExtrapolator:
