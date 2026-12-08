@@ -298,6 +298,37 @@ def test_the_age_window_of_a_structure_is_its_own_and_the_field_has_its_own():
     assert kernels[structure, 0] == pytest.approx([1.0, 1.5, 2.0], abs=1e-12) and kernels[~structure, 0].tolist() == [3.0] * 3
 
 
+def test_a_number_of_nodes_is_placed_at_quantiles_of_the_ages_of_the_group_that_it_is_for_and_its_weights_are_of_those_ages():
+    # the structure is not the first particles, and its ages are far from those of the field, so that nodes or weights that
+    # came from the ages of all the particles, or from the first of them, would give other kernels
+    ananke = make_ananke(n=6, ages=np.array([10.0, 10.5, 11.0, 0.0, 0.5, 1.0]))
+    structure = np.arange(6) >= 3
+    driver, estimator = make_driver(ananke, structures={"structure": {"mask": structure,
+                                                                      "age_window": {"nodes": 2, "kind": "hat"}}})
+    kernels = driver._compute_kernels()
+    assert len(estimator.calls) == 3                                      # two windows for the structure, one for the field
+    assert kernels[structure, 0] == pytest.approx([1.0, 1.5, 2.0], abs=1e-12)        # (the nodes are at 0 and 1)
+
+
+def test_a_number_of_edges_makes_the_bins_of_the_ages_of_the_group_that_it_is_for():
+    ages = np.array([10.0, 10.5, 11.0, 0.0, 1.0, 2.0, 3.0, 4.0])
+    structure = np.arange(8) >= 3
+    driver, estimator = make_driver(make_ananke(n=8, ages=ages), structures={"structure": {
+        "mask": structure, "age_window": {"edges": 2, "kind": "piecewise_constant", "scale": "log"}}})
+    kernels = driver._compute_kernels()
+    # 5 ages, with edges at 1/3 and 2/3 of them: 1.333 and 2.667, so the bins are [0, 1], [2] and [3, 4]
+    assert kernels[structure, 0].tolist() == [1.0, 1.0, 2.0, 3.0, 3.0] and len(estimator.calls) == 4
+
+
+def test_the_width_of_the_window_is_the_one_that_is_asked_for():
+    # a hat between the nodes at 0 and 1 with a width of 2 has the weights (2 - age) / 3 and (1 + age) / 3, of kernels 1 and 2
+    ananke = make_ananke(n=5, ages=AGES)
+    kernels = make_driver(ananke, field={"nodes": [0.0, 1.0], "kind": "hat", "width": 2.0})[0]._compute_kernels()
+    assert kernels[:, 0] == pytest.approx((4.0 + AGES) / 3.0, abs=1e-12)
+    narrow = make_driver(ananke, field={"nodes": [0.0, 1.0], "kind": "hat", "width": 0.2})[0]._compute_kernels()
+    assert not np.allclose(narrow[:, 0], kernels[:, 0])
+
+
 def test_without_ages_the_estimator_runs_once_for_each_group_whatever_the_age_windows():
     ananke = make_ananke(n=5, ages="none")
     driver, estimator = make_driver(ananke, field={"nodes": 7, "kind": "hat"})

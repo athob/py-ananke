@@ -294,6 +294,23 @@ here only as far as they reach py-ananke, under the version that pins them.
   answers of those that the CDS lists, so that the map can be got while the servers of
   Strasbourg are down. When it cannot be got, the error says which server was asked and why,
   and how to choose another, with the documentation. No requirement on astroquery changes.
+- The age windows of the kernels are built from bins, with the edges as what a window is
+  made around: the window of a bin is the profile of its `kind` placed on the node of the
+  bin and scaled so that the profile is 1/2 at the two edges of the bin, so that the edges
+  are where two windows hand over to each other, whatever the kind, with a `width` of 1. The
+  bins of `edges` have a node at the middle of each, as the documentation said and the code
+  did not do, and the bins of `nodes` have their edges at the middle of the nodes, which
+  gives the windows that they always gave. A piecewise constant window is exactly its bin,
+  `[ei, ei+1)`, for any edges. The weights of a particle are normalized, so that two windows
+  that meet at an edge are equal there, and 1/2 each where no other window reaches the edge,
+  and a bit less where one does: a hat does when a bin is more than twice as wide as its
+  neighbor, and a gaussian always does, a little. A callable `kind` is given a coordinate
+  that is 0 at the node and ±0.5 at the edges of the bin, which was ±0.5 at the middles
+  between nodes, and it should be 1/2 there. The structures and the field are given as
+  before.
+- A particle whose age is exactly an edge of a piecewise constant window is in the bin above
+  the edge, as `numpy.digitize` has it, where it went to the nearest node, and to the lower
+  one when both were as near.
 
 ### Removed
 
@@ -411,6 +428,16 @@ here only as far as they reach py-ananke, under the version that pins them.
   that has one, and with none it adds the not-a-number, which gives the same magnitudes or
   properties, that are not-a-number, as before. A partition of faint stars, whose radial
   velocity has no error, was an example.
+- The bins of `edges` were not the bins that were asked for when the edges were not as far
+  from one another: the node of each bin was solved from the relation that made each edge
+  the middle of two nodes, which does not have nodes that increase for all edges (for the
+  edges 1, 10 and 11, or for the quantiles of ages, in about one sample in twenty from 9
+  edges and more than one in three from 15 for ages that are uniform), so that a particle
+  was given, with no error, to the windows of other bins. The relation is gone, and with it
+  the need of an error.
+- The documentation of `field` said that it was the smooth component, and two places still
+  named a `catchall` that no longer exists: `field` is the age window of every particle that
+  no structure selects, whatever they are.
 
 ## [0.6.0] - 2026-08-10
 

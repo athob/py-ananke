@@ -1,0 +1,166 @@
+#!/usr/bin/env python
+#
+# Author: Adrien CR Thob
+# Copyright (C) 2026  Adrien CR Thob
+#
+# This file is part of the py-ananke project,
+# <https://github.com/athob/py-ananke>, which is licensed
+# under the GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later).
+#
+# The full copyright notice, including terms governing use, modification,
+# and redistribution, is contained in the files LICENSE and COPYRIGHT,
+# which can be found at the root of the source code distribution tree:
+# - LICENSE <https://github.com/athob/py-ananke/blob/main/LICENSE>
+# - COPYRIGHT <https://github.com/athob/py-ananke/blob/main/COPYRIGHT>
+#
+"""
+Contains the age windows of the kernels: the bins in which the ages of the particles of a structure, or of the field, are
+split, and the weight that a particle has in the window of each of them.
+
+Please note that this module is private.
+"""
+from dataclasses import dataclass
+from typing import Callable, Tuple, Union
+
+import numpy as np
+from numpy.typing import NDArray
+
+
+__all__ = ['AgeBins', 'window_profile']
+
+
+def window_profile(kind: Union[str, Callable], width: float) -> Tuple[float, Callable]:
+    """
+    Return ``(scale_multiplier, profile)`` for the requested kind of window.
+
+    ``profile(t)`` maps a dimensionless coordinate t to a weight, elementwise. The coordinate is 0 at the node of a window and
+    ±0.5 at the edges of its bin under ``width=1``, where every named kind is 1/2 (a piecewise constant window is 1 inside
+    ``-0.5 <= t < 0.5``, which is its bin up to its upper edge, and 0 outside). ``scale_multiplier`` rescales the window about
+    its node before ``t`` is formed, so that a single profile can be used at different widths.
+
+    ``kind`` may be one of the named profiles below, or a user-supplied callable ``profile(t)`` taking the same dimensionless
+    argument. To add a new named kind, add an entry here: nothing else has to change.
+    """
+    if callable(kind):
+        return width, kind
+    if kind == "piecewise_constant":
+        return width, lambda t: ((t >= -0.5) & (t < 0.5)).astype(float)
+    if kind == "hat":
+        return width, lambda t: np.maximum(0.0, 1.0 - np.abs(t))
+    if kind == "gaussian":
+        return width, lambda t: 2**(-4 * t * t)  # = np.exp(-4*np.ln(2) * t * t)
+    raise ValueError(
+        f"Unknown age_window['kind'] = {kind!r}; expected one of "
+        f"'piecewise_constant', 'hat', 'gaussian', or a callable."
+    )
+
+
+@dataclass(frozen=True, eq=False)
+class AgeBins:
+    """
+    K bins of age, and the K windows that give each age a weight for each of them.
+
+    The bins are what is given: ``edges`` are the K-1 edges between them, strictly increasing, and the first and the last bin
+    are open (they go to minus and to plus infinity). ``nodes`` are the K positions where the windows peak, one strictly inside
+    each bin. A window is the profile of a kind of window (see ``window_profile``) placed on its node and scaled on each side
+    so that the profile is 1/2 at the edge of the bin on that side: the edges are the half-maximum points of the windows, which
+    for a piecewise constant window means that it is 1 on the whole of its bin, and 0 outside. A bin that is open has no edge
+    on its open side: its window is symmetric, with on that side the scale that it has on the other.
+
+    The weights of an age are the profiles of all the windows at that age, divided by their sum so that they sum to 1. Where
+    the window of no other bin reaches an edge the two windows that meet there are 1/2 each; where one does they are still
+    equal to each other, and each is 1/2 of what is left.
+
+    Bins are made from the edges (``from_edges``: the node of a bin is the middle of its two edges) or from the nodes
+    (``from_nodes``: an edge is the middle of two consecutive nodes, which is what the windows of nodes always were).
+    """
+    edges: NDArray
+    nodes: NDArray
+
+    def __post_init__(self):
+        edges, nodes = np.array(self.edges, dtype=float), np.array(self.nodes, dtype=float)
+        if edges.ndim != 1 or nodes.ndim != 1:
+            raise ValueError(f"the edges and the nodes of the bins must be 1-D, got shapes {edges.shape} and {nodes.shape}")
+        if nodes.size < 1 or nodes.size != edges.size + 1:
+            raise ValueError(f"{nodes.size} nodes are the nodes of {nodes.size - 1} edges, not of {edges.size}")
+        if not (np.all(np.isfinite(edges)) and np.all(np.isfinite(nodes))):
+            raise ValueError("the edges and the nodes of the bins must be finite")
+        bounds = np.concatenate(([-np.inf], edges, [np.inf]))
+        if not np.all((bounds[:-1] < nodes) & (nodes < bounds[1:])):
+            raise ValueError("the edges must increase and each node must be strictly inside its bin, between the edges "
+                             "around it (nodes that are too close, to the precision of the numbers, cannot be told apart)")
+        edges.flags.writeable = nodes.flags.writeable = False
+        object.__setattr__(self, 'edges', edges)
+        object.__setattr__(self, 'nodes', nodes)
+
+    @classmethod
+    def from_edges(cls, edges) -> 'AgeBins':
+        """
+        The bins between consecutive ``edges`` (at least 2, strictly increasing), with the node of each bin at its middle. The
+        two bins that are open take the width of the bin next to them, to have a node: this is why one edge is not enough.
+        """
+        edges = np.asarray(edges, dtype=float)
+        if edges.ndim != 1 or edges.size < 2:
+            raise ValueError("at least 2 edges are needed to give the nodes of the bins: the two that are open have no width "
+                             "of their own")
+        nodes = np.concatenate(([edges[0] - 0.5 * (edges[1] - edges[0])],
+                                0.5 * (edges[:-1] + edges[1:]),
+                                [edges[-1] + 0.5 * (edges[-1] - edges[-2])]))
+        return cls(edges, nodes)
+
+    @classmethod
+    def from_nodes(cls, nodes) -> 'AgeBins':
+        """
+        The bins of the ``nodes`` (at least 1, strictly increasing), with the edge between two bins at the middle of their
+        nodes.
+        """
+        nodes = np.asarray(nodes, dtype=float)
+        if nodes.ndim != 1 or nodes.size < 1:
+            raise ValueError("at least 1 node is needed to give the bins")
+        return cls(0.5 * (nodes[:-1] + nodes[1:]), nodes)
+
+    @property
+    def size(self) -> int:
+        """The number of bins, and of windows."""
+        return self.nodes.size
+
+    def weights(self, ages, kind: Union[str, Callable] = "piecewise_constant", width: float = 1.0) -> NDArray:
+        """
+        The weight of each age for the window of each bin, a ``(len(ages), size)`` array of weights that are not negative and
+        sum to 1 for an age. ``kind`` and ``width`` are those of ``window_profile``: with a ``width`` of 1 the profile is
+        1/2 at the edges of the bins, and a width that is smaller or larger makes the windows narrower or wider about their
+        nodes. The ages need not be sorted. An age that no window reaches (the windows that are not wide enough, or whose
+        profile has a compact support, may leave some) has all its weight in the window of the nearest node.
+        """
+        ages = np.asarray(ages, dtype=float)
+        if self.size == 1:
+            return np.ones((ages.size, 1), dtype=float)
+
+        scale_multiplier, profile = window_profile(kind, width)
+
+        # the distance from each node to the edge of its bin on its right and on its left, that the open bins have of their
+        # only side on both
+        to_right = np.append(self.edges - self.nodes[:-1], self.nodes[-1] - self.edges[-1])
+        to_left = np.insert(self.nodes[1:] - self.edges, 0, self.edges[0] - self.nodes[0])
+
+        # the profile is at 1/2 at half of the scale: the scale of a side is twice the distance to its edge
+        diff = ages[:, None] - self.nodes[None, :]
+        scale = 2.0 * np.where(diff < 0.0, to_left[None, :], to_right[None, :])
+        W: NDArray = profile(diff / (scale_multiplier * scale))
+
+        row_sum = W.sum(axis=1, keepdims=True)
+        nonzero = row_sum[:, 0] > 0.0
+        W[nonzero] /= row_sum[nonzero]
+
+        empty = ~nonzero
+        if empty.any():
+            idx = np.flatnonzero(empty)
+            nearest = np.argmin(np.abs(ages[idx, None] - self.nodes[None, :]), axis=1)
+            W[idx] = 0.0
+            W[idx, nearest] = 1.0
+
+        return W
+
+
+if __name__ == '__main__':
+    raise NotImplementedError()

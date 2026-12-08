@@ -28,6 +28,7 @@ import numpy as np
 import enbid_ananke as EnBiD
 
 from . import utils
+from ._age_windows import AgeBins
 from ._constants import *
 
 if TYPE_CHECKING:
@@ -85,42 +86,70 @@ class KernelsDriver:
                     Age-window configuration applied to this structure's
                     particles. If None, the structure is processed in a
                     single estimator run (no age conditioning). If a
-                    dict, the following keys are recognised; any missing
-                    key takes its default:
+                    dict, the ages of the particles are split in bins, each
+                    bin has a window that gives every particle a weight
+                    (the weights of a particle sum to 1), and the kernels of
+                    the particles are estimated once for each window, from
+                    the masses of the particles multiplied by their weights,
+                    a particle getting the average of its kernels weighted
+                    the same way. The bins are given by their edges or by
+                    their nodes, the points where their windows peak. The
+                    following keys are recognised; any missing key takes its
+                    default:
 
                     'nodes' : int or 1-D sequence of float, default 1
-                        Either the number of age nodes to place at
-                        quantiles of the structure's age distribution,
-                        or an explicit sequence of node locations. The
-                        number of distinct nodes equals the number of
-                        estimator runs on this structure. Mutually
-                        exclusive with 'edges'.
+                        The nodes of the bins: either their number, placed
+                        at quantiles of the structure's age distribution
+                        from its first to its last age (1 is the median),
+                        or an explicit sequence of positions. The edge
+                        between two consecutive bins is at the middle of
+                        their two nodes. The number of distinct nodes
+                        equals the number of estimator runs on this
+                        structure. Mutually exclusive with 'edges'.
 
                     'edges' : int or 1-D sequence of float, optional
-                        Alternative specification of node positions via
-                        the edges between them. An int K places K edges
-                        at equal-count quantiles, partitioning the
-                        population into K+1 bins. A sequence gives
-                        explicit edge positions; boundary values
-                        (0 / +inf in 'linear', -inf / +inf in 'log')
-                        are treated as implicit domain boundaries and
-                        may be omitted or supplied indifferently. With
-                        N internal edges, N+1 nodes are reconstructed
-                        as the midpoints of consecutive edges. Mutually
+                        The edges between the bins, the most direct way to
+                        ask for the bins that are wanted. An int K places K
+                        edges at equal-count quantiles, partitioning the
+                        population into K+1 bins (quantiles that collide
+                        make an edge once). A sequence gives explicit,
+                        strictly increasing edge positions; boundary values
+                        (0 / +inf in 'linear', -inf / +inf in 'log') are
+                        treated as implicit domain boundaries and may be
+                        omitted or supplied indifferently, and at least 2
+                        edges must remain. With N edges there are N+1 bins:
+                        the first is up to the first edge and the last from
+                        the last edge, and the node of each bin is the
+                        middle of its two edges (the first and the last bin
+                        take the width of the bin next to them). Mutually
                         exclusive with 'nodes'.
 
                     'kind' : str or callable, default 'piecewise_constant'
-                        Window shape for the age partition of unity.
-                        One of 'piecewise_constant' (reproduces hard
-                        binning, each particle covered by exactly 1
-                        window), 'hat' (linear B-spline, each particle
-                        covered by at most 2 windows), or 'gaussian'
-                        (normalized-Gaussian partition, each particle
-                        covered by all windows). Alternatively, a
-                        callable ``profile(t)`` mapping a dimensionless
-                        coordinate t (0 at a node, ±1 at the adjacent
-                        node under ``width=1``) to an unnormalized
-                        weight; rows are normalized by the driver.
+                        Shape of the windows. The window of a bin is the
+                        profile of its kind placed on the node of the bin
+                        and scaled so that the profile is 1/2 at the two
+                        edges of the bin: the edges are where two windows
+                        hand over to each other. One of
+                        'piecewise_constant' (hard binning: 1 on the whole
+                        bin and 0 outside, each particle in exactly 1
+                        window), 'hat' (linear: 1 at the node, 1/2 at the
+                        edges, 0 as far beyond an edge as the edge is from
+                        the node, so that bins of a similar width have each
+                        particle covered by at most 2 windows), or
+                        'gaussian' (normalized Gaussian whose full width at
+                        half maximum is the bin, each particle covered by
+                        all windows). Alternatively, a callable
+                        ``profile(t)`` mapping a dimensionless coordinate t
+                        (0 at a node, ±0.5 at the edges of its bin under
+                        ``width=1``) to an unnormalized weight, which
+                        should be 1/2 at ±0.5 for the edges to be where
+                        windows hand over; rows are normalized by the
+                        driver. Because the weights of a particle are
+                        normalized, the two windows that meet at an edge
+                        are equal there, and each is 1/2 where no other
+                        window reaches the edge, and a bit less where one
+                        does (a hat does when a bin is more than twice as
+                        wide as its neighbor, a gaussian a little always).
 
                     'epsilon' : float, default 0.0
                         Weight threshold below which a window is
@@ -129,33 +158,32 @@ class KernelsDriver:
                         less. Ignored by 'piecewise_constant'.
 
                     'width' : float, default 1.0
-                        Window width as a multiple of the local node
-                        spacing, expressed in the scale selected by
-                        'scale'. For 'piecewise_constant', the bin edge
-                        sits at ``width/2`` spacings from the node; for
-                        'hat', the support reaches ``width`` spacings;
-                        for 'gaussian', the profile is defined with
-                        sigma proportional to ``width`` spacings.
+                        Width of the windows as a multiple of that of their
+                        bins: with 1 the profile is 1/2 at the edges, as
+                        described for 'kind'; below 1 the windows are
+                        narrower (a particle that no window reaches goes
+                        to the window of the nearest node), and above 1
+                        they are wider and overlap more.
 
                     'scale' : {'log', 'linear'}, default 'log'
                         Coordinate system in which 'nodes' / 'edges'
-                        are expressed and in which window widths are
-                        measured. 'log' uses the particle ages as
+                        are expressed and in which bins and window widths
+                        are measured. 'log' uses the particle ages as
                         stored; 'linear' converts them via ``exp``
                         before placement and windowing.
 
                 If None, no structures are defined and every particle is
-                handled by ``catchall``.
+                handled by ``field``.
 
             field : dict or None, optional
-                Age-window configuration applied to field particles — those
-                not assigned to any structure mask, i.e. the smooth,
-                unstructured component. Accepts the same keys as a
-                structure's 'age_window' entry (see above). If None, the
-                default config is used, which is a single estimator run with
-                no age conditioning. When ``structures`` is None, the field
-                covers every particle, so ``KernelsDriver(..., field=<cfg>)``
-                applies ``<cfg>`` to the whole population.
+                Age-window configuration applied to every particle that no
+                structure selects with its mask: the catch-all, whatever
+                these particles are. Accepts the same keys as a structure's
+                'age_window' entry (see above). If None, the default config
+                is used, which is a single estimator run with no age
+                conditioning. When ``structures`` is None, no particle is
+                selected, so ``KernelsDriver(..., field=<cfg>)`` applies
+                ``<cfg>`` to the whole population.
 
             **kwargs
                 Additional parameters to be used by the kernels estimator. In
@@ -283,7 +311,7 @@ class KernelsDriver:
 
         Each entry in ``self.structures`` is processed independently with
         its own age-window config. Particles not covered by any structure
-        are processed with ``self.catchall_age_window``. Masks must be
+        are processed with ``self.field``. Masks must be
         disjoint.
 
         Returns
@@ -351,10 +379,12 @@ class KernelsDriver:
         idx = np.flatnonzero(mask)
         ages_in = ages_work[idx]
 
-        nodes = self.__place_age_nodes(ages_in, age_window_config)
-        K = nodes.size
+        bins = self.__age_bins(ages_in, age_window_config)
+        K = bins.size
 
-        W = self.__age_partition_of_unity(ages_in, nodes, age_window_config)
+        W = bins.weights(ages_in,
+                         kind=age_window_config[self._age_window_kind_tag],
+                         width=age_window_config[self._age_window_width_tag])
 
         kernel_acc = np.zeros((idx.size, 2), dtype=float)
         weight_acc = np.zeros(idx.size, dtype=float)
@@ -403,41 +433,42 @@ class KernelsDriver:
         )
 
     @classmethod
-    def __place_age_nodes(cls, ages_in, config):
+    def __age_bins(cls, ages_in, config) -> AgeBins:
         """
-        Resolve a node specification into a sorted, duplicate-free array
-        of node locations.
+        Resolve an age-window specification into the bins of age and their windows, which the kernels are computed from.
 
-        If ``config`` contains the ``edges`` entry, node positions are
-        reconstructed from edges (see ``__place_age_nodes_from_edges``).
-        Otherwise the ``nodes`` entry is interpreted:
-
-        Two accepted forms
-        ------------------
-        int
-            Number of nodes K. Placed at quantiles of ``ages_in``
-            (K=1 -> median).
-        array_like of float
-            Explicit node locations. Used as-is after sorting and
-            removing duplicates.
+        The bins are built from the ``edges`` entry of ``config`` if it has one (see ``__age_edges``), and from its ``nodes``
+        entry otherwise (see ``__age_nodes``): the bins are what a user means, and the nodes of the windows are derived from
+        their edges, or their edges from their nodes.
 
         Parameters
         ----------
         ages_in : array_like, shape (M,)
-            Ages of the particles in the group being processed, in the
-            scale selected by ``config['scale']``.
+            Ages of the particles in the group being processed, in the scale selected by ``config['scale']``.
         config : dict
-            A normalized age-window configuration, as produced by
-            ``_parse_age_window``.
+            A normalized age-window configuration, as produced by ``_parse_age_window``.
 
         Returns
         -------
-        nodes : ndarray, shape (K,)
-            Sorted, duplicate-free node locations.
+        bins : AgeBins
+            The edges and the nodes of the bins, in the working scale.
         """
         if cls._age_window_edges_tag in config:
-            return cls.__place_age_nodes_from_edges(ages_in, config)
+            return AgeBins.from_edges(cls.__age_edges(ages_in, config))
+        return AgeBins.from_nodes(cls.__age_nodes(ages_in, config))
 
+    @classmethod
+    def __age_nodes(cls, ages_in, config):
+        """
+        Resolve the ``nodes`` entry of an age-window configuration into a sorted, duplicate-free array of node locations.
+
+        Two accepted forms
+        ------------------
+        int
+            Number of nodes K. Placed at quantiles of ``ages_in`` (K=1 -> median).
+        array_like of float
+            Explicit node locations. Used as-is after sorting and removing duplicates.
+        """
         spec = config[cls._age_window_nodes_tag]
         if isinstance(spec, (int, np.integer)):
             K = int(spec)
@@ -469,35 +500,19 @@ class KernelsDriver:
         return np.unique(nodes)
 
     @classmethod
-    def __place_age_nodes_from_edges(cls, ages_in, config):
+    def __age_edges(cls, ages_in, config):
         """
-        Resolve an ``edges`` specification into node positions.
+        Resolve the ``edges`` entry of an age-window configuration into the strictly increasing edges between the bins.
 
         ``edges`` accepts either:
 
-        - an int K: K edges are placed at quantiles of ``ages_in``,
-          partitioning the population into K+1 equal-count bins; or
-        - a 1-D sequence of floats: explicit edge positions, in the
-          scale selected by ``config['scale']``.
+        - an int K: K edges are placed at quantiles of ``ages_in``, partitioning the population into K+1 equal-count bins
+          (quantiles that collide make an edge once); or
+        - a 1-D sequence of floats: explicit edge positions, in the scale selected by ``config['scale']``.
 
-        If the first or last value matches the domain boundary for the
-        selected scale (0 or +inf in 'linear', -inf or +inf in 'log'),
-        it is treated as an implicit boundary edge and stripped before
-        node reconstruction. With N edges remaining, we produce N+1
-        nodes; see ``__edges_to_nodes`` for the reconstruction.
-
-        Parameters
-        ----------
-        ages_in : array_like, shape (M,)
-            Ages of the particles in the group, in the working scale.
-        config : dict
-            A normalized age-window configuration containing an
-            ``edges`` entry and a ``scale`` entry.
-
-        Returns
-        -------
-        nodes : ndarray, shape (N+1,)
-            Node positions in the working scale.
+        If the first or last value matches the domain boundary for the selected scale (0 or +inf in 'linear', -inf or +inf in
+        'log'), it is treated as an implicit boundary edge and stripped. At least 2 edges must remain: the two bins that are
+        open each take the width of the bin next to them, and a single edge leaves them no width to take.
         """
         edges_spec = config[cls._age_window_edges_tag]
         scale = config[cls._age_window_scale_tag]
@@ -513,7 +528,7 @@ class KernelsDriver:
             # K edges partition the population into K+1 equal-count
             # bins; interior quantiles 1/(K+1), ..., K/(K+1).
             qs = np.linspace(0.0, 1.0, K + 2)[1:-1]
-            edges = np.quantile(ages_in, qs)
+            edges = np.unique(np.quantile(ages_in, qs))
         elif isinstance(edges_spec, (float, np.floating)):
             raise TypeError(
                 f"age_window['{cls._age_window_edges_tag}'] got a float; pass an "
@@ -548,7 +563,7 @@ class KernelsDriver:
                 f"age_window['{cls._age_window_edges_tag}'] must contain at least "
                 "2 internal edges to define node positions."
             )
-        return cls.__edges_to_nodes(edges)
+        return edges
 
     @staticmethod
     def __strip_boundary_edges(edges, scale):
@@ -556,8 +571,8 @@ class KernelsDriver:
         Drop the first and/or last edge if they coincide with the domain
         boundary for the selected scale. Boundaries are 0 and +inf in
         'linear', and -inf and +inf in 'log'. A stripped boundary is
-        implicit: the outermost nodes of the reconstruction extend
-        beyond it by construction, and no further action is needed.
+        implicit: the first and the last bin are open by construction,
+        and no further action is needed.
         """
         edges = np.asarray(edges, dtype=float)
         if scale == "linear":
@@ -571,147 +586,6 @@ class KernelsDriver:
         if edges.size and edges[-1] == upper:
             edges = edges[:-1]
         return edges
-
-    @staticmethod
-    def __edges_to_nodes(edges):
-        """
-        Reconstruct node positions from strictly increasing internal edges.
-
-        Given N edges e_1 < ... < e_N, return N+1 nodes
-        n_1 < ... < n_{N+1} such that (n_k + n_{k+1}) / 2 = e_k for
-        k = 1..N. The linear system leaves one degree of freedom; we
-        close it by extrapolating the first edge spacing backwards,
-        ``n_1 = e_1 - (e_2 - e_1) / 2``, which makes the reconstruction
-        symmetric about the nodes for uniformly spaced edges and gives
-        the intuitive result that each node is the midpoint of its two
-        neighboring edges when the edges are uniform.
-
-        Closed form
-        -----------
-        The recurrence ``n_{k+1} = 2 e_k - n_k`` is solved by the
-        substitution ``m_k = (-1)^k n_k``, which linearizes to
-        ``m_{k+1} = m_k - 2 (-1)^k e_k``. Hence
-
-            n_k = (-1)^k * (n_0 - 2 A_k),
-
-        where ``A_k = sum_{j<k} (-1)^j e_j`` is a partial alternating
-        sum of the edges. Everything below is vectorized on that basis.
-        """
-        edges = np.asarray(edges, dtype=float)
-        N = edges.size
-        n0 = edges[0] - 0.5 * (edges[1] - edges[0])
-        A = np.concatenate(([0.0], np.cumsum((-1.0) ** np.arange(N) * edges)))
-        signs = (-1.0) ** np.arange(N + 1)
-        return signs * (n0 - 2.0 * A)
-
-    @classmethod
-    def __age_partition_of_unity(cls, ages_in, nodes, config):
-        """
-        Compute a partition of unity over ``nodes`` for the given ages.
-
-        Every kind shares the same structure: for each node c with
-        neighboring nodes on either side, an age x is mapped to a
-        dimensionless coordinate ``t = (x - c) / (width * scale)``,
-        where ``scale`` is the distance to the neighboring node on the
-        same side of c, and the weight is ``profile(t)`` for a
-        kind-specific profile. Rows are then normalized to sum to 1.
-        Ages whose profile support does not cover them (compact kinds
-        with ages outside the node range, or between supports when
-        width < 1) are assigned wholly to the nearest node.
-
-        Parameters
-        ----------
-        ages_in : array_like, shape (M,)
-            Ages at which to evaluate the basis. Need not be sorted.
-        nodes : array_like, shape (K,)
-            Sorted, duplicate-free node locations, as produced by
-            ``__place_age_nodes``.
-        config : dict
-            A normalized age-window configuration.
-
-        Returns
-        -------
-        W : ndarray, shape (M, K)
-            Weight matrix whose rows sum to 1.
-        """
-        ages_in = np.asarray(ages_in)
-        nodes = np.asarray(nodes)
-        M = ages_in.size
-        K = nodes.size
-
-        if K == 1:
-            return np.ones((M, 1), dtype=float)
-
-        # Local asymmetric scale: distance to the previous node
-        # (scale_left) and to the next node (scale_right). Boundary
-        # nodes reuse the one spacing they have on both sides.
-        d = np.diff(nodes)
-        scale_left  = np.concatenate(([d[0]],  d))
-        scale_right = np.concatenate(( d, [d[-1]]))
-
-        scale_mult, profile = cls.__age_window_profile(
-            config[cls._age_window_kind_tag],
-            config[cls._age_window_width_tag],
-        )
-
-        # Signed distance to each node, and the corresponding local
-        # scale on that side. searchsorted is not needed here: the
-        # piecewise behavior comes entirely from `scale` and `profile`.
-        diff  = ages_in[:, None] - nodes[None, :]
-        scale = np.where(diff < 0.0,
-                        scale_left[None, :],
-                        scale_right[None, :])
-        t = diff / (scale_mult * scale)
-        W: NDArray = profile(t)
-
-        # Normalize rows to sum to 1.
-        row_sum = W.sum(axis=1, keepdims=True)
-        nonzero = row_sum[:, 0] > 0.0
-        W[nonzero] /= row_sum[nonzero]
-
-        # Rows with no contribution (compact profiles with ages outside
-        # the covered range): assign wholly to the nearest node.
-        empty = ~nonzero
-        if empty.any():
-            idx = np.flatnonzero(empty)
-            nearest = np.argmin(
-                np.abs(ages_in[idx, None] - nodes[None, :]), axis=1
-            )
-            W[idx] = 0.0
-            W[idx, nearest] = 1.0
-
-        return W
-
-    @classmethod
-    def __age_window_profile(cls, kind, width):
-        """
-        Return ``(scale_multiplier, profile)`` for the requested
-        age-window kind.
-
-        ``profile(t)`` maps a dimensionless coordinate (0 at a node,
-        ±1 at the adjacent node under ``width=1``) to a weight,
-        elementwise. ``scale_multiplier`` rescales the local node
-        spacing before forming ``t``, so a single profile shape can be
-        reused at different effective widths.
-
-        ``kind`` may be one of the named profiles below, or a
-        user-supplied callable ``profile(t)`` taking the same
-        dimensionless argument (see the ``structures`` docstring).
-        To add a new named kind, add an entry here; the driver does
-        not need to change.
-        """
-        if callable(kind):
-            return width, kind
-        if kind == "piecewise_constant":
-            return width, lambda t: (np.abs(t) < 0.5).astype(float)
-        if kind == "hat":
-            return width, lambda t: np.maximum(0.0, 1.0 - np.abs(t))
-        if kind == "gaussian":
-            return width, lambda t: 2**(-4 * t * t)  # = np.exp(-4*np.ln(2) * t * t)
-        raise ValueError(
-            f"Unknown age_window['{cls._age_window_kind_tag}'] = {kind!r}; expected one of "
-            f"'piecewise_constant', 'hat', 'gaussian', or a callable."  # TODO modularize?
-        )
 
     def __enbid_kernel_estimator(self, positions, velocities, masses, **kwargs):
         path = pathlib.Path(self.name)
@@ -737,7 +611,7 @@ class KernelsDriver:
 
     @property
     def field(self):
-        """The normalized age-window config applied to uncovered particles."""
+        """The normalized age-window config applied to the particles that no structure selects (the catch-all)."""
         return self.__field
 
     @property
