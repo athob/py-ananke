@@ -206,13 +206,15 @@ class ExtinctionDriver:
                                                                  Dict[str, NDArray]],
                                                         Dict[str, float]]], _dmod: str,
                            _intrinsic_mag_template: Callable[[str],str]) -> None:
+        # each of these is made from the one before it, read from the catalogue: a run that stopped leaves some of them in it
         if cls._interp_col_dens not in df.columns:
-            column_densities = df[cls._interp_col_dens] = column_density_interpolator(np.array(df[cls._galaxia_pos]))
+            df[cls._interp_col_dens] = column_density_interpolator(np.array(df[cls._galaxia_pos]))
         if cls._reddening not in df.columns:
-            reddening        = df[cls._reddening]       = q_dust**-1 * column_densities
+            df[cls._reddening]       = q_dust**-1 * df[cls._interp_col_dens].to_numpy()
         if cls._extinction_0 not in df.columns:
-            extinction_0     = df[cls._extinction_0]    = total_to_selective * reddening
+            df[cls._extinction_0]    = total_to_selective * df[cls._reddening].to_numpy()
         if extinction_keys.difference(df.columns):
+            extinction_0 = df[cls._extinction_0].to_numpy()
             for mag_name, extinction in cls._expand_and_apply_extinction_coeff(df, extinction_0, extinction_coeff).items():
                 extinction_mag_name = cls._extinction_template(mag_name)
                 if extinction_mag_name not in df.columns:

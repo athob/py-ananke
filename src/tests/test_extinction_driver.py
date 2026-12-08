@@ -470,10 +470,6 @@ def test_a_magnitude_that_already_has_its_extinction_is_not_given_it_again():
     assert df["r"].to_numpy() == pytest.approx((original["r"] + df["A_r"]).to_numpy(), abs=1e-12)
 
 
-@pytest.mark.xfail(raises=UnboundLocalError, reason=(
-    "the column density, the reddening and A_0 are only made when they are not in the catalogue, and are read when the "
-    "extinctions are made whether they were or not: a catalogue that has them and lacks the extinction of a band (what a run "
-    "that stopped leaves) is a name that is not bound"))
 def test_a_catalogue_that_has_the_reddening_and_lacks_the_extinction_of_a_band_is_given_that_extinction_once():
     df, original = catalogue(6), catalogue(6)
     run(df, keys=("A_g",), coefficient=coefficients(g=0.8))                   # a run that made the extinction of g only
@@ -481,6 +477,57 @@ def test_a_catalogue_that_has_the_reddening_and_lacks_the_extinction_of_a_band_i
     run(df)                                                                   # the next run makes the other
     assert df["g"].tolist() == after_g["g"].tolist() and df["A_g"].tolist() == after_g["A_g"].tolist()
     assert df["r"].to_numpy() == pytest.approx((original["r"] + 0.6 * df["A_0"]).to_numpy(), abs=1e-12)
+
+
+STARTED = {"the column density": ["col_NH"],
+           "the column density and the reddening": ["col_NH", "E(B-V)"],
+           "the column density, the reddening and A_0": ["col_NH", "E(B-V)", "A_0"]}
+
+
+@pytest.mark.parametrize("present", list(STARTED.values()), ids=list(STARTED))
+def test_a_catalogue_that_has_the_first_part_of_what_the_pipeline_makes_ends_as_one_that_has_none(present):
+    # what a run that stopped leaves: the pipeline goes on from there, and gives the same as a run that was not stopped
+    complete, started = catalogue(7), catalogue(7)
+    run(complete)
+    for column in present:
+        started[column] = complete[column]
+    run(started)
+    pd.testing.assert_frame_equal(started, complete, check_like=True)
+
+
+def must_not_be_asked(*args):
+    raise AssertionError("it was asked")
+
+
+def test_a_column_density_that_the_catalogue_has_is_used_and_the_interpolator_is_not_asked():
+    df, original = catalogue(5), catalogue(5)
+    given = np.linspace(1e21, 5e21, 5)                                             # not what the interpolator would give
+    df["col_NH"] = given
+    run(df, interpolator=must_not_be_asked, q_dust=2.5e22, total_to_selective=3.1)
+    assert df["col_NH"].tolist() == given.tolist()
+    assert df["E(B-V)"].to_numpy() == pytest.approx(given / 2.5e22, rel=1e-12)
+    assert df["A_0"].to_numpy() == pytest.approx(3.1 * given / 2.5e22, rel=1e-12)
+    assert df["g"].to_numpy() == pytest.approx((original["g"] + 0.8 * df["A_0"]).to_numpy(), abs=1e-12)
+
+
+def test_a_reddening_that_the_catalogue_has_is_used_and_not_made_again():
+    df, original = catalogue(5), catalogue(5)
+    given = np.linspace(0.01, 0.05, 5)
+    df["E(B-V)"] = given
+    run(df, q_dust=2.5e22, total_to_selective=3.1)
+    assert df["E(B-V)"].tolist() == given.tolist()
+    assert df["A_0"].to_numpy() == pytest.approx(3.1 * given, rel=1e-12)
+    assert df["r"].to_numpy() == pytest.approx((original["r"] + 0.6 * df["A_0"]).to_numpy(), abs=1e-12)
+
+
+def test_an_a_0_that_the_catalogue_has_is_used_and_the_coefficients_apply_to_it():
+    df, original = catalogue(5), catalogue(5)
+    given = np.linspace(0.1, 0.5, 5)
+    df["A_0"] = given
+    run(df)                                                       # (the column density and the reddening are made too)
+    assert df["A_0"].tolist() == given.tolist()
+    assert df["A_g"].to_numpy() == pytest.approx(0.8 * given, rel=1e-12)
+    assert df["g"].to_numpy() == pytest.approx((original["g"] + 0.8 * given).to_numpy(), abs=1e-12)
 
 
 # -- the extinctions of the catalogue --------------------------------------------------------------------

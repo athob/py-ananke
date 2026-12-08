@@ -328,6 +328,11 @@ here only as far as they reach py-ananke, under the version that pins them.
   take the miss value, silently: having no direction, it made the cone of the group
   not-a-number, with a warning of invalid values in a division, which left every face of the
   hull out of the search; it is now left out of the cone.
+- The extinction pipeline no longer fails with an `UnboundLocalError` on a catalogue that
+  already has the column density, the reddening or `A_0` (what a run that stopped leaves)
+  and lacks a later quantity: each is made from the one before it, read from the catalogue,
+  so that a catalogue that has the first part of what the pipeline makes ends as one that
+  has none, and what it already has is used and not made again.
 
 ## [0.6.0] - 2026-08-10
 
