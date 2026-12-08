@@ -49,7 +49,9 @@ def _wang_and_chen_2019_eq_10(lambda_eff):
 
 def universal_extinction_law(lambda_eff):
     # return extinction coefficient A_lambda/A_V at lambda effective
-    lambda_eff = units.Quantity(lambda_eff, unit='micron').value
+    lambda_eff = np.asarray(units.Quantity(lambda_eff, unit='micron').value, dtype=float)
+    # (a coefficient for each wavelength, whatever the shape that they are given in, that is given back)
+    shape, lambda_eff = lambda_eff.shape, lambda_eff.reshape(-1)
     choose = np.vstack([
         np.zeros(lambda_eff.shape[0]),
         _wang_and_chen_2019_eq_9(lambda_eff),
@@ -58,7 +60,7 @@ def universal_extinction_law(lambda_eff):
     choice = choose[:,0].astype('int')
     choice[(0.3 < lambda_eff) & (lambda_eff <= 1)] = 1  # optical (up to 1 micron, where the two laws join)
     choice[(1 < lambda_eff) & (lambda_eff < 3.33)] = 2  # NIR
-    return choose[np.arange(choose.shape[0]), choice]
+    return choose[np.arange(choose.shape[0]), choice].reshape(shape)[()]
 
 
 def __remove_description_from_quantity(quantity):

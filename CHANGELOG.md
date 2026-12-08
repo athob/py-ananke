@@ -373,6 +373,9 @@ here only as far as they reach py-ananke, under the version that pins them.
   as they could in a list: a dictionary was iterated as a list of its keys, and failed with
   an `AttributeError` on the first of them. Their documentation says which forms are
   accepted (a function, a dictionary, or a list of them whose results are merged).
+- The universal law of extinction takes one wavelength, as a number or a quantity, and gives
+  its coefficient as a number, where it failed with an `IndexError`; and it gives the shape
+  of the wavelengths that it is given, whatever it is, where it only handled one dimension.
 
 ## [0.6.0] - 2026-08-10
 

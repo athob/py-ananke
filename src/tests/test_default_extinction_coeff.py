@@ -93,6 +93,23 @@ def test_next_to_the_ends_of_the_range_the_coefficient_is_not_zero():
     assert (universal_extinction_law(np.array([0.3 + 1e-6, 3.33 - 1e-6])) > 0.0).all()
 
 
+@pytest.mark.parametrize("wavelength", [0.55, np.float64(0.55), np.array(0.55), units.Quantity(0.55, "micron"),
+                                        units.Quantity(5500.0, "angstrom")],
+                         ids=["float", "numpy float", "array of no dimension", "quantity", "quantity in angstrom"])
+def test_the_universal_law_takes_one_wavelength_and_gives_its_coefficient_as_one_number(wavelength):
+    coefficient = universal_extinction_law(wavelength)
+    assert isinstance(coefficient, np.floating)                              # (a number, and not an array of no dimension)
+    assert coefficient == pytest.approx(universal_extinction_law(np.array([0.55]))[0], abs=1e-12)
+
+
+@pytest.mark.parametrize("shape", [(0,), (5,), (2, 3), (2, 1, 3)])
+def test_the_universal_law_gives_the_shape_of_the_wavelengths_that_it_is_given(shape):
+    wavelengths = np.random.default_rng(41).uniform(0.1, 5.0, shape)
+    coefficients = universal_extinction_law(wavelengths)
+    assert coefficients.shape == shape
+    assert coefficients.reshape(-1) == pytest.approx(universal_extinction_law(wavelengths.reshape(-1)), abs=1e-12)
+
+
 def test_the_universal_law_takes_a_list_or_quantities_and_gives_one_coefficient_per_wavelength():
     expected = universal_extinction_law(np.array([0.55, 2.2]))
     assert expected.shape == (2,)
