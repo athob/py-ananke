@@ -103,7 +103,7 @@ The keys of an age window are:
 - `edges`, the edges between the bins: N edges make N+1 bins, the first up to the first edge and the last from the last edge, with at least 2 edges. An integer gives that many edges at equal-count quantiles of the ages.
 - `nodes`, instead of `edges`, the points where the windows peak: the edge between two bins is then at the middle of their two nodes. An integer gives that many nodes at quantiles, and the default is 1, a single bin.
 - `kind`, the shape of the windows: `'piecewise_constant'` (the default, hard bins: each particle is in exactly one window), the soft `'hat'` and `'gaussian'`, or a function of your own.
-- `width`, `epsilon` and `scale`: how wide the windows are compared with their bins, the weight below which a window is dropped, and the scale of the edges and nodes (`'log'` by default, that of the ages as the particles are given).
+- `width`, `epsilon` and `scale`: how wide the windows are compared with their bins, the weight below which a window is dropped, and the scale of the edges and nodes: `'log'` by default, that of the ages as the particles are given, which are decimal logarithms of years (9.5 is 3.2 Gyr), or `'linear'`, for edges and nodes in years.
 
 Whatever the kind, **the edges are where two windows hand over to each other**. The window of a bin is a profile placed on the node of the bin, which is its middle when you give edges, and scaled so that it is 1/2 at the two edges of the bin. With the default windows, a window is then exactly its bin, from its lower edge up to its upper edge, so that a particle whose age is an edge is in the bin above it.
 

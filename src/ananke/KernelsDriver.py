@@ -169,8 +169,10 @@ class KernelsDriver:
                         Coordinate system in which 'nodes' / 'edges'
                         are expressed and in which bins and window widths
                         are measured. 'log' uses the particle ages as
-                        stored; 'linear' converts them via ``exp``
-                        before placement and windowing.
+                        stored, which are decimal logarithms of the age
+                        in years; 'linear' converts them to the age in
+                        years, as 10 to their power, before placement and
+                        windowing.
 
                     Figures of the windows (a solid line is the weight of a
                     window, a dashed one its profile before the weights of
@@ -378,12 +380,13 @@ class KernelsDriver:
             return self.__call_kernel_estimator(mask)
 
         # Resolve the working coordinate system. ``particle_ages`` are
-        # in log-scale; for scale='linear' we map them to linear age
-        # before any spacing or quantile computation. User-provided
-        # nodes/edges are interpreted in the same working scale.
+        # decimal logarithms of the age in years, as Galaxia has them;
+        # for scale='linear' we map them to the age in years before any
+        # spacing or quantile computation. User-provided nodes/edges are
+        # interpreted in the same working scale.
         scale = age_window_config[self._age_window_scale_tag]
         ages = np.asarray(ages)
-        ages_work = np.exp(ages) if scale == "linear" else ages
+        ages_work = 10.0**ages if scale == "linear" else ages
 
         idx = np.flatnonzero(mask)
         ages_in = ages_work[idx]

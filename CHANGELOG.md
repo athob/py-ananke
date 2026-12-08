@@ -459,6 +459,12 @@ here only as far as they reach py-ananke, under the version that pins them.
 - The documentation of `Ananke` told to call `display_kernel_docs` to find the parameters of
   the kernels, which does not exist: the class method is `display_kernels_docs`. A test
   checks every method that the documentation and the README name.
+- The `'linear'` scale of an age window converted the ages of the particles with the natural
+  exponential, `exp`, while they are decimal logarithms of years, as Galaxia has them: the
+  edges and the nodes that were given in years were compared with numbers that were not
+  years. It converts them as 10 to their power, so that on the `'linear'` scale edges and
+  nodes are in years. This changes the kernels of a run that used the `'linear'` scale; the
+  default `'log'` scale is not affected.
 
 ## [0.6.0] - 2026-08-10
 

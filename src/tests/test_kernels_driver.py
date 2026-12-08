@@ -279,13 +279,31 @@ def test_one_window_for_all_the_particles_is_kept_whatever_the_epsilon():
     assert kernels[:, 0] == pytest.approx(np.ones(5), abs=1e-12)
 
 
-def test_the_nodes_are_in_the_linear_scale_of_the_ages_when_asked_and_the_ages_are_those_that_are_stored_otherwise():
-    ananke = make_ananke(n=3, ages=np.log([1.0, 2.0, 3.0]))                          # the ages that are stored are logarithms
-    linear = make_driver(ananke, field={"nodes": [1.0, 3.0], "kind": "hat", "scale": "linear"})[0]._compute_kernels()
-    # (the age 2 is in the middle of the nodes 1 and 3)
+def test_the_nodes_are_in_years_on_the_linear_scale_and_the_ages_are_those_that_are_stored_otherwise():
+    # the ages that are stored are decimal logarithms of years, as those of Galaxia: 1, 2 and 3 Gyr
+    ananke = make_ananke(n=3, ages=np.log10([1e9, 2e9, 3e9]))
+    linear = make_driver(ananke, field={"nodes": [1e9, 3e9], "kind": "hat", "scale": "linear"})[0]._compute_kernels()
+    # (the age of 2 Gyr is in the middle of the nodes of 1 and 3 Gyr)
     assert linear[:, 0] == pytest.approx([1.0, 1.5, 2.0], abs=1e-12)
-    in_log = make_driver(ananke, field={"nodes": [1.0, 3.0], "kind": "hat", "scale": "log"})[0]._compute_kernels()
+    # on the scale that is stored, nodes are decimal logarithms, where the age of 2 Gyr is not in the middle of the nodes
+    in_log = make_driver(ananke, field={"nodes": [9.0, np.log10(3e9)], "kind": "hat", "scale": "log"})[0]._compute_kernels()
+    assert in_log[1, 0] > 1.5 and in_log[1, 0] == pytest.approx(1 + (np.log10(2e9) - 9.0) / (np.log10(3e9) - 9.0), abs=1e-12)
     assert not np.allclose(in_log[:, 0], linear[:, 0])
+
+
+def test_the_edges_are_in_years_on_the_linear_scale_whatever_the_ages_that_are_stored():
+    # the ages of 0.5, 2, 5 and 12 Gyr, and the edges at 1 and 10 Gyr: three bins of years (the natural exponential of the
+    # stored ages would give 6e3 to 2.4e4 years, all below the first edge, so that all the ages would be in the first bin)
+    ananke = make_ananke(n=4, ages=np.log10([0.5e9, 2e9, 5e9, 12e9]))
+    kernels = make_driver(ananke, field={"edges": [1e9, 10e9], "scale": "linear"})[0]._compute_kernels()
+    assert kernels[:, 0].tolist() == [1.0, 2.0, 2.0, 3.0]
+
+
+def test_the_ages_that_are_stored_are_not_taken_for_natural_logarithms():
+    # (a stored age of 9.3 is 2 Gyr: as a natural logarithm it would be 11 kyr, and as the exponent of 10 it is 2 Gyr)
+    ananke = make_ananke(n=2, ages=np.array([9.0, 9.3]))
+    kernels = make_driver(ananke, field={"edges": [1.5e9, 3e9], "scale": "linear"})[0]._compute_kernels()
+    assert kernels[:, 0].tolist() == [1.0, 2.0]                          # 1 Gyr is below the edge and 2 Gyr is above
 
 
 def test_the_age_window_of_a_structure_is_its_own_and_the_field_has_its_own():
