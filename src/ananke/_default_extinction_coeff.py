@@ -56,7 +56,7 @@ def universal_extinction_law(lambda_eff):
         _wang_and_chen_2019_eq_10(lambda_eff)
         ]).T
     choice = choose[:,0].astype('int')
-    choice[(0.3 < lambda_eff) & (lambda_eff < 1)] = 1  # optical
+    choice[(0.3 < lambda_eff) & (lambda_eff <= 1)] = 1  # optical (up to 1 micron, where the two laws join)
     choice[(1 < lambda_eff) & (lambda_eff < 3.33)] = 2  # NIR
     return choose[np.arange(choose.shape[0]), choice]
 

@@ -341,6 +341,10 @@ here only as far as they reach py-ananke, under the version that pins them.
   fixed 1e-4, so that the circle did not contain its own points. It is now found around the
   mean of the points, and its radius is the distance to the farthest point from its center,
   in float64.
+- The universal law of extinction no longer gives a coefficient of 0 for a wavelength of
+  exactly 1 micron, where the optical and the infrared laws of Wang and Chen (2019) join and
+  give 0.371 and 0.372: both ranges excluded it, and a band at that wavelength was given no
+  extinction, silently. The optical range now includes it.
 
 ## [0.6.0] - 2026-08-10
 

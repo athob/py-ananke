@@ -106,11 +106,21 @@ def test_the_coefficient_decreases_with_the_wavelength_across_the_whole_range():
     assert (np.diff(universal_extinction_law(wavelengths)) < 0.0).all()
 
 
-@pytest.mark.xfail(raises=AssertionError, reason=(
-    "the two ranges are open at 1 micron, (0.3, 1) and (1, 3.33), so that exactly 1 micron is in neither: its coefficient "
-    "is 0 where the laws that join there give 0.371 and 0.372, and just below and above it the law gives them"))
 def test_the_coefficient_at_exactly_one_micron_is_that_of_the_laws_that_join_there():
-    assert 0.37 < universal_extinction_law(np.array([1.0]))[0] < 0.373
+    at_one = universal_extinction_law(np.array([1.0]))[0]
+    assert 0.37 < at_one < 0.373
+    one_micron = np.array([1.0])
+    assert at_one in (extinction._wang_and_chen_2019_eq_9(one_micron)[0], extinction._wang_and_chen_2019_eq_10(one_micron)[0])
+
+
+def test_there_is_no_wavelength_in_the_range_of_the_laws_where_the_coefficient_is_zero():
+    wavelengths = np.append(np.linspace(0.31, 3.32, 3011), [1.0, 1.0 - 1e-12, 1.0 + 1e-12])   # (with the join of the laws)
+    assert (universal_extinction_law(wavelengths) > 0.0).all()
+
+
+def test_the_coefficient_goes_from_one_law_to_the_other_at_one_micron_without_a_jump():
+    below, at, above = universal_extinction_law(np.array([1.0 - 1e-9, 1.0, 1.0 + 1e-9]))
+    assert below == pytest.approx(at, abs=2e-3) and above == pytest.approx(at, abs=2e-3)
 
 
 # -- the coefficients of the Gaia DR2 photometric system -----------------------------------------
