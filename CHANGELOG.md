@@ -273,6 +273,8 @@ here only as far as they reach py-ananke, under the version that pins them.
   keywords of Galaxia for the shell and the observer (`r_min`, `r_max`, `rSun0` to `rSun2`,
   `vSun0` to `vSun2`), where it used to fail with a `TypeError` about multiple values for a
   keyword, after the kernels had been estimated and the input and the survey made.
+- The module of the extinction coefficients no longer imports `pyvo`, which it has not used
+  since the map of Marshall et al. is queried with the Vizier of `astroquery`.
 
 ### Removed
 

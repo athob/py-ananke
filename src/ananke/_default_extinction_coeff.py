@@ -21,7 +21,6 @@ Please note that this module is private.
 """
 from functools import cache
 import numpy as np
-import pyvo
 from astroquery import vizier
 from astropy import units, table, coordinates
 
