@@ -355,6 +355,11 @@ here only as far as they reach py-ananke, under the version that pins them.
   checked before the boundaries were taken out, so that the boundary was refused with a
   message that said that it refused the values other than the boundaries. Infinite values
   anywhere else, and not-a-number, are still refused.
+- The error pipeline no longer fails with an `AttributeError` on a pandas frame, as it says
+  that it works with: it read `column_names` to know whether to keep a clean copy of a
+  property that is not a magnitude, which only a vaex frame has. It reads the names of all
+  the columns of either kind of frame, so that the virtual columns of a vaex frame, that its
+  columns do not list, are still found.
 
 ## [0.6.0] - 2026-08-10
 

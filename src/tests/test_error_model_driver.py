@@ -230,10 +230,6 @@ def test_a_catalogue_without_stars_is_given_the_columns_and_nothing_else():
     assert df.shape[0] == 0 and {"g_Sig", "g_Err", "r_Sig", "r_Err"} <= set(df.columns)
 
 
-@pytest.mark.xfail(raises=AttributeError, reason=(
-    "the pipeline reads df.column_names to know whether it has to keep a clean copy of a property that is not a magnitude, "
-    "which only a vaex frame has, where it says it works with a pandas frame too (and reads df.columns for the other "
-    "columns): the frames that Galaxia gives are those of vaex, so that this is not met in a catalogue"))
 def test_a_property_that_is_not_a_magnitude_keeps_a_clean_copy_and_is_given_the_error_once():
     df, original = catalogue(6), catalogue(6)
     run(df, {"pi_Err"}, [constant_model(pi=0.05)])
@@ -242,6 +238,56 @@ def test_a_property_that_is_not_a_magnitude_keeps_a_clean_copy_and_is_given_the_
     once = df.copy()
     run(df, {"pi_Err"}, [constant_model(pi=0.05)])
     pd.testing.assert_frame_equal(df, once)
+
+
+def test_a_clean_copy_that_the_catalogue_has_is_kept_and_not_made_again_from_the_property():
+    # a run that stopped after the clean copy and before the error: the property is not the clean copy here
+    df, original = catalogue(6), catalogue(6)
+    clean = original["pi"].to_numpy() * 0.5
+    df["pi_Clean"] = clean
+    run(df, {"pi_Err"}, [constant_model(pi=0.05)])
+    assert df["pi_Clean"].tolist() == clean.tolist()
+    assert df["pi"].to_numpy() == pytest.approx((original["pi"] + df["pi_Err"]).to_numpy(), abs=1e-12)
+
+
+class FrameWithVirtualColumns(pd.DataFrame):
+    """A pandas frame that has, as a vaex frame has, columns that are virtual: they are in the names of its columns, which
+    is what column_names says, and they are not in its columns."""
+    _metadata = ["_virtual_data"]
+
+    @property
+    def _constructor(self):
+        return FrameWithVirtualColumns
+
+    @property
+    def column_names(self):
+        return list(self.columns) + list(self._virtual_data)
+
+    def __getitem__(self, key):
+        if isinstance(key, str) and key in self._virtual_data:
+            return pd.Series(self._virtual_data[key], index=self.index)
+        return super().__getitem__(key)
+
+
+def test_a_clean_copy_that_is_a_virtual_column_of_the_frame_is_kept_and_not_made_again():
+    df, original = FrameWithVirtualColumns(catalogue(6)), catalogue(6)
+    df._virtual_data = {"pi_Clean": original["pi"].to_numpy().copy()}
+    run(df, {"pi_Err"}, [constant_model(pi=0.05)])
+    assert "pi_Clean" not in df.columns                                       # (it was there, as a virtual column)
+    assert df["pi"].to_numpy() == pytest.approx((original["pi"] + df["pi_Err"]).to_numpy(), abs=1e-12)
+    once = df.copy()
+    once._virtual_data = df._virtual_data
+    run(df, {"pi_Err"}, [constant_model(pi=0.05)])
+    pd.testing.assert_frame_equal(df, once)
+    assert df["pi"].to_numpy() == pytest.approx((original["pi"] + df["pi_Err"]).to_numpy(), abs=1e-12)
+
+
+def test_the_magnitudes_do_not_have_a_clean_copy_made_in_any_frame():
+    for df in (catalogue(6), FrameWithVirtualColumns(catalogue(6))):
+        if isinstance(df, FrameWithVirtualColumns):
+            df._virtual_data = {}
+        run(df, {"g_Err"}, [constant_model(g=0.1)])
+        assert "g_Clean" not in df.columns and "g_Clean" not in getattr(df, "column_names", df.columns)
 
 
 if __name__ == '__main__':

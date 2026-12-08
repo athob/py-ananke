@@ -130,7 +130,8 @@ class ErrorModelDriver:
                     # assign the column of the actual gaussian drawn error values for property prop_name in the final catalogue output 
                     df[prop_err_name] = df[prop_sig_name].to_numpy()*np.random.randn(df.shape[0])
                 if not prop_is_mag:
-                    if prop_clean_name not in df.column_names:
+                    # (all the columns: a vaex frame has virtual ones that its columns do not have, a pandas frame has none)
+                    if prop_clean_name not in getattr(df, 'column_names', df.columns):
                         df[prop_clean_name] = df[prop_name]
                 # determine if drawn error has already been added to property
                 if df.shape[0]:
