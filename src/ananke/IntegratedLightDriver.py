@@ -212,12 +212,12 @@ class IntegratedLightDriver:
     @cached_property
     def particle_residual_distribution_functions(self) -> List[Callable[[ArrayLike], NDArray]]:
         actual_magnames: List[str] = list(self.ananke.galaxia_catalogue_mag_names)
-        sub_vaex: vaex.DataFrame = self.galaxia_output[~self.galaxia_output['|'.join(map(lambda c: f"({c}!={c})", actual_magnames))]][[self.galaxia_output._parentid, self.galaxia_output._mini]]
+        sub_vaex: vaex.DataFrame = self.galaxia_output[~self.galaxia_output['|'.join(map(lambda c: f"({c}!={c})", actual_magnames))]][[self.galaxia_output._parentid, self.galaxia_output._minit]]
         sub_vaex_groupby_parentid: vaex.GroupBy = sub_vaex.groupby(self.galaxia_output._parentid)
         imf: Callable[[ArrayLike], NDArray] = self._default_imf
         sample_number_imfs: List[Callable[[ArrayLike], NDArray]] = [  # TODO this step may be highly inefficient, and vaex may have better tools
             self.estimate_number_distribution_function(
-                sub_vaex_groupby_parentid.get_group(i)[self.galaxia_output._mini].to_numpy(),
+                sub_vaex_groupby_parentid.get_group(i)[self.galaxia_output._minit].to_numpy(),
                 mass_range,
                 lambda m: total_star_number*imf(m),
                 (self._default_imf_m_min, self._default_imf_m_max)
@@ -225,7 +225,9 @@ class IntegratedLightDriver:
             for i, mass_range, total_star_number
             in zip(self.ananke.particle_parentids, self.particle_output_mass_ranges, self.particle_total_star_numbers)
         ]
-        return [lambda m: np.clip(imf(m) - sample_number_imf(m)/total_star_number, 0, np.inf)
+        # each function holds its own values, as defaults: a lambda reads the loop variables when it is called, not when it is made
+        return [lambda m, sample_number_imf=sample_number_imf, total_star_number=total_star_number:
+                np.clip(imf(m) - sample_number_imf(m)/total_star_number, 0, np.inf)
                 for sample_number_imf, total_star_number
                 in zip(sample_number_imfs, self.particle_total_star_numbers)]
 

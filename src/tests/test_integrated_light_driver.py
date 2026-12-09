@@ -506,12 +506,6 @@ def residual_functions(output, parentids=(0, 1, 2, 3), numbers=(3000, 5000, 4000
     return driver.particle_residual_distribution_functions
 
 
-class OutputWithBothNames(Output):
-    """The output as the driver reads it now, which asks for `_mini`: a table that has both names, for the tests that are about
-    something else than the name."""
-    _mini = "minit"
-
-
 def expected_residual(masses, n_stars, mass_range, m):
     """The IMF less the number distribution of the stars that the catalogue has, per star that the particle stands for."""
     imf = IntegratedLightDriver._default_imf
@@ -528,7 +522,7 @@ M = np.linspace(0.05, 20, 400)
 @pytest.mark.xfail(raises=TypeError, reason="a particle without stars in the catalogue gets self._zero_imf, a lambda that is an "
                                             "attribute of the class, so that it is a bound method and takes the object as m")
 def test_a_particle_that_has_no_star_in_the_catalogue_leaves_the_whole_imf_as_its_residual():
-    [function] = residual_functions(OutputWithBothNames(CATALOGUE), parentids=(2,), numbers=(4000,))
+    [function] = residual_functions(Output(CATALOGUE), parentids=(2,), numbers=(4000,))
     m = np.array([0.02, 0.3, 1.0, 10.0])
     np.testing.assert_allclose(function(m), IntegratedLightDriver._default_imf(m), rtol=1e-12)
 
@@ -536,26 +530,25 @@ def test_a_particle_that_has_no_star_in_the_catalogue_leaves_the_whole_imf_as_it
 @pytest.mark.parametrize("particle", sorted(STARS_OF))
 def test_the_stars_of_a_particle_that_are_in_the_catalogue_are_taken_off_its_imf(particle):
     masses, n_stars = STARS_OF[particle]
-    [function] = residual_functions(OutputWithBothNames(CATALOGUE), parentids=(particle,), numbers=(n_stars,))
+    [function] = residual_functions(Output(CATALOGUE), parentids=(particle,), numbers=(n_stars,))
     np.testing.assert_allclose(function(M), expected_residual(masses, n_stars, (0.8, 3.0), M), rtol=1e-9, atol=1e-15)
     assert np.all(function(M) >= 0) and np.all(function(M) <= IntegratedLightDriver._default_imf(M) * (1 + 1e-12))
 
 
 def test_the_stars_that_are_not_in_the_catalogue_are_not_taken_off_the_imf():
     # the star of the particle 0 with a nan magnitude has a mass of 7, where the others have 1 to 2
-    [function] = residual_functions(OutputWithBothNames(CATALOGUE), parentids=(0,), numbers=(3000,))
+    [function] = residual_functions(Output(CATALOGUE), parentids=(0,), numbers=(3000,))
     assert function(7.0) == pytest.approx(float(IntegratedLightDriver._default_imf(7.0)), rel=1e-12)
 
 
-@pytest.mark.xfail(raises=AttributeError, reason="the driver reads galaxia_output._mini, which the output of Galaxia does not "
-                                                 "have: the key of the initial masses is _minit")
 def test_the_driver_reads_the_initial_masses_of_the_output_where_galaxia_has_them():
-    residual_functions(Output(CATALOGUE), parentids=(0,), numbers=(3000,))
+    # the output has the key of the initial masses as _minit, and has no _mini
+    assert not hasattr(Output, "_mini")
+    [function] = residual_functions(Output(CATALOGUE), parentids=(0,), numbers=(3000,))
+    np.testing.assert_allclose(function(M), expected_residual(*STARS_OF[0], (0.8, 3.0), M), rtol=1e-9, atol=1e-15)
 
 
-@pytest.mark.xfail(raises=AssertionError, reason="the residual functions share the variables of the loop that makes them: all of them are the "
-                          "function of the last particle")
 def test_each_particle_has_the_residual_distribution_of_its_own_stars():
-    functions = residual_functions(OutputWithBothNames(CATALOGUE))
+    functions = residual_functions(Output(CATALOGUE))
     for particle, (masses, n_stars) in STARS_OF.items():
         np.testing.assert_allclose(functions[particle](M), expected_residual(masses, n_stars, (0.8, 3.0), M), rtol=1e-9, atol=1e-15)
