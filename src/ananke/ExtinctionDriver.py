@@ -124,7 +124,7 @@ class ExtinctionDriver:
         self.__parameters: Dict[str, Any] = kwargs
         self._test_extinction_coeff()
     
-    __init__.__doc__ = __init__.__doc__.format(Q_DUST=Q_DUST, TOTAL_TO_SELECTIVE=TOTAL_TO_SELECTIVE)
+    utils.format_docstring(__init__, Q_DUST=Q_DUST, TOTAL_TO_SELECTIVE=TOTAL_TO_SELECTIVE)
 
     def __getattr__(self, item: str) -> Any:
         if (item in self.ananke.__dir__() and item.startswith('particle')):
@@ -278,7 +278,8 @@ class ExtinctionDriver:
                                                              self.galaxia_output._dmod, self.ananke._intrinsic_mag_template,
                                                              flush_with_columns=self.ananke.galaxia_catalogue_mag_names,
                                                              consolidate_partitions_per_process=True)
-        return galaxia_output[list(extinction_keys)]
+        # (the key of an output is what vaex takes, a list of keys as well as a key, which the hint of Galaxia does not say)
+        return cast(Any, galaxia_output)[list(extinction_keys)]
 
     @property
     def parameters(self) -> Dict[str, Any]:

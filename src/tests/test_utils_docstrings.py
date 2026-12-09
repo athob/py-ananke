@@ -16,13 +16,17 @@
 """
 Tests of extract_parameters_from_docstring and extract_notes_from_docstring, the two helpers that take the description of the
 parameters, or the notes, out of a docstring in the numpy style, so that Ananke can build its documentation out of that of
-Galaxia, and of the documentation that they build.
+Galaxia, of format_docstring, the helper of Galaxia that fills the placeholders of a docstring with them (and that does
+nothing where Python has removed the docstrings), and of the documentation that they build.
 
 What they give is the work of docstring_parser, and what is asked of it here is what the helpers promise: the parameters that
 are asked for and no other, in the order of the docstring, whole with the lines of their description, without the header of
 their section, and one after the other with a blank line between them.
 """
 import re
+import subprocess
+import sys
+import textwrap
 
 import docstring_parser
 import pytest
@@ -179,6 +183,64 @@ def test_the_header_of_the_notes_is_not_given():
 
 def test_a_docstring_without_notes_gives_no_notes_and_does_not_fail():
     assert utils.extract_notes_from_docstring(NO_NOTES) == ""
+
+
+# -- where Python removes the docstrings -------------------------------------------------------------------
+
+def test_a_docstring_that_is_missing_gives_nothing_to_extract():
+    # python -OO removes every docstring, those of Galaxia that the documentation of Ananke is built from too
+    assert utils.extract_parameters_from_docstring(None) == ""
+    assert utils.extract_parameters_from_docstring(None, parameters=["alpha"], ignore=["beta"]) == ""
+    assert utils.extract_notes_from_docstring(None) == ""
+
+
+def test_the_placeholders_of_a_docstring_are_filled_with_the_values():
+    def function():
+        """The default is {default}, and the name {name}."""
+    utils.format_docstring(function, default=3, name='sim')
+    assert function.__doc__ == "The default is 3, and the name sim."
+
+
+def test_the_docstring_of_a_method_is_filled_through_its_function():
+    class Example:
+        @classmethod
+        def made(cls):
+            """Made with {default}."""
+        def called(self):
+            """Called with {default}."""
+    utils.format_docstring(Example.made, default=1)
+    utils.format_docstring(Example.called, default=2)
+    assert Example.made.__doc__ == "Made with 1." and Example.called.__doc__ == "Called with 2."
+
+
+def test_a_function_that_has_no_docstring_is_left_without_it():
+    def function():
+        pass
+    function.__doc__ = None
+    utils.format_docstring(function, anything=1)
+    assert function.__doc__ is None
+
+
+def test_python_that_removes_the_docstrings_can_fill_them():
+    # python -OO removes every docstring, so the package is imported where each is None: the helper does nothing there, and
+    # does not raise as `function.__doc__.format(...)` does. It is loaded from its file, in a process of its own.
+    helper_file = sys.modules[utils.format_docstring.__module__].__file__
+    code = textwrap.dedent("""
+        import importlib.util, sys
+        spec = importlib.util.spec_from_file_location("helper_under_OO", sys.argv[1])
+        module = importlib.util.module_from_spec(spec)
+        sys.modules["helper_under_OO"] = module
+        spec.loader.exec_module(module)
+        def function():
+            \"\"\"The default is {default}.\"\"\"
+        if function.__doc__ is not None:
+            raise SystemExit("the docstrings were not removed: this is not python -OO")
+        module.format_docstring(function, default=1)
+        print("left without docstring" if function.__doc__ is None else "made a docstring")
+    """)
+    result = subprocess.run([sys.executable, '-OO', '-c', code, helper_file], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "left without docstring"
 
 
 # -- the documentation that is built with them -----------------------------------------------------------------

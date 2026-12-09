@@ -19,7 +19,7 @@ Contains the Ananke class definition
 Please note that this module is private. The Ananke class is
 available in the main ``ananke`` namespace - use that instead.
 """
-from typing import TYPE_CHECKING, Any, Optional, Union, Tuple, List, Dict, Iterable, cast
+from typing import TYPE_CHECKING, Any, Optional, Union, Tuple, List, Dict, Iterable
 from numpy.typing import NDArray
 from galaxia_ananke.photometry.PhotoSystem import PhotoSystem
 from warnings import warn
@@ -198,18 +198,19 @@ class Ananke:
         self.caching: bool = caching
         self.append_hash = append_hash
 
-    __init__.__doc__ = __init__.__doc__.format(_def_obs_position=_def_obs_position,
-                                               _def_obs_velocity=_def_obs_velocity,
-                                               _def_uni_rshell=_def_uni_rshell,
-                                               _def_photo_sys=_def_photo_sys,
-                                               parameters_from_galaxia = utils.extract_parameters_from_docstring(
-                                                   Galaxia.Survey.make_survey.__doc__,
-                                                   parameters=[
-                                                       'sampling_factor',
-                                                       'app_mag_lim_lo, app_mag_lim_hi, abs_mag_lim_lo, abs_mag_lim_hi, color_lim_lo, color_lim_hi'
-                                                    ]).replace("\n", "\n            "),
-                                               _def_cmd_mags=_def_cmd_mags,
-                                               _pos=_pos, _vel=_vel)
+    utils.format_docstring(__init__,
+                           _def_obs_position=_def_obs_position,
+                           _def_obs_velocity=_def_obs_velocity,
+                           _def_uni_rshell=_def_uni_rshell,
+                           _def_photo_sys=_def_photo_sys,
+                           parameters_from_galaxia = utils.extract_parameters_from_docstring(
+                               Galaxia.Survey.make_survey.__doc__,
+                               parameters=[
+                                   'sampling_factor',
+                                   'app_mag_lim_lo, app_mag_lim_hi, abs_mag_lim_lo, abs_mag_lim_hi, color_lim_lo, color_lim_hi'
+                                ]).replace("\n", "\n            "),
+                           _def_cmd_mags=_def_cmd_mags,
+                           _pos=_pos, _vel=_vel)
 
     def _refuse_removed_keywords(self, kwargs: Dict[str, Any], when_running: bool = False) -> None:
         # Galaxia has keywords of its own for the shell and for the observer, that would win in Galaxia over what the Ananke
@@ -308,15 +309,16 @@ class Ananke:
         self.__galaxia_output = survey.make_survey(**self._galaxia_kwargs, **kwargs)
         return self._galaxia_output
 
-    _run_galaxia.__doc__ = _run_galaxia.__doc__.format(parameters_from_galaxia = utils.extract_parameters_from_docstring(
-                                                           Galaxia.Survey.make_survey.__doc__,
-                                                           ignore=[
-                                                               'fsample', 'sampling_factor', 'cmd_magnames', 'parfile', 'output_dir',
-                                                               'rSun0, rSun1, rSun2', 'vSun0, vSun1, vSun2', 'r_max, r_min',
-                                                               'app_mag_lim_lo, app_mag_lim_hi, abs_mag_lim_lo, abs_mag_lim_hi, color_lim_lo, color_lim_hi'
-                                                            ]).replace("\n", "\n            "),
-                                                       notes_from_galaxia_output = utils.extract_notes_from_docstring(
-                                                           Galaxia.Output.__init__.__doc__).replace("\n", "\n            "))
+    utils.format_docstring(_run_galaxia,
+                           parameters_from_galaxia = utils.extract_parameters_from_docstring(
+                               Galaxia.Survey.make_survey.__doc__,
+                               ignore=[
+                                   'fsample', 'sampling_factor', 'cmd_magnames', 'parfile', 'output_dir',
+                                   'rSun0, rSun1, rSun2', 'vSun0, vSun1, vSun2', 'r_max, r_min',
+                                   'app_mag_lim_lo, app_mag_lim_hi, abs_mag_lim_lo, abs_mag_lim_hi, color_lim_lo, color_lim_hi'
+                                ]).replace("\n", "\n            "),
+                           notes_from_galaxia_output = utils.extract_notes_from_docstring(
+                               Galaxia.Output.__init__.__doc__).replace("\n", "\n            "))
 
     @classmethod
     def __pp_observed_mags(cls, df: utils.PDOrVaexDF, mag_names: Iterable[str], _dmod: str) -> None:
@@ -339,7 +341,8 @@ class Ananke:
         pipeline_name = "observed_magnitudes"
         print(f"Running {pipeline_name} post-processing pipeline")
         mag_names = self.galaxia_catalogue_mag_names
-        update_metadata = {
+        # (Galaxia takes a function of the attributes of the file as well as a value, which its hint does not say)
+        update_metadata: Dict[str, Any] = {
             Galaxia.METADATA_HEADER_KEY:
             (
                 lambda attrs:
@@ -444,7 +447,7 @@ class Ananke:
             galaxia_output.check_state_before_running(description="ananke_pp_errors", level=1)(self._pp_errors)()
         return galaxia_output
 
-    run.__doc__ = run.__doc__.format(
+    utils.format_docstring(run,
         parameters_from_run_galaxia = utils.extract_parameters_from_docstring(
             _run_galaxia.__doc__,
             ignore=['input_dir, output_dir']).replace("\n", "\n            "),
@@ -769,9 +772,8 @@ class Ananke:
         print(Galaxia.Survey.make_survey.__doc__)
 
 
-# (reached through the class, a class method is a bound method, whose function is where the docstring is)
-cast(Any, Ananke.make_dummy_particles_input).__func__.__doc__ = Ananke.make_dummy_particles_input.__doc__.format(
-    dummy_dictionary_description=Ananke.make_dummy_dictionary_description())
+utils.format_docstring(Ananke.make_dummy_particles_input,
+                       dummy_dictionary_description=Ananke.make_dummy_dictionary_description())
 
 
 if __name__ == '__main__':

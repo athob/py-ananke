@@ -30,9 +30,11 @@ import cv2
 
 from galaxia_ananke import utils as Gutils
 
-__all__ = ['classproperty', 'compare_given_and_required', 'confirm_equal_length_arrays_in_dict', 'PDOrVaexDF', 'RecordingDataFrame', 'extract_parameters_from_docstring', 'extract_notes_from_docstring', 'LinearNDInterpolatorLOSExtrapolator', 'LinearLOSGridInterpolatorExtrapolator']
+__all__ = ['classproperty', 'format_docstring', 'compare_given_and_required', 'confirm_equal_length_arrays_in_dict', 'PDOrVaexDF', 'RecordingDataFrame', 'extract_parameters_from_docstring', 'extract_notes_from_docstring', 'LinearNDInterpolatorLOSExtrapolator', 'LinearLOSGridInterpolatorExtrapolator']
 
 classproperty = Gutils.classproperty
+
+format_docstring = Gutils.format_docstring
 
 compare_given_and_required = Gutils.compare_given_and_required
 
@@ -50,7 +52,9 @@ def _remove_header(composed: str) -> str:
     return split[1] if len(split) > 1 else ''
 
 
-def extract_parameters_from_docstring(docstring: str, parameters: Optional[List[str]] = None, ignore: Optional[List[str]] = None) -> str:
+def extract_parameters_from_docstring(docstring: Optional[str], parameters: Optional[List[str]] = None, ignore: Optional[List[str]] = None) -> str:
+    if docstring is None:  # (Python removes the docstrings when it runs with -OO: there is nothing to extract)
+        return ''
     input_DS = DS_parser.parse(docstring)
     output_DS = DS_parser.Docstring()
     output_DS.style = input_DS.style
@@ -61,7 +65,9 @@ def extract_parameters_from_docstring(docstring: str, parameters: Optional[List[
     return '\n'.join([line if line[:1] in ['', ' '] else f"\n{line}" for line in temp_docstring.split('\n')])
 
 
-def extract_notes_from_docstring(docstring: str) -> str:
+def extract_notes_from_docstring(docstring: Optional[str]) -> str:
+    if docstring is None:  # (Python removes the docstrings when it runs with -OO: there is nothing to extract)
+        return ''
     input_DS = DS_parser.parse(docstring)
     output_DS = DS_parser.Docstring()
     output_DS.style = input_DS.style

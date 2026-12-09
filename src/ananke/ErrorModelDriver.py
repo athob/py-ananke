@@ -20,7 +20,7 @@ Please note that this module is private. The ErrorModelDriver class is
 available in the main ``ananke`` namespace - use that instead.
 """
 from __future__ import annotations
-from typing import TYPE_CHECKING, Any, Union, Set, List, Dict, Callable
+from typing import TYPE_CHECKING, Any, Union, Set, List, Dict, Callable, cast
 from numpy.typing import NDArray
 from warnings import warn
 from collections.abc import Iterable, Mapping
@@ -170,7 +170,8 @@ class ErrorModelDriver:
                                                              self.ananke._extinctiondriver_proxy._extinction_template,
                                                              flush_with_columns=tuple(self._error_prop_names))
         galaxia_output._pp_convert_icrs_to_galactic()
-        return galaxia_output[list(error_keys)]
+        # (the key of an output is what vaex takes, a list of keys as well as a key, which the hint of Galaxia does not say)
+        return cast(Any, galaxia_output)[list(error_keys)]
 
     @property
     def _error_prop_names(self) -> Set[str]:
