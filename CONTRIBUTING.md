@@ -78,7 +78,7 @@ backends installed.
 To see how much of the package the tests run, add `--cov` (by branch, and without the footer of
 the modules, which no test can run): `pytest src --cov`, then `python -m coverage report
 --skip-empty`. CI does the same on Python 3.12, and fails when the coverage is under the floor
-(`fail_under` in `pyproject.toml`, 93% by lines and branches). When the coverage rises, raise
+(`fail_under` in `pyproject.toml`, 98% by lines and branches). When the coverage rises, raise
 the floor; a change that lowers it needs a test, not a lower floor. A run of a part of the
 suite is under the floor, whatever it does: add `--cov-fail-under=0` to it.
 

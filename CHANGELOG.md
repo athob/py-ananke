@@ -196,7 +196,7 @@ here only as far as they reach py-ananke, under the version that pins them.
   the estimate of the number distribution of the stars that a survey draws, and how the
   driver goes from the particles to their integrated and residual photometry. The range of
   the masses that the survey reaches is not tested.
-- A floor for the coverage of the tests, of 93% by lines and branches (`fail_under` in
+- A floor for the coverage of the tests, of 98% by lines and branches (`fail_under` in
   `pyproject.toml`), which the report of CI on Python 3.12 enforces: when the coverage rises
   it is raised, and a change that lowers it needs a test, not a lower floor.
 - The keyword `vizier_server` of the extinction (`e_params`), with an `mw_model`, for the
