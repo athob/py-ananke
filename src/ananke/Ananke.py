@@ -19,13 +19,13 @@ Contains the Ananke class definition
 Please note that this module is private. The Ananke class is
 available in the main ``ananke`` namespace - use that instead.
 """
-from typing import TYPE_CHECKING, Any, Optional, Union, Tuple, List, Dict, Iterable
+from typing import TYPE_CHECKING, Any, Optional, Union, Tuple, List, Dict, Iterable, cast
 from numpy.typing import NDArray
 from galaxia_ananke.photometry.PhotoSystem import PhotoSystem
 from warnings import warn
 import numpy as np
 import pandas as pd
-from astropy import units, coordinates
+from astropy import units, coordinates, table
 
 import galaxia_ananke as Galaxia
 import galaxia_ananke.photometry as Galaxia_photo
@@ -196,7 +196,7 @@ class Ananke:
         self.__galaxia_survey: Union[Galaxia.Survey, None] = None
         self.__galaxia_output: Union[Galaxia.Output, None] = None
         self.caching: bool = caching
-        self.append_hash: bool = append_hash
+        self.append_hash = append_hash
 
     __init__.__doc__ = __init__.__doc__.format(_def_obs_position=_def_obs_position,
                                                _def_obs_velocity=_def_obs_velocity,
@@ -259,7 +259,7 @@ class Ananke:
     def _prepare_integratedlightdriver_proxy(self, il_params: Dict[str, Any]) -> IntegratedLightDriver:
         return IntegratedLightDriver(self, **il_params)
 
-    def _prepare_galaxia_input(self, **kwargs) -> Galaxia.Input:
+    def _prepare_galaxia_input(self, **kwargs: Any) -> Galaxia.Input:
         input_kwargs = {'name': self.name, 'ngb': self.ngb, 'caching': self.caching}
         if self.append_hash is not None:  input_kwargs['append_hash'] = self.append_hash
         input_kwargs = {**input_kwargs, **kwargs}  # input_dir, k_factor
@@ -267,13 +267,13 @@ class Ananke:
             self.__galaxia_input = Galaxia.Input(self._galaxia_particles, self._galaxia_kernels, **input_kwargs)
         return self.__galaxia_input
 
-    def _prepare_galaxia_survey(self, input: Galaxia.Input, **kwargs) -> Galaxia.Survey:
+    def _prepare_galaxia_survey(self, input: Galaxia.Input, **kwargs: Any) -> Galaxia.Survey:
         survey_kwargs = {'photo_sys': self.photo_sys, **kwargs}  # surveyname
         if self.__galaxia_survey is None:
             self.__galaxia_survey = Galaxia.Survey(input, **survey_kwargs)
         return self.__galaxia_survey
 
-    def _run_galaxia(self, **kwargs) -> Galaxia.Output:
+    def _run_galaxia(self, **kwargs: Any) -> Galaxia.Output:
         """
             Method to generate the survey out of the pipeline particles
             
@@ -305,7 +305,7 @@ class Ananke:
             """
         input: Galaxia.Input = self._prepare_galaxia_input(**{k:kwargs.pop(k) for k in ['input_dir', 'k_factor'] if k in kwargs})
         survey: Galaxia.Survey = self._prepare_galaxia_survey(input, **{k:kwargs.pop(k) for k in ['surveyname'] if k in kwargs})
-        self.__galaxia_output: Galaxia.Output = survey.make_survey(**self._galaxia_kwargs, **kwargs)
+        self.__galaxia_output = survey.make_survey(**self._galaxia_kwargs, **kwargs)
         return self._galaxia_output
 
     _run_galaxia.__doc__ = _run_galaxia.__doc__.format(parameters_from_galaxia = utils.extract_parameters_from_docstring(
@@ -363,7 +363,7 @@ class Ananke:
             _ = self.errors
 
     def run(self, caching: Optional[bool] = None, append_hash: Optional[bool] = None,
-                  no_post_processing: Optional[bool] = False, **kwargs) -> Galaxia.Output:
+                  no_post_processing: Optional[bool] = False, **kwargs: Any) -> Galaxia.Output:
         """
             Method to run the pipeline
             
@@ -527,12 +527,12 @@ class Ananke:
         self.__caching: bool = value
       
     @property
-    def append_hash(self) -> bool:
+    def append_hash(self) -> Optional[bool]:
         return self.__append_hash
 
     @append_hash.setter
-    def append_hash(self, value: bool) -> None:
-        self.__append_hash: bool = value
+    def append_hash(self, value: Optional[bool]) -> None:
+        self.__append_hash: Optional[bool] = value
 
     @property
     def universe(self) -> Universe:
@@ -587,15 +587,15 @@ class Ananke:
         return coordinates.Distance(self.particle_nearest_observed_distances*units.kpc).distmod.value
 
     @property
-    def extinctions(self):  # TODO figure out output typing
+    def extinctions(self) -> Any:  # TODO figure out output typing
         return self._extinctiondriver_proxy.extinctions
 
     @property
-    def errors(self):  # TODO figure out output typing
+    def errors(self) -> Any:  # TODO figure out output typing
         return self._errormodeldriver_proxy.errors
 
     @property
-    def residuals(self):
+    def residuals(self) -> table.QTable:
         return self._integratedlightdriver_proxy.particle_residual_photometry
 
     @property
@@ -611,19 +611,19 @@ class Ananke:
         return Galaxia.Survey.prepare_photosystems(self.photo_sys)
    
     @property
-    def galaxia_catalogue_mag_names(self) -> Tuple[str]:
+    def galaxia_catalogue_mag_names(self) -> Tuple[str, ...]:
         return Galaxia.Output._compile_export_mag_names(self.galaxia_photosystems)
 
     @property
-    def intrinsic_catalogue_mag_names(self) -> Tuple[str]:
+    def intrinsic_catalogue_mag_names(self) -> Tuple[str, ...]:
         return tuple(map(self._intrinsic_mag_template, self.galaxia_catalogue_mag_names))
 
     @property
-    def galaxia_catalogue_mag_and_astrometrics(self) -> Tuple[str]:
+    def galaxia_catalogue_mag_and_astrometrics(self) -> Tuple[str, ...]:
         return self.galaxia_catalogue_mag_names + (Galaxia.Output._pi,) + Galaxia.Output._cel + Galaxia.Output._mu + (Galaxia.Output._vr,)
 
     @property
-    def galaxia_catalogue_keys(self) -> Tuple[str]:
+    def galaxia_catalogue_keys(self) -> Tuple[str, ...]:
         return Galaxia.Output._make_catalogue_keys(self.galaxia_photosystems)
 
     @property
@@ -682,7 +682,7 @@ class Ananke:
         return description
 
     @classmethod
-    def make_dummy_particles_input(cls, n_parts=10**5, with_kernels=False) -> Dict[str, NDArray]:
+    def make_dummy_particles_input(cls, n_parts: int = 10**5, with_kernels: bool = False) -> Dict[str, NDArray]:
         """
             Generate an example dummy input particles dictionary for Ananke
             made of randomly generated arrays.
@@ -714,7 +714,7 @@ class Ananke:
         return p
 
     @classmethod
-    def display_available_photometric_systems(cls):
+    def display_available_photometric_systems(cls) -> Galaxia_photo.Photometry:
         """
             Return a nested dictionary of all photometric systems that are
             available in Galaxia.
@@ -769,7 +769,8 @@ class Ananke:
         print(Galaxia.Survey.make_survey.__doc__)
 
 
-Ananke.make_dummy_particles_input.__func__.__doc__ = Ananke.make_dummy_particles_input.__doc__.format(
+# (reached through the class, a class method is a bound method, whose function is where the docstring is)
+cast(Any, Ananke.make_dummy_particles_input).__func__.__doc__ = Ananke.make_dummy_particles_input.__doc__.format(
     dummy_dictionary_description=Ananke.make_dummy_dictionary_description())
 
 
