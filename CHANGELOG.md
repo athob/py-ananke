@@ -194,10 +194,8 @@ here only as far as they reach py-ananke, under the version that pins them.
   Ananke object made for the tests and on small stand-ins of the tables of astropy and of the
   catalogue of vaex: the Kroupa IMF and its normalization, the integral of a flux over it,
   the estimate of the number distribution of the stars that a survey draws, and how the
-  driver goes from the particles to their integrated and residual photometry. One fault that
-  they showed is recorded as an expected failure: a particle that has no star in the
-  catalogue gets a function that is bound to the driver, so that it fails when it is called.
-  The range of the masses that the survey reaches is not tested.
+  driver goes from the particles to their integrated and residual photometry. The range of
+  the masses that the survey reaches is not tested.
 - A floor for the coverage of the tests, of 93% by lines and branches (`fail_under` in
   `pyproject.toml`), which the report of CI on Python 3.12 enforces: when the coverage rises
   it is raised, and a change that lowers it needs a test, not a lower floor.
@@ -483,9 +481,11 @@ here only as far as they reach py-ananke, under the version that pins them.
   `galaxia_output._mini`, which the output of Galaxia does not have, so that its residual
   distributions failed with an `AttributeError`: it reads `_minit`, the key of the initial
   masses. The residual distributions of all the particles were that of the last one, because
-  the functions shared the variables of the loop that made them: each has its own. The
-  driver is still experimental: it was not run on a real survey, and the residual
-  distribution of a particle that has no star in the catalogue still fails.
+  the functions shared the variables of the loop that made them: each has its own. A
+  particle that has no star in the catalogue got a function that was bound to the driver, so
+  that it failed when it was called, and the integral of a flux failed with a `TypeError`
+  on NumPy 2.4 and later, which no longer convert an array of one number to a scalar: both
+  work. The driver is still experimental: it was not run on a real survey.
 
 ## [0.6.0] - 2026-08-10
 

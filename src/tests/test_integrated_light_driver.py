@@ -208,6 +208,30 @@ def test_the_flux_is_integrated_between_the_first_and_the_last_mass_of_the_inter
     assert isinstance(IntegratedLightDriver.integrate_flux_interpolator(flat, lambda m: 1.0), float)
 
 
+def test_a_flux_interpolator_that_gives_an_array_of_one_number_integrates_as_one_that_gives_a_number():
+    # the driver gives y of shape (1, N) to its interpolators, so that they answer with an array of one number
+    imf = lambda m: 2 * m
+    x, y = np.array([0.0, 0.3, 1.0]), np.array([1.0, 0.5, 2.0])
+    shaped = interpolate.interp1d(x, y[np.newaxis])
+    assert shaped(0.5).shape == (1,)
+    expected = integrate.quad(lambda m: imf(m) * np.interp(m, x, y), 0, 1, points=[0.3], epsabs=0, epsrel=1e-12)[0]
+    result = IntegratedLightDriver.integrate_flux_interpolator(shaped, imf)
+    assert result == pytest.approx(expected, rel=1e-9)
+    assert result == pytest.approx(IntegratedLightDriver.integrate_flux_interpolator(interpolate.interp1d(x, y), imf), rel=1e-12)
+
+
+def test_the_interpolators_made_from_a_track_can_be_integrated(stand_ins):
+    masses, magnitudes = np.array([0.1, 0.5, 1.0]), np.array([10.0, 5.0, 0.0])
+    track = Table({IntegratedLightDriver._mini: masses, "g_mag": magnitudes})
+    interpolator = IntegratedLightDriver.make_dimensionless_flux_interpolators_from_qtable(
+        track, System(["g_mag"], ["G"], [1.0]))["G"]
+    fluxes = 10 ** (-0.4 * magnitudes)
+    imf = lambda m: 2 * m
+    expected = integrate.quad(lambda m: imf(m) * np.interp(m, masses, fluxes), 0.1, 1.0, points=[0.5],
+                              epsabs=0, epsrel=1e-12)[0]
+    assert IntegratedLightDriver.integrate_flux_interpolator(interpolator, imf) == pytest.approx(expected, rel=1e-9)
+
+
 def test_a_flux_of_one_over_the_whole_range_integrates_the_normalized_imf_to_one():
     flat = interpolate.interp1d(DEFAULT_RANGE, [1.0, 1.0])
     assert IntegratedLightDriver.integrate_flux_interpolator(flat, IntegratedLightDriver._default_imf) == \
@@ -519,8 +543,6 @@ STARS_OF = {0: ([1.0, 1.5, 2.0], 3000), 1: ([0.9, 1.1], 5000), 3: ([0.8, 1.0, 2.
 M = np.linspace(0.05, 20, 400)
 
 
-@pytest.mark.xfail(raises=TypeError, reason="a particle without stars in the catalogue gets self._zero_imf, a lambda that is an "
-                                            "attribute of the class, so that it is a bound method and takes the object as m")
 def test_a_particle_that_has_no_star_in_the_catalogue_leaves_the_whole_imf_as_its_residual():
     [function] = residual_functions(Output(CATALOGUE), parentids=(2,), numbers=(4000,))
     m = np.array([0.02, 0.3, 1.0, 10.0])

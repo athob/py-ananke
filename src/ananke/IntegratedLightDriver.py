@@ -93,7 +93,7 @@ class IntegratedLightDriver:
     # _label = Galaxia_photo_Formatting._label
     _ms_labels = [0,1]
     _default_imf_utils: Tuple[Callable[[ArrayLike], NDArray], float, float, float] = make_truncated_kroupa_imf()
-    _zero_imf: Callable[[ArrayLike], NDArray] = lambda m: 0*m
+    _zero_imf: Callable[[ArrayLike], NDArray] = staticmethod(lambda m: 0*m)
     # _hydrogen_burning_limit = table.QTable({ # https://ui.adsabs.harvard.edu/abs/2023A%26A...671A.119C
     #     Galaxia_photo_Formatting._mini: [(0.075*units.Msun).to(Galaxia_photo_Formatting._unit_mass)],
     #     Galaxia_photo_Formatting._lum: [(-4.19*units.LogUnit(units.Lsun)).to(Galaxia_photo_Formatting._unit_lum)],
@@ -312,7 +312,7 @@ class IntegratedLightDriver:
     @staticmethod
     def integrate_flux_interpolator(flux_interpolator: interpolate.interp1d,
                                     imf: Callable[[ArrayLike], NDArray]) -> float:
-        return integrate.quad(lambda m: imf(m)*flux_interpolator(m),
+        return integrate.quad(lambda m: np.squeeze(imf(m)*flux_interpolator(m)),
                               flux_interpolator.x[0],
                               flux_interpolator.x[-1])[0]
 
