@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from typing import Callable, Tuple, Union
 
 import numpy as np
-from numpy.typing import NDArray
+from numpy.typing import ArrayLike, NDArray
 
 
 __all__ = ['AgeBins', 'window_profile']
@@ -87,7 +87,7 @@ class AgeBins:
     edges: NDArray
     nodes: NDArray
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         edges, nodes = np.array(self.edges, dtype=float), np.array(self.nodes, dtype=float)
         if edges.ndim != 1 or nodes.ndim != 1:
             raise ValueError(f"the edges and the nodes of the bins must be 1-D, got shapes {edges.shape} and {nodes.shape}")
@@ -104,7 +104,7 @@ class AgeBins:
         object.__setattr__(self, 'nodes', nodes)
 
     @classmethod
-    def from_edges(cls, edges) -> 'AgeBins':
+    def from_edges(cls, edges: ArrayLike) -> 'AgeBins':
         """
         The bins between consecutive ``edges`` (at least 2, strictly increasing), with the node of each bin at its middle. The
         two bins that are open take the width of the bin next to them, to have a node: this is why one edge is not enough.
@@ -119,7 +119,7 @@ class AgeBins:
         return cls(edges, nodes)
 
     @classmethod
-    def from_nodes(cls, nodes) -> 'AgeBins':
+    def from_nodes(cls, nodes: ArrayLike) -> 'AgeBins':
         """
         The bins of the ``nodes`` (at least 1, strictly increasing), with the edge between two bins at the middle of their
         nodes.
@@ -134,7 +134,7 @@ class AgeBins:
         """The number of bins, and of windows."""
         return self.nodes.size
 
-    def profiles(self, ages, kind: Union[str, Callable] = "piecewise_constant", width: float = 1.0,
+    def profiles(self, ages: ArrayLike, kind: Union[str, Callable] = "piecewise_constant", width: float = 1.0,
                  reach: float = 1.0) -> NDArray:
         """
         The profile of the window of each bin at each age, before the profiles of an age are made to sum to 1: a
@@ -179,7 +179,7 @@ class AgeBins:
         t = np.sign(diff) * np.maximum(np.abs(diff) - plateau, 0.0) / (scale_multiplier * scale)
         return np.array(profile(t), dtype=float)
 
-    def weights(self, ages, kind: Union[str, Callable] = "piecewise_constant", width: float = 1.0,
+    def weights(self, ages: ArrayLike, kind: Union[str, Callable] = "piecewise_constant", width: float = 1.0,
                 reach: float = 1.0) -> NDArray:
         """
         The weight of each age for the window of each bin, a ``(len(ages), size)`` array of weights that are not negative and
