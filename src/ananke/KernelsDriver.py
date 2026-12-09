@@ -21,7 +21,7 @@ available in the main ``ananke`` namespace - use that instead.
 """
 from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Optional, Sequence, Dict, Callable
-from numpy.typing import NDArray
+from numpy.typing import ArrayLike, NDArray
 from warnings import warn
 import pathlib
 import numpy as np
@@ -235,7 +235,7 @@ class KernelsDriver:
         self.kernels = self.particle_kernels
 
     @classmethod
-    def _parse_structures(cls, structures):
+    def _parse_structures(cls, structures: Optional[Dict[str, Dict[str, Any]]]) -> Dict[str, Dict[str, Any]]:
         """
         Validate and normalize the ``structures`` dict.
 
@@ -251,7 +251,7 @@ class KernelsDriver:
                 f"structures must be a dict or None, got "
                 f"{type(structures).__name__}"
             )
-        out = {}
+        out: Dict[str, Dict[str, Any]] = {}
         for name, spec in structures.items():
             if not isinstance(spec, dict):
                 raise TypeError(
@@ -269,7 +269,7 @@ class KernelsDriver:
         return out
 
     @classmethod
-    def _parse_age_window(cls, age_window):
+    def _parse_age_window(cls, age_window: Optional[Dict[str, Any]]) -> Dict[str, Any]:
         """
         Validate and normalize an ``age_window`` configuration. Missing
         keys take values from ``_default_age_window``; passing None
@@ -334,7 +334,7 @@ class KernelsDriver:
         return cfg
 
     @classmethod
-    def _check_kernels_format(self, kernels):
+    def _check_kernels_format(self, kernels: Optional[NDArray]) -> None:
         if kernels is not None:
             pass  # TODO
             # if isinstance(kernels, NDArray):
@@ -343,7 +343,7 @@ class KernelsDriver:
             # else:
             #     raise ValueError("Kernels should be either None or an array-like")
 
-    def _compute_kernels(self):
+    def _compute_kernels(self) -> NDArray:
         """
         Generate via the estimator given at class construction the array
         of kernel-size estimates needed to generate the survey.
@@ -396,7 +396,7 @@ class KernelsDriver:
         self.kernels = kernels
         return self.kernels
 
-    def __compute_group_kernels(self, mask, age_window_config):
+    def __compute_group_kernels(self, mask: NDArray, age_window_config: Dict[str, Any]) -> NDArray:
         """
         Compute kernels for the subset selected by ``mask`` using the
         given (already parsed) age-window config. If the config resolves
@@ -455,7 +455,7 @@ class KernelsDriver:
         weight_acc = np.where(weight_acc > 0.0, weight_acc, 1.0)
         return kernel_acc / weight_acc[:, None]
 
-    def __call_kernel_estimator(self, mask, mass_weights=None):
+    def __call_kernel_estimator(self, mask: NDArray, mass_weights: Optional[NDArray] = None) -> NDArray:
         """
         Run the black-box estimator on the subset selected by ``mask``.
         If ``mass_weights`` is given (shape == mask.sum()), the masses
@@ -474,7 +474,7 @@ class KernelsDriver:
         )
 
     @classmethod
-    def __age_bins(cls, ages_in, config) -> AgeBins:
+    def __age_bins(cls, ages_in: NDArray, config: Dict[str, Any]) -> AgeBins:
         """
         Resolve an age-window specification into the bins of age and their windows, which the kernels are computed from.
 
@@ -499,7 +499,7 @@ class KernelsDriver:
         return AgeBins.from_nodes(cls.__age_nodes(ages_in, config))
 
     @classmethod
-    def __age_nodes(cls, ages_in, config):
+    def __age_nodes(cls, ages_in: NDArray, config: Dict[str, Any]) -> NDArray:
         """
         Resolve the ``nodes`` entry of an age-window configuration into a sorted, duplicate-free array of node locations.
 
@@ -541,7 +541,7 @@ class KernelsDriver:
         return np.unique(nodes)
 
     @classmethod
-    def __age_edges(cls, ages_in, config):
+    def __age_edges(cls, ages_in: NDArray, config: Dict[str, Any]) -> NDArray:
         """
         Resolve the ``edges`` entry of an age-window configuration into the strictly increasing edges between the bins.
 
@@ -607,7 +607,7 @@ class KernelsDriver:
         return edges
 
     @staticmethod
-    def __strip_boundary_edges(edges, scale):
+    def __strip_boundary_edges(edges: ArrayLike, scale: str) -> NDArray:
         """
         Drop the first and/or last edge if they coincide with the domain
         boundary for the selected scale. Boundaries are 0 and +inf in
@@ -628,7 +628,7 @@ class KernelsDriver:
             edges = edges[:-1]
         return edges
 
-    def __enbid_kernel_estimator(self, positions, velocities, masses, **kwargs):
+    def __enbid_kernel_estimator(self, positions: NDArray, velocities: NDArray, masses: NDArray, **kwargs: Any) -> NDArray:
         path = pathlib.Path(self.name)
         rho_pos = EnBiD.enbid(positions, mass=masses, name=path / POS_TAG, caching=self.caching, **kwargs)
         rho_vel = EnBiD.enbid(velocities, mass=masses, name=path / VEL_TAG, caching=self.caching, **kwargs)
@@ -646,33 +646,33 @@ class KernelsDriver:
             return self.__kernels_estimator
 
     @property
-    def structures(self):
+    def structures(self) -> Dict[str, Dict[str, Any]]:
         """The normalized structures dict (read-only view)."""
         return self.__structures
 
     @property
-    def field(self):
+    def field(self) -> Dict[str, Any]:
         """The normalized age-window config applied to the particles that no structure selects (the catch-all)."""
         return self.__field
 
     @property
-    def ananke(self):
+    def ananke(self) -> Ananke:
         return self.__ananke
     
     @property
-    def particle_positions(self):
+    def particle_positions(self) -> NDArray:
         return self.ananke.particle_positions
     
     @property
-    def particle_velocities(self):
+    def particle_velocities(self) -> NDArray:
         return self.ananke.particle_velocities
 
     @property
-    def particle_masses(self):
+    def particle_masses(self) -> NDArray:
         return self.ananke.particle_masses
 
     @property
-    def particle_ages(self):
+    def particle_ages(self) -> Optional[NDArray]:
         return self.ananke.particle_ages
 
     @property
@@ -685,17 +685,18 @@ class KernelsDriver:
             if 'rho_vel' in self.ananke.particles:
                 particle_densities_stack.append(self.ananke.particles['rho_vel'])
             return 1/np.cbrt(4/3*np.pi*np.vstack(particle_densities_stack).T)
+        return None
     
     @property
-    def name(self):
+    def name(self) -> str:
         return self.ananke.name
 
     @property
-    def ngb(self):
+    def ngb(self) -> int:
         return self.ananke.ngb
 
     @property
-    def caching(self):
+    def caching(self) -> bool:
         return self.ananke.caching
 
     @property
@@ -703,19 +704,19 @@ class KernelsDriver:
         return self.__parameters
     
     @property
-    def kernels(self):
+    def kernels(self) -> NDArray:
         if self.__kernels is not None:
             return self.__kernels
         else:
             return self._compute_kernels()
     
     @kernels.setter
-    def kernels(self, kernels):
+    def kernels(self, kernels: Optional[NDArray]) -> None:
         self._check_kernels_format(kernels)
-        self.__kernels = kernels
+        self.__kernels: Optional[NDArray] = kernels
     
     @classmethod
-    def display_EnBiD_docs(cls):
+    def display_EnBiD_docs(cls) -> None:
         """
             Print the EnBiD.run_enbid docstring
         """
