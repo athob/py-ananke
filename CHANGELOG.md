@@ -200,7 +200,7 @@ here only as far as they reach py-ananke, under the version that pins them.
   does not hold `stable` back.
 - A test checks that the annotations are valid on the oldest Python supported, 3.9, which mypy no longer checks against since its
   version 2.0: a union written `int | None` fails it, in a module that does not have `from __future__ import annotations`.
-- Every function of the package has type hints, and a test checks it.
+- Every function of the package and of the tools that build it has type hints, and a test checks it.
 - A floor for the coverage of the tests, of 98% by lines and branches (`fail_under` in
   `pyproject.toml`), which the report of CI on Python 3.12 enforces: when the coverage rises
   it is raised, and a change that lowers it needs a test, not a lower floor.
