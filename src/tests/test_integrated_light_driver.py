@@ -20,12 +20,12 @@ on tables of isochrones and a catalogue that are replaced by small stand-ins (be
 what astropy and vaex do is not tested, and the stand-ins of the catalogue say what the driver is assumed to ask of vaex.
 
 The number of windows of the number distribution is tested with even numbers: with an odd number the windows do not cover
-all the masses, and the estimate holds fewer stars than it is given. Two parts of the driver are not tested, on purpose. The
-first is the range of the masses that the survey reaches (`particle_output_mass_ranges`), whose code looks wrong in two places
-(the branch for a track that ends below the limit gives the magnitude of its last point where a mass is meant, and the
-bracket of a track starts from the row -1 when its first point is already above the limit); the driver is experimental, and
-what that code should do is for when it is reworked. The second is the pair of private properties that nothing uses
-(`__particle_integrated_photometry` and `__particle_residual_photometry`).
+all the masses, and the estimate holds fewer stars than it is given. One part of the driver is not tested, on purpose: the
+range of the masses that the survey reaches (`particle_output_mass_ranges`), whose code looks wrong in two places (the branch
+for a track that ends below the limit gives the magnitude of its last point where a mass is meant, and the bracket of a track
+starts from the row -1 when its first point is already above the limit). The driver is experimental, and what that code should
+do is for when it is reworked. Two private properties that nothing used (`__particle_integrated_photometry` and
+`__particle_residual_photometry`) are commented out in the module, and so are not tested either.
 """
 import importlib
 from types import SimpleNamespace

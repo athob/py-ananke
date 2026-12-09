@@ -205,19 +205,21 @@ class IntegratedLightDriver:
             in zip(unique_tracks_index_and_inverse, unique_dimensionless_flux_interpolators)
         ], axis=1)
 
-    @cached_property
-    def __particle_integrated_photometry(self) -> table.QTable:
-        dimensionless_flux_interpolators: pd.DataFrame = self.particle_dimensionless_flux_interpolators_of_nearest_isochrone_tracks
-        imf: Callable[[ArrayLike], NDArray] = self._default_imf
-        particle_mass_factor: NDArray = self.particle_mass_factors
-        dimensionless_integrated_fluxes: pd.DataFrame = dimensionless_flux_interpolators.apply(
-            lambda series: particle_mass_factor*series.map(
-                lambda interp1d: self.integrate_flux_interpolator(interp1d, imf)
-                )
-            )
-        return table.QTable({key: series.to_numpy()*zeropoint
-                             for (key,series),zeropoint
-                             in zip(dimensionless_integrated_fluxes.items(),self.ananke.photosystems_zeropoints)})
+    # The two private properties below are not used by anything (the public ones of the same names without the double
+    # underscore replaced them): they are commented out, not removed, until this driver is reworked.
+    # @cached_property
+    # def __particle_integrated_photometry(self) -> table.QTable:
+    #     dimensionless_flux_interpolators: pd.DataFrame = self.particle_dimensionless_flux_interpolators_of_nearest_isochrone_tracks
+    #     imf: Callable[[ArrayLike], NDArray] = self._default_imf
+    #     particle_mass_factor: NDArray = self.particle_mass_factors
+    #     dimensionless_integrated_fluxes: pd.DataFrame = dimensionless_flux_interpolators.apply(
+    #         lambda series: particle_mass_factor*series.map(
+    #             lambda interp1d: self.integrate_flux_interpolator(interp1d, imf)
+    #             )
+    #         )
+    #     return table.QTable({key: series.to_numpy()*zeropoint
+    #                          for (key,series),zeropoint
+    #                          in zip(dimensionless_integrated_fluxes.items(),self.ananke.photosystems_zeropoints)})
 
     @cached_property
     def particle_residual_distribution_functions(self) -> List[Callable[[ArrayLike], NDArray]]:
@@ -280,28 +282,28 @@ class IntegratedLightDriver:
             for (_,inverse),qtable in zip(unique_tracks_index_and_inverse, unique_integrated_photometry)
         ])
 
-    @cached_property
-    def __particle_residual_photometry(self) -> table.QTable:
-        intrinsic_magnames: List[str] = list(self.ananke.intrinsic_catalogue_mag_names)
-        actual_magnames: List[str] = list(self.ananke.galaxia_catalogue_mag_names)
-        sub_vaex = self.galaxia_output[~self.galaxia_output['|'.join(map(lambda c: f"({c}!={c})", actual_magnames))]][[self.galaxia_output._parentid]+intrinsic_magnames]
-        lambda_function = lambda m: units.Magnitude(m).physical
-        for i_mag, a_mag in zip(intrinsic_magnames, actual_magnames):
-            sub_vaex[a_mag] = sub_vaex[i_mag].apply(lambda_function, vectorize=True)
-        summed_df_per_parentid = sub_vaex.groupby(self.galaxia_output._parentid).agg(
-            dict(zip(actual_magnames, len(actual_magnames)*['sum']))
-            ).to_pandas_df().set_index(self.galaxia_output._parentid)
-        summed_df_per_parentid = pd.concat([
-            summed_df_per_parentid,
-            pd.DataFrame({},index=list(set(self.ananke.particle_parentids)-set(summed_df_per_parentid.index)))
-        ]).fillna(0).loc[self.ananke.particle_parentids]
-        particle_catalogue_photometry =  table.QTable({
-            magname: summed.to_numpy()*zeropoint for (magname,summed),zeropoint in zip(summed_df_per_parentid.items(), self.ananke.photosystems_zeropoints)
-        })
-        sampling_factor = self.galaxia_output.survey.sampling_factor
-        return table.QTable({
-            magname: sampling_factor*integrated-catalogue for (magname,integrated),(_,catalogue) in zip(self.particle_integrated_photometry.items(),particle_catalogue_photometry.items())
-        })
+    # @cached_property
+    # def __particle_residual_photometry(self) -> table.QTable:
+    #     intrinsic_magnames: List[str] = list(self.ananke.intrinsic_catalogue_mag_names)
+    #     actual_magnames: List[str] = list(self.ananke.galaxia_catalogue_mag_names)
+    #     sub_vaex = self.galaxia_output[~self.galaxia_output['|'.join(map(lambda c: f"({c}!={c})", actual_magnames))]][[self.galaxia_output._parentid]+intrinsic_magnames]
+    #     lambda_function = lambda m: units.Magnitude(m).physical
+    #     for i_mag, a_mag in zip(intrinsic_magnames, actual_magnames):
+    #         sub_vaex[a_mag] = sub_vaex[i_mag].apply(lambda_function, vectorize=True)
+    #     summed_df_per_parentid = sub_vaex.groupby(self.galaxia_output._parentid).agg(
+    #         dict(zip(actual_magnames, len(actual_magnames)*['sum']))
+    #         ).to_pandas_df().set_index(self.galaxia_output._parentid)
+    #     summed_df_per_parentid = pd.concat([
+    #         summed_df_per_parentid,
+    #         pd.DataFrame({},index=list(set(self.ananke.particle_parentids)-set(summed_df_per_parentid.index)))
+    #     ]).fillna(0).loc[self.ananke.particle_parentids]
+    #     particle_catalogue_photometry =  table.QTable({
+    #         magname: summed.to_numpy()*zeropoint for (magname,summed),zeropoint in zip(summed_df_per_parentid.items(), self.ananke.photosystems_zeropoints)
+    #     })
+    #     sampling_factor = self.galaxia_output.survey.sampling_factor
+    #     return table.QTable({
+    #         magname: sampling_factor*integrated-catalogue for (magname,integrated),(_,catalogue) in zip(self.particle_integrated_photometry.items(),particle_catalogue_photometry.items())
+    #     })
 
     @classmethod
     def integrate_qtable(cls, qtable: table.QTable, photo_sys: PhotoSystem,
