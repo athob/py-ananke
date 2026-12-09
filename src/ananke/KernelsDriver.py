@@ -103,9 +103,15 @@ class KernelsDriver:
                         from its first to its last age (1 is the median),
                         or an explicit sequence of positions. The edge
                         between two consecutive bins is at the middle of
-                        their two nodes. The number of distinct nodes
-                        equals the number of estimator runs on this
-                        structure. Mutually exclusive with 'edges'.
+                        their two nodes. This is a way of its own to give
+                        the windows, not the reverse of 'edges': the node
+                        that 'edges' gives a bin is at the middle of its
+                        two edges, and the middles between those nodes
+                        are the edges that were given only when the bins
+                        have equal widths. To choose the bins, give
+                        'edges'. The number of distinct nodes equals the
+                        number of estimator runs on this structure.
+                        Mutually exclusive with 'edges'.
 
                     'edges' : int or 1-D sequence of float, optional
                         The edges between the bins, the most direct way to

@@ -568,6 +568,14 @@ def test_the_readme_explains_the_age_windows_with_the_three_figures_that_the_doc
         assert f"`{key}`" in section, key
 
 
+def test_the_readme_says_that_the_edges_and_the_nodes_are_given_one_or_the_other_and_not_the_reverse_of_each_other():
+    section = read("README.md").split("### Age windows")[1].split("\n## ")[0]
+    assert "(the two cannot be given together)" in section
+    assert "not the reverse of `edges`" in section and "only when the bins have equal widths" in section
+    for name in ("edges", "uneven", "nodes"):                    # (each figure is shown in the README, as an image and not as a link)
+        assert re.search(rf"!\[[^\]]+\]\([^)]*age_windows_{name}\.svg\)", section), name
+
+
 def test_the_figures_of_the_readme_that_come_from_this_repository_exist_and_are_well_formed():
     # the README shows them through the raw URL of the main branch, because the documentation build copies the README elsewhere
     for path in re.findall(r"raw\.githubusercontent\.com/athob/py-ananke/main/([^)\s]+)", read("README.md")):

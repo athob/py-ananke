@@ -101,7 +101,7 @@ ananke = an.Ananke(particles, 'my_galaxy', k_params=k_params, **survey_settings)
 The keys of an age window are:
 
 - `edges`, the edges between the bins: N edges make N+1 bins, the first up to the first edge and the last from the last edge, with at least 2 edges. An integer gives that many edges at equal-count quantiles of the ages.
-- `nodes`, instead of `edges`, the points where the windows peak: the edge between two bins is then at the middle of their two nodes. An integer gives that many nodes at quantiles, and the default is 1, a single bin.
+- `nodes`, instead of `edges` (the two cannot be given together), the points where the windows peak: the edge between two bins is then at the middle of their two nodes. An integer gives that many nodes at quantiles, and the default is 1, a single bin.
 - `kind`, the shape of the windows: `'piecewise_constant'` (the default, hard bins: each particle is in exactly one window), the soft `'hat'` and `'gaussian'`, or a function of your own.
 - `width`, `epsilon` and `scale`: how wide the windows are compared with their bins, the weight below which a window is dropped, and the scale of the edges and nodes: `'log'` by default, that of the ages as the particles are given, which are decimal logarithms of years (9.5 is 3.2 Gyr), or `'linear'`, for edges and nodes in years.
 
@@ -117,7 +117,13 @@ The weights of an age are made to sum to 1. Where no other window reaches an edg
 
 *A bin three times wider than its neighbors takes some of their weight: its window reaches the first and the last edge, where the two windows that meet are 0.43 each for the hat.*
 
-With `nodes`, the bins are those between the middles of the nodes, as in [this figure](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_nodes.svg). Every key is documented by the class method `Ananke.display_kernels_docs()`.
+With `nodes`, the windows peak where you put them and the edges are the middles between consecutive nodes.
+
+![Four bins from the nodes 0, 1, 3 and 4 and their windows, piecewise constant and hat: the edges are the middles between the nodes](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_nodes.svg)
+
+*Four nodes make four bins: the edges, 0.5, 2 and 3.5, are the middles between the nodes 0, 1, 3 and 4, and each window peaks on its node. The solid lines and the dashed lines are those of the figures above.*
+
+The nodes are a way of its own, not the reverse of `edges`: the node that `edges` gives a bin is at the middle of its two edges, and the middles between those nodes are the edges that you gave only when the bins have equal widths. To choose the bins, give `edges`. Every key is documented by the class method `Ananke.display_kernels_docs()`.
 
 ## Project genesis
 

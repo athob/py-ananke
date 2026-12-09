@@ -371,6 +371,19 @@ def test_the_scale_of_a_window_is_twice_the_distance_to_the_edge_on_the_side_of_
     assert AgeBins.from_nodes(nodes).weights(ages, "gaussian", width) == pytest.approx(expected, abs=1e-12)
 
 
+def test_the_nodes_that_edges_give_make_the_same_edges_back_only_for_bins_of_equal_widths():
+    # the edges give the middle of each bin as its node; the nodes give the middles between them as the edges: the two are not
+    # the reverse of each other, and the README and the documentation of the kernels say so
+    equal = AgeBins.from_edges([0.0, 1.0, 2.0, 3.0])
+    assert AgeBins.from_nodes(equal.nodes).edges == pytest.approx(equal.edges)
+    unequal = AgeBins.from_edges([0.0, 1.0, 3.0])
+    assert unequal.nodes == pytest.approx([-0.5, 0.5, 2.0, 4.0])
+    assert AgeBins.from_nodes(unequal.nodes).edges == pytest.approx([0.0, 1.25, 3.0])
+    # and edges that make the nodes of the unequal bins are not found for nodes that are not those of any edges
+    assert AgeBins.from_nodes([0.0, 1.0, 3.0, 4.0]).edges == pytest.approx([0.5, 2.0, 3.5])
+    assert AgeBins.from_edges([0.5, 2.0, 3.5]).nodes == pytest.approx([-0.25, 1.25, 2.75, 4.25])
+
+
 def test_the_weights_follow_the_order_of_the_ages_that_need_not_be_sorted():
     bins = AgeBins.from_nodes(NODES)
     ages = np.array([3.5, 0.2, 2.0, -1.0])
