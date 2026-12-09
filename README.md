@@ -126,6 +126,78 @@ With `nodes`, the windows peak where you put them and the edges are the middles 
 
 The nodes are a way of its own, not the reverse of `edges`: the node that `edges` gives a bin is at the middle of its two edges, and the middles between those nodes are the edges that you gave only when the bins have equal widths. To choose the bins, give `edges`. Every key is documented by the class method `Ananke.display_kernels_docs()`.
 
+### Extinction
+
+The extinction step takes the hydrogen column density between the observer and each star, works out the extinction in every band from it, and adds that extinction to the magnitudes. It runs when the particles carry a column density (the key `log10_NH`) or when you ask for a dust map of the Milky Way (`mw_model`), and not otherwise: with neither, the catalog has no extinction and its magnitudes are those of stars without dust. You set it up with `e_params`.
+
+![The extinction from the column density to the magnitudes: the column density of a star is divided by q_dust to give its reddening, multiplied by total_to_selective to give its reference extinction, and multiplied by the coefficient of each band to give the extinction of the band, which is added to the magnitude](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/extinction_chain.svg)
+
+*From a column density to a magnitude: what each step makes, and below it the parameter of `e_params` that sets it, with its default. The column density comes from your particles or from a dust map.*
+
+The column density `col_NH` of a star, in cm^-2 (the hydrogen of its atoms and of its molecules, N_HI + 2 N_H2), becomes its reddening `E(B-V)` when it is divided by `q_dust`, and then its reference extinction `A_0` when that is multiplied by `total_to_selective`. The extinction `A_<band>` of each band is `A_0` multiplied by a coefficient of the band. It is added once to the magnitude of the band, which was the intrinsic magnitude plus the distance modulus, so that a run that stopped and goes on does not add it twice. The catalog has the reddening `E(B-V)`, the reference extinction `A_0` and the extinction `A_<band>` of every band, and the intrinsic magnitudes in the columns suffixed `_Intrinsic`.
+
+For example, with a column density for each of your particles, interpolated in distance and angles around the observer, and the default ratios written out:
+
+```python
+import ananke as an
+
+# the decimal logarithm of the hydrogen column density between the observer and each particle, in cm^-2
+particles['log10_NH'] = log10_nh
+e_params = {'q_dust': 2.5e22,                 # N_H / E(B-V), in cm^-2 per magnitude
+            'total_to_selective': 3.1,        # A_V / E(B-V)
+            'spherical_interpolation': True}
+ananke = an.Ananke(particles, 'my_galaxy', e_params=e_params, **survey_settings)  # the other settings of the run
+```
+
+The keys of `e_params` are:
+
+- `q_dust`, the ratio N_H / E(B-V) between the column density and the reddening, 2.5e+22 by default.
+- `total_to_selective`, the ratio A_V / E(B-V) between the extinction and the reddening, 3.1 by default.
+- `mw_model`, to take the column densities from a dust map of the Milky Way instead of the particles, for example `'Marshall2006'`, the map of Marshall et al. (2006), which is the only one for now.
+- `vizier_server`, with an `mw_model`, the mirror of VizieR that the map is got from, such as `'vizier.cfa.harvard.edu'`. By default the server that `astroquery` is configured to use is asked first, and the others in turn if it cannot give the map, with a warning for each that could not.
+- `spherical_interpolation`, to interpolate the column densities of the particles along distance, longitude and latitude from the observer, and not in cartesian coordinates, which is the default.
+- `no_extrapolation`, to give a column density, and with it an extinction, of nan where the interpolation has no data (beyond the particles, or beyond the last bin of a map and outside of it), instead of extrapolating, which is the default.
+- `extinction_coeff`, the coefficients of the bands, which by default are those of the photometric system of each band.
+
+**The column density of your particles.** Give each particle, in the key `log10_NH`, the decimal logarithm of the column density between the observer and itself, in cm^-2. The column density of a star is then interpolated from those of the particles around it, in three steps.
+
+1. The particles of the shell of distances of the run (`rshell`), widened by 10% on each side, are the corners of a mesh of cells that fills the space between them without overlapping: their Delaunay triangulation, made of triangles in the figure below, which is in two dimensions, and of tetrahedra in the three dimensions of the run. The observer is one more corner, with a column density of 0, since it sees no dust: the column density grows from nothing.
+2. A star is in one of the cells. Its column density is linear inside of the cell: the average of the column densities of the corners, each weighted by how close the star is to it. The result is continuous from one cell to the next.
+3. A star beyond the particles is in no cell. It takes the value where its line of sight, from the observer, leaves the mesh, which is that of the last particles along it. With `no_extrapolation` its column density is nan instead.
+
+![The mesh of triangles that joins particles and an observer, in two cases: the observer among the particles and far from them, each with a star inside of a triangle and a star beyond the particles](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/extinction_particles.svg)
+
+*The mesh of the column densities of the particles, in two dimensions, with the observer among the particles (a survey of the inside of a galaxy) and far from them (a survey of a galaxy nearby). The corners are the observer, with no dust, and the particles. The star inside of the shaded triangle has the weighted average of its three corners, and the star beyond the particles has the value where its line of sight leaves the mesh.*
+
+With `spherical_interpolation` the mesh is made in distance, longitude and latitude from the observer, and not in cartesian coordinates.
+
+**The column density of a dust map.** A dust map of the Milky Way gives the column density along lines of sight instead of at the positions of particles, so it has a scheme of its own. `mw_model='Marshall2006'` takes the three-dimensional map of the inner Galaxy of [Marshall et al. (2006)](https://scixplorer.org/abs/2006A&A...453..635M): a line of sight every 15 arcminutes in the region within 100 degrees of the Galactic center in longitude and within 10 degrees of the Galactic plane in latitude, each with the extinction in bins of distance. It is the catalogue J/A+A/453/635 of VizieR, which a run asks for over the network when it needs it. Its extinction, in the Ks band, is converted to the V band with the universal law of extinction below, and to a column density with `q_dust` and `total_to_selective`, so that the `A_0` of a star is the extinction of the map at its position, whatever the two ratios. When both a map and the `log10_NH` of the particles are given, the map is used. The column density of a star comes in three steps again.
+
+1. The lines of sight are points on the sky, in longitude and latitude, and their Delaunay triangulation makes triangles of three of them. The direction of a star is in one of the triangles, or in none.
+2. Along each line of sight the column density goes linearly from 0 at the observer through the bins of the map, and holds the value of its last bin beyond it. At the distance of the star, the column density of the star is the average of those of the three lines of sight of its triangle, each weighted by how close the direction of the star is to it.
+3. A star in no triangle, outside of the map, has no dust. With `no_extrapolation` its column density is nan, as it is for a star beyond the last bin of the nearest of the three lines of sight of its triangle.
+
+![The triangles that join the lines of sight of a map on the sky, and the column density along the three lines of sight of the triangle of a star and along its own](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/extinction_sightlines.svg)
+
+*The mesh of the lines of sight of a toy map. On the left, the sky: the star inside of a triangle has the weighted average of its three corners. On the right, the column density along the three lines of sight, and along the star, which is their average: the lines of sight stop at different distances, and the star keeps the last value beyond them, up to a nan beyond the nearest last bin with `no_extrapolation` (the open circle). The star outside of the map has no dust.*
+
+**The coefficients of the bands.** The extinction of a band is `A_0` multiplied by a coefficient that depends on the band, which each photometric system gives its own way. The coefficients of Gaia DR2 come from the [Gaia Collaboration, Babusiaux et al. (2018)](https://scixplorer.org/abs/2018A&A...616A..10G), the paper of the observational Hertzsprung-Russell diagrams of Gaia DR2 (its Table 1 and Equation 1): they are empirical polynomials in the intrinsic color BP-RP of the star and in `A_0` itself, so that a coefficient depends on the star and on how dusty its line of sight is. Every other photometric system uses the universal law of extinction of [Wang and Chen (2019)](https://scixplorer.org/abs/2019ApJ...877..116W), at the effective wavelength of the band. They derived it from red clump stars, with the surveys APOGEE, Gaia DR2, Pan-STARRS1, SDSS, APASS, 2MASS and WISE, as an adjustment of the classical R_V = 3.1 curve in the optical (a polynomial in 1/wavelength, from 0.3 to 1 micron: their Equation 9) and a power law of index 2.07 in the near-infrared (from 1 to 3.33 micron: their Equation 10). It gives `A_lambda / A_V`, so it takes no account of the star. It has nothing to say outside of 0.3 to 3.33 micron: a band beyond it has an extinction of nan, and so magnitudes of nan, with a warning.
+
+![The universal law of extinction against wavelength, from 0.3 to 3.33 micron, with its optical and near-infrared laws and nan outside](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/extinction_universal_law.svg)
+
+*The universal law of extinction: the optical law and the near-infrared law join at 1 micron, and the law is nan outside of 0.3 to 3.33 micron.*
+
+To use other coefficients, give `extinction_coeff` as a function of the catalog that returns a dictionary with the coefficient of each band, or as such a dictionary, whose values are numbers, or arrays with a coefficient for each star, or as a list of them, that are merged, the last one winning for a band. The keys are the names of the bands of the catalog (`ananke.galaxia_catalogue_mag_names`), all of them, and the function is given the columns of the catalog, among them `E(B-V)` and `A_0`. For example, to take the dust from the map of Marshall et al. through a mirror of VizieR of your choice, with coefficients of your own in the bands of Gaia DR2:
+
+```python
+e_params = {'mw_model': 'Marshall2006',
+            'vizier_server': 'vizier.cfa.harvard.edu',
+            'extinction_coeff': {'gaia__dr2_g': 0.85, 'gaia__dr2_gbp': 1.05, 'gaia__dr2_grp': 0.6}}
+ananke = an.Ananke(particles, 'my_galaxy', e_params=e_params, **survey_settings)
+```
+
+Every key is documented by the class method `Ananke.display_extinction_docs()`.
+
 ## Project genesis
 
 [![Gaia mock star survey from FIRE](https://bpb-us-e1.wpmucdn.com/sites.northwestern.edu/dist/6/84/files/2018/06/m12f-lsr1-threecolor-medfilt-crop-50-28irpjo.png)](https://fire.northwestern.edu/ananke/)

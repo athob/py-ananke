@@ -23,6 +23,9 @@ columns, that has what the driver reads from it.
 import contextlib
 import importlib
 import io
+import pathlib
+import re
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -703,6 +706,100 @@ def test_the_extinctions_are_made_by_the_pipeline_on_the_catalogue_with_the_inte
     assert set(extinctions.columns) == {"A_g", "A_r"} and set(output.selections[0]) == {"A_g", "A_r"}
     assert extinctions["A_g"].to_numpy() == pytest.approx(0.8 * 4.0 * 10.0 ** log10_nh / 2.0e22, rel=1e-9)
     assert df["g"].to_numpy() == pytest.approx((original["g"] + extinctions["A_g"]).to_numpy(), abs=1e-12)
+
+
+# -- what the README says of the extinction ---------------------------------------------------------------
+
+def readme_section():
+    readme = (pathlib.Path(__file__).resolve().parents[2] / "README.md").read_text(encoding="utf-8")
+    return readme.split("\n### Extinction\n")[1].split("\n## ")[0]
+
+
+def test_the_keys_that_the_readme_lists_for_e_params_are_those_that_the_driver_documents_with_their_defaults():
+    section = readme_section()
+    listed = section.split("The keys of `e_params` are:\n\n")[1].split("\n\n")[0]
+    keys = re.findall(r"^- `(\w+)`", listed, flags=re.M)
+    documented = re.findall(r"^\s+(\w+) : ", ExtinctionDriver.__init__.__doc__, flags=re.M)
+    assert keys == [key for key in documented if key != "ananke"]
+    assert f"{Q_DUST} by default" in listed and f"{TOTAL_TO_SELECTIVE} by default" in listed
+
+
+def test_the_examples_of_the_readme_are_what_the_driver_accepts_and_do_what_the_readme_says():
+    blocks = re.findall(r"```python\n(.*?)```", readme_section(), flags=re.S)
+    assert len(blocks) == 2
+    called = []
+    namespace = {"an": SimpleNamespace(Ananke=lambda *args, **keywords: called.append((args, keywords))),
+                 "particles": {}, "log10_nh": np.array([21.0, 22.0]), "survey_settings": {"sampling_factor": 1}}
+    for block in blocks:                                                         # (the examples, as a user would run them)
+        exec(block.replace("import ananke as an\n", ""), namespace)
+    (args_1, keywords_1), (args_2, keywords_2) = called
+    assert args_1 == (namespace["particles"], "my_galaxy") and list(namespace["particles"]) == ["log10_NH"]
+    assert args_2 == (namespace["particles"], "my_galaxy") and keywords_1["sampling_factor"] == keywords_2["sampling_factor"] == 1
+    # the first: the particles' column densities, the defaults of the ratios written out, and the spherical interpolation
+    wavelengths = units.Quantity([0.55, 2.2], "micron")
+    system = FakePhotoSystem("fake/missing", ["g", "r"], effective_wavelengths=wavelengths)
+    with pytest.warns(UserWarning, match="default_extinction_coeff isn't defined"):
+        first = ExtinctionDriver(FakeAnanke(photosystems=[system]), **keywords_1["e_params"])
+    assert (first.q_dust, first.total_to_selective) == (Q_DUST, TOTAL_TO_SELECTIVE)
+    assert first.spherical_interpolation is True and first.mw_model is None
+    # the second: the map, the mirror of VizieR that is given, and the coefficients of the three bands of Gaia DR2
+    bands = ("gaia__dr2_g", "gaia__dr2_gbp", "gaia__dr2_grp")
+    second = ExtinctionDriver(FakeAnanke(mags=bands), **keywords_2["e_params"])
+    assert second.mw_model == "Marshall2006" and second.vizier_server == "vizier.cfa.harvard.edu"
+    a_0 = np.array([0.5, 2.0])
+    extinctions = ExtinctionDriver._expand_and_apply_extinction_coeff(catalogue(2), a_0, second.extinction_coeff)
+    assert set(extinctions) == set(bands)
+    assert extinctions["gaia__dr2_gbp"] == pytest.approx(1.05 * a_0, abs=1e-12)
+
+
+def test_the_particles_used_are_those_in_the_shell_of_the_run_widened_by_ten_percent_on_each_side(monkeypatch):
+    received = []
+    class Recorder:
+        def __init__(self, points, values, **keywords):
+            received.append(np.linalg.norm(points, axis=1))
+    monkeypatch.setattr(MODULE.utils, "LinearNDInterpolatorLOSExtrapolator", Recorder)
+    radii = np.array([0.85, 0.89, 0.91, 1.5, 2.19, 2.21, 2.4])
+    positions = np.zeros((radii.size, 3))
+    positions[:, 0] = radii
+    ExtinctionDriver._make_column_density_interpolator(positions, np.ones(radii.size), rshell=(1.0, 2.0))
+    assert received[0] == pytest.approx([0.91, 1.5, 2.19])
+
+
+def test_the_observer_has_no_dust_and_a_star_beyond_the_particles_takes_the_value_where_its_line_of_sight_leaves_them():
+    ananke, sphere, log10_nh = particle_ananke()
+    interpolator = make_driver(ananke).column_density_interpolator
+    assert interpolator(np.zeros(3)) == 0.0
+    assert interpolator(3.0 * sphere) == pytest.approx(10.0 ** log10_nh, rel=1e-9)                # (the particles are on the hull)
+    assert np.isnan(make_driver(ananke, no_extrapolation=True).column_density_interpolator(3.0 * sphere)).all()
+
+
+def test_a_star_outside_of_the_map_has_no_dust_unless_it_is_asked_for_nan(monkeypatch):
+    marshall_map(monkeypatch)
+    outside = cartesian(80.0, 0.0, 2.0)                                           # (the map is from 0 to 40 degrees of longitude)
+    assert make_driver(mw_model="Marshall2006").column_density_interpolator(outside) == 0.0
+    assert np.isnan(make_driver(mw_model="Marshall2006", no_extrapolation=True).column_density_interpolator(outside)).all()
+
+
+def test_the_map_is_used_when_the_particles_have_column_densities_too(monkeypatch):
+    marshall_map(monkeypatch)
+    ananke, _, _ = particle_ananke()
+    assert isinstance(make_driver(ananke, mw_model="Marshall2006").column_density_interpolator,
+                      LinearLOSGridInterpolatorExtrapolator)
+
+
+def test_the_reference_extinction_of_a_star_is_the_extinction_of_the_map_at_its_position_whatever_the_two_ratios(monkeypatch):
+    table, extinctions = marshall_map(monkeypatch)
+    lon, lat, dist = sky_grid(LONGITUDES, LATITUDES, DISTANCES)
+    inside = (lon > 0) & (lon < 40) & (lat > -20) & (lat < 20)
+    positions = cartesian(lon, lat, dist)[inside]
+    for q_dust, total_to_selective in ((2.5e22, 3.1), (1.0e22, 5.0)):
+        df = pd.DataFrame(positions, columns=["px", "py", "pz"])
+        driver = make_driver(mw_model="Marshall2006", q_dust=q_dust, total_to_selective=total_to_selective)
+        for band in ("g", "r"):
+            df[INTRINSIC(band)], df[band] = 1.0, 11.0
+        df["dmod"] = 10.0
+        run(df, interpolator=driver.column_density_interpolator, q_dust=q_dust, total_to_selective=total_to_selective)
+        assert df["A_0"].to_numpy() == pytest.approx(extinctions[inside], rel=1e-9)
 
 
 if __name__ == '__main__':

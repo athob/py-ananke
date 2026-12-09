@@ -218,6 +218,21 @@ here only as far as they reach py-ananke, under the version that pins them.
   for the structures and the field with `k_params`, the keys of an age window, the rule that
   makes the edges the places where two windows hand over, and its figures. The example of
   the README is run by a test through the code that reads it, so that it stays true.
+- Figures of the extinction, with the section of the README on it: the steps from a column
+  density to the magnitudes, with the parameter of `e_params` that sets each and its
+  default; the mesh of triangles of the column densities of the particles, with the
+  observer among them and far from them, and the one of the lines of sight of a dust map,
+  each with a star inside of a triangle and a star beyond them; and the universal law of
+  extinction. They are drawn by `docs/make_extinction_figures.py`
+  from the code that they show (the defaults, the interpolator of the lines of sight of a
+  map, the universal law), and a test checks that they are what the code draws.
+- A section of the README on the extinction: when it runs, what it makes of a column density,
+  the keys of `e_params`, how the column density of a star is interpolated from the
+  particles and from a dust map (the Delaunay meshes, and what a star beyond them or outside
+  of the map gets), and the coefficients of the bands with their references, with two
+  examples. The examples are run by a test through the driver, and tests check what the
+  section says of the shell of the particles, of the observer, of the outside of the map and
+  of the reference extinction of the map.
 
 ### Changed
 

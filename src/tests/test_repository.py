@@ -685,12 +685,25 @@ def test_the_figures_of_the_readme_that_come_from_this_repository_exist_and_are_
             xml.etree.ElementTree.parse(ROOT / path)   # raises when the file is not well-formed
 
 
+def test_the_readme_explains_the_extinction_with_the_four_figures_that_the_documentation_has_of_it():
+    readme = read("README.md")
+    assert "\n### Extinction\n" in readme.split("\n## What's under the hood\n")[1].split("\n## Project genesis\n")[0]
+    section = readme.split("\n### Extinction\n")[1].split("\n## ")[0]
+    pattern = r"raw\.githubusercontent\.com/athob/py-ananke/main/docs/source/_static/(extinction_\w+\.svg)"
+    assert set(re.findall(pattern, section)) == {path.name for path in (ROOT / "docs" / "source" / "_static").glob("extinction_*.svg")}
+    for name in ("chain", "particles", "sightlines", "universal_law"):        # (each figure is shown in the README, as an image and not as a link)
+        assert re.search(rf"!\[[^\]]+\]\([^)]*extinction_{name}\.svg\)", section), name
+        assert re.search(rf"extinction_{name}\.svg\)\n\n\*[^\n]+\*\n", section), f"{name} has no caption"
+    assert "`Ananke.display_extinction_docs()`" in section
+
+
 FIGURES = sorted((ROOT / "docs" / "source" / "_static").glob("*.svg"))
 
 
-def test_the_figures_of_the_documentation_are_the_schematic_and_those_of_the_age_windows():
+def test_the_figures_of_the_documentation_are_the_schematic_and_those_of_the_age_windows_and_of_the_extinction():
     assert [path.name for path in FIGURES] == ["age_windows_edges.svg", "age_windows_nodes.svg", "age_windows_uneven.svg",
-                                               "pipeline.svg"]
+                                               "extinction_chain.svg", "extinction_particles.svg",
+                                               "extinction_sightlines.svg", "extinction_universal_law.svg", "pipeline.svg"]
 
 
 @pytest.mark.parametrize("figure", FIGURES, ids=lambda path: path.name)
