@@ -312,6 +312,18 @@ def test_masses_beyond_the_given_range_widen_it():
     assert integrate.trapezoid(estimated.y, estimated.x) == pytest.approx(200, rel=1e-9)
 
 
+class NumpyThatSorts:
+    """numpy, but that sorts with one kind of sort whatever it is asked (what the driver sees of it, not what scipy sees)."""
+    def __init__(self, kind):
+        self._kind = kind
+
+    def argsort(self, a, *args, **keywords):
+        return np.argsort(a, kind=self._kind)
+
+    def __getattr__(self, name):
+        return getattr(np, name)
+
+
 @pytest.mark.parametrize("kind", ["stable", "heapsort", "quicksort"])
 @pytest.mark.parametrize("seed", range(6))
 def test_how_a_sort_orders_masses_that_are_equal_does_not_change_the_estimate(monkeypatch, kind, seed):
@@ -319,8 +331,7 @@ def test_how_a_sort_orders_masses_that_are_equal_does_not_change_the_estimate(mo
     # mass, a unit in the last place apart): numpy 1.26 on Python 3.9 ordered them in a way that held 215 stars for 200
     masses = masses_between(200, 0.9, 2.5, seed=seed)
     reference = estimate(masses, mass_range=(1.0, 2.0))
-    original = np.argsort
-    monkeypatch.setattr(np, "argsort", lambda a, *args, **keywords: original(a, kind=kind))
+    monkeypatch.setattr(MODULE, "np", NumpyThatSorts(kind))     # (in the driver only: scipy sorts with the stable sort it asks for)
     estimated = estimate(masses, mass_range=(1.0, 2.0))
     assert integrate.trapezoid(estimated.y, estimated.x) == pytest.approx(200, rel=1e-9)
     np.testing.assert_array_equal(estimated.x, reference.x)
