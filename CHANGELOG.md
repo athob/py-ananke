@@ -196,6 +196,8 @@ here only as far as they reach py-ananke, under the version that pins them.
   the estimate of the number distribution of the stars that a survey draws, and how the
   driver goes from the particles to their integrated and residual photometry. The range of
   the masses that the survey reaches is not tested.
+- A test checks that the annotations are valid on the oldest Python supported, 3.9, which mypy no longer checks against since its
+  version 2.0: a union written `int | None` fails it, in a module that does not have `from __future__ import annotations`.
 - A floor for the coverage of the tests, of 98% by lines and branches (`fail_under` in
   `pyproject.toml`), which the report of CI on Python 3.12 enforces: when the coverage rises
   it is raised, and a change that lowers it needs a test, not a lower floor.
