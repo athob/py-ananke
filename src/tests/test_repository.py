@@ -95,6 +95,17 @@ def test_no_job_of_ci_is_allowed_to_fail():
     for name, job in jobs_of("ci.yml").items():
         assert name in allowed or "continue-on-error" not in job, f"{name} is allowed to fail"
 
+def test_ci_type_checks_the_tools_that_build_py_ananke_with_the_settings_made_for_them():
+    ci = read(".github/workflows/ci.yml")
+    assert "mypy --config-file .github/mypy-build.ini src/_build_utils.py" in ci
+    settings = read(".github/mypy-build.ini")
+    assert "[mypy]" in settings and "disallow_untyped_defs = True" in settings
+    # what the checker reads the hints of: packaging has its own, setuptools has none and the stubs are used
+    types = {line.strip() for line in read(".github/requirements/requirements-types.in").splitlines()}
+    assert {"packaging", "types-setuptools"} <= types
+    # and setuptools is not to be left unchecked: nothing in the settings may say its imports can be missing
+    assert "[mypy-setuptools" not in settings
+
 def test_cd_waits_for_a_workflow_that_exists():
     match = re.search(r'WORKFLOW_FILE="([^"]+)"', read(".github/workflows/cd.yml"))
     assert match, "the CD workflow no longer says which workflow it waits for"

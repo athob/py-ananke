@@ -196,8 +196,8 @@ here only as far as they reach py-ananke, under the version that pins them.
   the estimate of the number distribution of the stars that a survey draws, and how the
   driver goes from the particles to their integrated and residual photometry. The range of
   the masses that the survey reaches is not tested.
-- A CI job that checks the type hints of the package with mypy (the settings are in `pyproject.toml`). For now it informs and
-  does not hold `stable` back.
+- A CI job that checks the type hints of the package and of the tools that build it with mypy (the settings are in `pyproject.toml`
+  and `.github/mypy-build.ini`). For now it informs and does not hold `stable` back.
 - A test checks that the annotations are valid on the oldest Python supported, 3.9, which mypy no longer checks against since its
   version 2.0: a union written `int | None` fails it, in a module that does not have `from __future__ import annotations`.
 - Every function of the package and of the tools that build it has type hints, and a test checks it.

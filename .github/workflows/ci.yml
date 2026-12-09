@@ -153,6 +153,8 @@ jobs:
       run: pip install --require-hashes -r .github/requirements/requirements-types.txt
     - name: Check the type hints
       run: mypy
+    - name: Check the type hints of the tools that build the package
+      run: mypy --config-file .github/mypy-build.ini src/_build_utils.py
 
   promote:
     name: Promote develop to stable

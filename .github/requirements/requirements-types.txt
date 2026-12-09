@@ -314,6 +314,10 @@ numpy==2.5.5 \
     # via
     #   -r requirements-types.in
     #   pandas-stubs
+packaging==26.4 \
+    --hash=sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2 \
+    --hash=sha256:c4b671c41ddb9bf26e543c37723610d28fb6bf7affc4da17cf048d419d2c062a
+    # via -r requirements-types.in
 pandas-stubs==2.3.3.260113 \
     --hash=sha256:076e3724bcaa73de78932b012ec64b3010463d377fa63116f4e6850643d93800 \
     --hash=sha256:ec070b5c576e1badf12544ae50385872f0631fc35d99d00dc598c2954ec564d3
@@ -326,6 +330,10 @@ types-pytz==2026.6.0.20261206 \
     --hash=sha256:0f431501c84bfdd83814246e0e499c62545b2032b95e58fdbc60c25c8e06eb59 \
     --hash=sha256:e099103b2a0599e44ac5fcde1810d1505c71942b2edd687f6067fcbabdd78b08
     # via pandas-stubs
+types-setuptools==84.2.0.20261204 \
+    --hash=sha256:3965c19fe0184d73df7f3b1852e284491233b9b091ee036f0c26b80544c51762 \
+    --hash=sha256:eb1862c900a64b45d72ce6c82456e300550e56a92498f52c8e841eff6dc01d70
+    # via -r requirements-types.in
 typing-extensions==4.16.0 \
     --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 \
     --hash=sha256:dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5
