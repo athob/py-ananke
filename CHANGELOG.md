@@ -485,7 +485,11 @@ here only as far as they reach py-ananke, under the version that pins them.
   particle that has no star in the catalogue got a function that was bound to the driver, so
   that it failed when it was called, and the integral of a flux failed with a `TypeError`
   on NumPy 2.4 and later, which no longer convert an array of one number to a scalar: both
-  work. The driver is still experimental: it was not run on a real survey.
+  work. The estimate of the distribution of the masses of a particle held more stars than
+  it had when its mass range was widened to reach masses beyond it, with numpy 1.26 on
+  Python 3.9: points of the same mass were ordered as the sort pleased, and now they stay in
+  the order that they were made in. The driver is still experimental: it was not run on a
+  real survey.
 
 ## [0.6.0] - 2026-08-10
 

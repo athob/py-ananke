@@ -358,7 +358,11 @@ class IntegratedLightDriver:
         # refine estimate by shifting from stepwise to linear, conserving integral
         masses = distribution_masses[1:-1]
         distribution_masses = np.hstack([distribution_masses[[0,-1]], distribution_mass_centroids, masses])
-        temp = np.argsort(distribution_masses)
+        # (points of the same mass keep the order that they were made in, the one that they have between the edges and the
+        # centroids: a mass range widened to just beyond the masses makes such ties at its ends, and the integral changes with
+        # the order that a sort gives them)
+        rank = np.hstack([-1, 2*distribution_mass_centroids.size, 2*np.arange(distribution_mass_centroids.size), 2*np.arange(masses.size) + 1])
+        temp = np.lexsort((rank, distribution_masses))
         distribution_masses = np.hstack([mass_range[0],distribution_masses[temp],mass_range[1]])
         distribution = np.hstack([0,np.hstack([distribution[[0,-1]],distribution,((masses-distribution_mass_centroids[:-1])*distribution[:-1] + (distribution_mass_centroids[1:]-masses)*distribution[1:])/np.diff(distribution_mass_centroids)])[temp],0])
         # filling zeros and applying interpolation
