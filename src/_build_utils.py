@@ -80,8 +80,8 @@ def all_files(*paths: str, basedir: Union[str, pathlib.Path] = '.') -> List[str]
 
 def make_package_data() -> Dict[str, List[str]]:
     for_all_files = ('__license__', )
-    return {NAME: all_files(*for_all_files,
-                            basedir=pathlib.Path(SRC_DIR, NAME))}
+    return {NAME: ['py.typed'] + all_files(*for_all_files,
+                                           basedir=pathlib.Path(SRC_DIR, NAME))}
 
 
 def get_submodule_commit(repo_owner: str, repo_name: str, commit_sha: str, submodule_path: str) -> str:

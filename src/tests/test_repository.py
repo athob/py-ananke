@@ -104,6 +104,35 @@ def test_ci_type_checks_the_tools_that_build_py_ananke_with_the_settings_made_fo
     # and setuptools is not to be left unchecked: nothing in the settings may say its imports can be missing
     assert "[mypy-setuptools" not in settings
 
+def test_the_marker_of_the_type_hints_is_there_and_says_nothing_is_partial():
+    # PEP 561: an empty py.typed says the package is typed all through; "partial" in it would say it is not
+    marker = ROOT / "src" / "ananke" / "py.typed"
+    assert marker.is_file() and marker.read_bytes() == b""
+
+def test_the_package_data_starts_with_the_marker_of_the_type_hints(monkeypatch):
+    from .. import _build_utils as build
+    monkeypatch.chdir(ROOT)
+    data = build.make_package_data()
+    assert list(data) == [build.NAME]
+    assert data[build.NAME][0] == "py.typed"                            # PEP 561: the marker of the type hints
+    assert {"__license__/LICENSE", "__license__/__init__.py"} <= set(data[build.NAME])
+
+def test_setuptools_ships_the_marker_of_the_type_hints_with_the_package(monkeypatch):
+    # what the wheel and the sdist hold of the package is what setuptools collects of it with its package data (alone: with
+    # include_package_data, setuptools would also run egg_info, which writes in the tree)
+    from setuptools import Distribution
+    from setuptools.command.build_py import build_py
+    from .. import _build_utils as build
+    monkeypatch.chdir(ROOT)
+    distribution = Distribution({"name": build.NAME, "packages": [build.NAME], "package_dir": {"": build.SRC_DIR},
+                                 "package_data": build.make_package_data()})
+    command = build_py(distribution)
+    command.finalize_options()
+    command.analyze_manifest()
+    package_dir = ROOT / build.SRC_DIR / build.NAME
+    shipped = command.find_data_files(build.NAME, str(package_dir))
+    assert {"py.typed", "__license__/LICENSE"} <= {pathlib.Path(path).relative_to(package_dir).as_posix() for path in shipped}
+
 def test_cd_waits_for_a_workflow_that_exists():
     match = re.search(r'WORKFLOW_FILE="([^"]+)"', read(".github/workflows/cd.yml"))
     assert match, "the CD workflow no longer says which workflow it waits for"

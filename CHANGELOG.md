@@ -201,6 +201,8 @@ here only as far as they reach py-ananke, under the version that pins them.
 - A test checks that the annotations are valid on the oldest Python supported, 3.9, which mypy no longer checks against since its
   version 2.0: a union written `int | None` fails it, in a module that does not have `from __future__ import annotations`.
 - Every function of the package and of the tools that build it has type hints, and a test checks it.
+- The package ships a `py.typed` marker ([PEP 561](https://peps.python.org/pep-0561/)): the type checkers of the people
+  who use it read its type hints. A test checks that setuptools ships it.
 - A floor for the coverage of the tests, of 98% by lines and branches (`fail_under` in
   `pyproject.toml`), which the report of CI on Python 3.12 enforces: when the coverage rises
   it is raised, and a change that lowers it needs a test, not a lower floor.
