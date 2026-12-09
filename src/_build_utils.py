@@ -28,6 +28,8 @@ import urllib.request
 import urllib.parse
 import json
 import configparser
+from types import ModuleType
+from typing import Dict, IO, List, Tuple, Union, cast
 from distutils.errors import CompileError
 from packaging import version
 
@@ -51,7 +53,7 @@ IS_BUILD = any(
 
 
 # force printing to the terminal even if stdout was redirected
-def say(text):
+def say(text: str) -> None:
     text += ' '
     sys.stdout.write(text)
     sys.stdout.flush()
@@ -68,7 +70,7 @@ def say(text):
 
 
 # get the list of all files in the given directories (including those in nested directories)
-def all_files(*paths, basedir='.'):
+def all_files(*paths: str, basedir: Union[str, pathlib.Path] = '.') -> List[str]:
     basedir = pathlib.Path(basedir)
     return [str(pathlib.Path(dirpath, f).relative_to(basedir))
             for path in paths
@@ -76,13 +78,13 @@ def all_files(*paths, basedir='.'):
             for f in files]
 
 
-def make_package_data():
+def make_package_data() -> Dict[str, List[str]]:
     for_all_files = ('__license__', )
     return {NAME: all_files(*for_all_files,
                             basedir=pathlib.Path(SRC_DIR, NAME))}
 
 
-def get_submodule_commit(repo_owner, repo_name, commit_sha, submodule_path):
+def get_submodule_commit(repo_owner: str, repo_name: str, commit_sha: str, submodule_path: str) -> str:
     """
     Get submodule commit hash for a specific GitHub repository commit.
 
@@ -136,7 +138,7 @@ def get_submodule_commit(repo_owner, repo_name, commit_sha, submodule_path):
     raise FileNotFoundError(f"Submodule path '{submodule_path}' not found in repository")
 
 
-def clone_and_checkout_submodules(root_dir, submodule_names):
+def clone_and_checkout_submodules(root_dir: pathlib.Path, submodule_names: List[str]) -> None:
     parsed_url = urllib.parse.urlparse(__url__)
     url_path = pathlib.Path(parsed_url.path)
     gitmodules = configparser.ConfigParser()
@@ -147,18 +149,19 @@ def clone_and_checkout_submodules(root_dir, submodule_names):
             *(url_path.parts[-2:] + (_version.get_versions()['full-revisionid'], submodule_name))
             )
         try:
-            _temp = subprocess.Popen(['git', 'clone', galaxia_url], cwd=root_dir,
-                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
-            for line in iter(_temp.stdout.readline, ""):
+            process = subprocess.Popen(['git', 'clone', galaxia_url], cwd=root_dir,
+                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+            stdout = cast(IO[str], process.stdout)  # (the pipe that was asked for just above)
+            for line in iter(stdout.readline, ""):
                 say(line)
-            _temp.wait()
+            process.wait()
         except RuntimeError as e:
             raise CompileError(str(e) + f"\nError cloning {submodule_name}, aborting...\n")
         _temp = subprocess.call(['git', 'checkout', galaxia_commit], cwd=root_dir / submodule_name)
         # git archive -vvv --remote=<REPO_URL> <REF> | tar -xvf -
 
 
-def check_submodules(root_dir):
+def check_submodules(root_dir: Union[str, pathlib.Path]) -> Tuple[ModuleType, ModuleType]:
     root_dir = pathlib.Path(root_dir)
     # if not pathlib.os.listdir(PYENBID) or not pathlib.os.listdir(PYGALAXIA):
     say("\nChecking submodules, running git...")
@@ -186,7 +189,7 @@ def check_submodules(root_dir):
     return EnBiD_meta, Galaxia_meta
 
 
-def append_install_requires_with_submodules(install_requires):
+def append_install_requires_with_submodules(install_requires: List[str]) -> List[str]:
     EnBiD_meta, Galaxia_meta = check_submodules(ROOT_DIR)
     if IS_BUILD:
         submodule_dependencies = [
@@ -194,9 +197,10 @@ def append_install_requires_with_submodules(install_requires):
             f"galaxia_ananke=={version.Version(Galaxia_meta.__version__).public}"
             ]
     else:
+        # (a module that was imported from a file has the path of it)
         submodule_dependencies = [
-            f"enbid_ananke @ file://{pathlib.Path(EnBiD_meta.__file__).parent.parent}",
-            f"galaxia_ananke @ file://{pathlib.Path(Galaxia_meta.__file__).parent.parent}"
+            f"enbid_ananke @ file://{pathlib.Path(cast(str, EnBiD_meta.__file__)).parent.parent}",
+            f"galaxia_ananke @ file://{pathlib.Path(cast(str, Galaxia_meta.__file__)).parent.parent}"
             ]
     return install_requires + submodule_dependencies
 
