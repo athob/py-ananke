@@ -494,6 +494,10 @@ here only as far as they reach py-ananke, under the version that pins them.
   Python 3.9: points of the same mass were ordered as the sort pleased, and now they stay in
   the order that they were made in. The driver is still experimental: it was not run on a
   real survey.
+- Building the package from files that have no git information, such as an archive of a commit
+  that no tag names or a copy of the files made without `.git`, failed for want of a date, and so
+  did importing a package built from them. The date is that of now when versioneer has none, and
+  the version `0+unknown`: releases, which have both, are not affected.
 
 ## [0.6.0] - 2026-08-10
 
