@@ -59,13 +59,14 @@ def style():
         rules = [f".bg{{fill:{SURFACE[mode]};stroke:{BORDER[mode]}}}",
                  f".th{{fill:{INK[mode]}}}", f".ts{{fill:{MUTED[mode]}}}",
                  f".axis{{stroke:{RULE[mode]}}}", f".edge{{stroke:{MUTED[mode]}}}",
-                 f".dot{{fill:{SURFACE[mode]};stroke:{INK[mode]}}}"]
+                 f".dot{{fill:{SURFACE[mode]};stroke:{INK[mode]}}}",
+                 f".ann{{stroke:{SURFACE[mode]}}}"]
         rules += [f".b{k}{{stroke:{colors_k[mode]}}}" for k, colors_k in enumerate(PALETTE)]
         rules += [f".s{k}{{fill:{colors_k[mode]};stroke:{colors_k[mode]}}}" for k, colors_k in enumerate(PALETTE)]
         return rules
     fixed = ['text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}',
              ".th{font-size:14px;font-weight:500}", ".ts{font-size:12px}",
-             ".axis{stroke-width:0.5}", ".edge{stroke-width:0.5;stroke-dasharray:3 3}", ".dot{stroke-width:1}",
+             ".ann{paint-order:stroke;stroke-width:3px;stroke-linejoin:round}", ".axis{stroke-width:0.5}", ".edge{stroke-width:0.5;stroke-dasharray:3 3}", ".dot{stroke-width:1}",
              ".fin{fill:none;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}",
              ".raw{fill:none;stroke-width:1.4;stroke-dasharray:5 3;stroke-linecap:round}"]
     return "\n".join(fixed + colors(0) + ["@media (prefers-color-scheme:dark){"] + colors(1) + ["}"])
@@ -108,7 +109,7 @@ def figure(bins, x_range, title, description, panels, annotate=False):
     grid = np.unique(np.concatenate([np.linspace(x0, x1, 171), edges, edges - 1e-9, bins.nodes]))
     body = []
 
-    strip_y, strip_h = 62, 28
+    strip_y, strip_h = 56, 22
     for k in range(K):
         lower = x0 if k == 0 else edges[k - 1]
         upper = x1 if k == K - 1 else edges[k]
@@ -123,9 +124,9 @@ def figure(bins, x_range, title, description, panels, annotate=False):
         edge_labels.append(f'<text class="ts" x="{sx(edge) + 4:.1f}" y="{strip_y - 8}">e{i + 1}</text>')
 
     top = strip_y + strip_h + 44
-    height = 92
-    gap = 56
-    bottom = top + len(panels) * (height + gap) - gap + 14
+    height = 56
+    gap = 30
+    bottom = top + len(panels) * (height + gap) - gap + 10
     verticals = [f'<line class="edge" x1="{sx(e):.1f}" y1="{strip_y - 2}" x2="{sx(e):.1f}" y2="{bottom}"/>' for e in edges]
 
     for p, (kind, name) in enumerate(panels):
@@ -152,22 +153,22 @@ def figure(bins, x_range, title, description, panels, annotate=False):
                 body.append(f'<circle class="dot" cx="{sx(edge):.1f}" cy="{yy(value):.1f}" r="3.5"/>')
                 if annotate and abs(value - 0.5) > 0.005:
                     right = i < len(edges) / 2
-                    body.append(f'<text class="ts" x="{sx(edge) + (8 if right else -8):.1f}" y="{yy(value) + 16:.1f}" '
+                    body.append(f'<text class="ts ann" x="{sx(edge) + (8 if right else -8):.1f}" y="{yy(value) + 16:.1f}" '
                                 f'text-anchor="{"start" if right else "end"}">{value:.2f}</text>')
 
-    axis_y = bottom + 20
+    axis_y = bottom + 18
     for tick in range(int(np.ceil(x0)), int(np.floor(x1)) + 1):
         body.append(f'<line class="axis" x1="{sx(tick):.1f}" y1="{bottom + 4}" x2="{sx(tick):.1f}" y2="{bottom + 8}"/>')
         body.append(f'<text class="ts" x="{sx(tick):.1f}" y="{axis_y + 6}" text-anchor="middle">{tick}</text>')
     body.append(f'<text class="ts" x="{RIGHT}" y="{axis_y + 24}" text-anchor="end">age</text>')
-    legend_y = axis_y + 44
+    legend_y = axis_y + 40
     body.append(f'<line class="fin b0" x1="{LEFT}" y1="{legend_y - 4}" x2="{LEFT + 28}" y2="{legend_y - 4}"/>')
     body.append(f'<text class="ts" x="{LEFT + 36}" y="{legend_y}">weight: the window, after the weights of an age are made '
                 f'to sum to 1</text>')
     body.append(f'<line class="raw b0" x1="{LEFT}" y1="{legend_y + 18}" x2="{LEFT + 28}" y2="{legend_y + 18}"/>')
     body.append(f'<text class="ts" x="{LEFT + 36}" y="{legend_y + 22}">profile: before that, 1/2 at the two edges of '
                 f'the bin</text>')
-    total = legend_y + 44
+    total = legend_y + 34
 
     # (no width and no height, only the viewBox: the figure takes the width of what it is shown in, instead of its own 680)
     head = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 {total}" role="img" '
