@@ -20,12 +20,13 @@ existing photometric systems of Galaxia.
 Please note that this module is private.
 """
 from functools import cache
-from typing import Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union, cast
 from warnings import warn
 import inspect
 import urllib.error
 import urllib.request
 import numpy as np
+from numpy.typing import ArrayLike, NDArray
 from astroquery import vizier
 from astropy import units, table, coordinates
 
@@ -35,7 +36,7 @@ from galaxia_ananke import photometry as ph
 __all__ = ['universal_extinction_law', 'marshall2006']
 
 
-def _wang_and_chen_2019_eq_9(lambda_eff):
+def _wang_and_chen_2019_eq_9(lambda_eff: Union[ArrayLike, units.Quantity]) -> NDArray:
     # for optical 0.3 to 1 micron
     lambda_eff = units.Quantity(lambda_eff, unit='micron').value
     coefficients = np.array([[1.0, 0.7499, -0.1086, -0.08909, 0.02905, 0.01069, 0.001707, -0.001002]]).T
@@ -43,7 +44,7 @@ def _wang_and_chen_2019_eq_9(lambda_eff):
     return np.matmul(Y[...,np.newaxis]**np.arange(coefficients.shape[0])[np.newaxis], coefficients)[...,0]
 
 
-def _wang_and_chen_2019_eq_10(lambda_eff):
+def _wang_and_chen_2019_eq_10(lambda_eff: Union[ArrayLike, units.Quantity]) -> NDArray:
     # for near IR 1 to 3.33 micron
     lambda_eff = units.Quantity(lambda_eff, unit='micron').value
     coefficient = 0.3722
@@ -51,7 +52,7 @@ def _wang_and_chen_2019_eq_10(lambda_eff):
     return coefficient * lambda_eff**exponent
 
 
-def universal_extinction_law(lambda_eff):
+def universal_extinction_law(lambda_eff: Union[ArrayLike, units.Quantity]) -> Union[float, NDArray]:
     # return extinction coefficient A_lambda/A_V at lambda effective: it is nan, with a warning, where the two laws do not say
     # anything, outside of their range of 0.3 to 3.33 micron
     lambda_eff = np.asarray(units.Quantity(lambda_eff, unit='micron').value, dtype=float)
@@ -71,7 +72,7 @@ def universal_extinction_law(lambda_eff):
     return coefficients.reshape(shape)[()]
 
 
-def __remove_description_from_quantity(quantity):
+def __remove_description_from_quantity(quantity: Any) -> Any:
     quantity.info.description = ""
     return quantity
 
@@ -99,7 +100,7 @@ def _astroquery_finds_a_mirror() -> bool:
     return 'find_mirror' in inspect.signature(vizier.VizierClass).parameters  # astroquery 0.4.12 and later
 
 
-def _vizier_attempts(vizier_server: Optional[str] = None):
+def _vizier_attempts(vizier_server: Optional[str] = None) -> List[Tuple[str, Callable[[], Any]]]:
     """
     The VizieR services to ask for the map, as a list of ``(label, make)`` to try in turn until one gives it, where ``make``
     gives the service, or None for a server that does not answer. The server that is asked for is the only one to try. By
@@ -113,7 +114,7 @@ def _vizier_attempts(vizier_server: Optional[str] = None):
 
     configured = vizier.Vizier(**options)
 
-    def a_mirror(server):
+    def a_mirror(server: str) -> Callable[[], Any]:
         return lambda: vizier.Vizier(vizier_server=server, **options) if _server_answers(server) else None
 
     attempts = [(configured.VIZIER_SERVER, lambda: configured if _server_answers(configured.VIZIER_SERVER) else None)]
@@ -123,7 +124,7 @@ def _vizier_attempts(vizier_server: Optional[str] = None):
     return attempts
 
 
-def _vizier_failure(failures) -> RuntimeError:
+def _vizier_failure(failures: List[Tuple[str, Union[str, BaseException]]]) -> RuntimeError:
     asked = "\n".join(f"  {label}: {reason if isinstance(reason, str) else f'{type(reason).__name__}: {reason}'}"
                       for label, reason in failures)
     return RuntimeError(
@@ -143,7 +144,7 @@ class _CatalogueNotInMirror(LookupError):
 _NO_ANSWER = "no answer to a request within 3 seconds"
 
 
-def _vizier_warning(label: str, reason) -> str:
+def _vizier_warning(label: str, reason: Union[str, BaseException]) -> str:
     # what is said when a server could not give the map and the next one is tried
     subject = label[0].upper() + label[1:] if label.startswith("the ") else f"VizieR at {label}"
     if isinstance(reason, str):
@@ -165,7 +166,7 @@ def _vizier_recommendation(server: str, first: str) -> str:
             f"configure astroquery: https://docs.astropy.org/projects/astroquery/en/latest/configuration.html)")
 
 
-def _marshall_catalogs(vizier_server: Optional[str] = None):
+def _marshall_catalogs(vizier_server: Optional[str] = None) -> Tuple[str, Any]:
     """
     Ask the servers of ``_vizier_attempts`` in turn for the catalogue of the map, and return ``(server, catalogs)`` of the
     first that gives it. A server that does not answer, or answers with an error (the servers of the CDS can answer
@@ -173,14 +174,17 @@ def _marshall_catalogs(vizier_server: Optional[str] = None):
     and what each said is kept for the error that is raised when none gives it. When the map is got from another server
     than the first that was asked, a warning says how to ask that one first.
     """
-    failures = []
+    failures: List[Tuple[str, Union[str, BaseException]]] = []
     try:
         attempts = _vizier_attempts(vizier_server)
     except Exception as error:
         raise _vizier_failure([("VizieR as astroquery makes it", error)]) from error
     asked = set()
     for position, (label, make) in enumerate(attempts):
-        service, reason, catalogs = None, None, None
+        # (what astroquery makes is untyped, so that the service and the catalogues are Any)
+        service: Any = None
+        reason: Union[str, BaseException, None] = None
+        catalogs: Any = None
         try:
             service = make()
             if service is None:
@@ -239,11 +243,12 @@ def marshall2006(vizier_server: Optional[str] = None) -> table.Table:
     marshall2006 = marshall2006[~without_measurement]
     marshall2006 = table.hstack([marshall2006, table.QTable(dict(zip(['x','y','z'], coordinates.Galactic(l=marshall2006['GLON'], b=marshall2006['GLAT'], distance=marshall2006['r']).cartesian.xyz.to('kpc'))))])
     marshall2006['GLON'] = (marshall2006['GLON']+180*units.deg)%(360*units.deg)-180*units.deg
-    marshall2006['ext'] /= universal_extinction_law([dict(zip(ph.available_photo_systems['padova/2MASS+Spitzer+WISE'].mag_names, ph.available_photo_systems['padova/2MASS+Spitzer+WISE'].effective_wavelengths))['Ks'].to('micron').value])[0]
+    # (the law gives an array for a list of wavelengths, a float only for a wavelength alone)
+    marshall2006['ext'] /= cast(NDArray, universal_extinction_law([dict(zip(ph.available_photo_systems['padova/2MASS+Spitzer+WISE'].mag_names, ph.available_photo_systems['padova/2MASS+Spitzer+WISE'].effective_wavelengths))['Ks'].to('micron').value]))[0]
     return marshall2006
 
 
-def _temp(df):
+def _temp(df: Any) -> Dict[str, Any]:
     """
     Default extinction coefficient function for the Gaia DR2 photometric
     system.
