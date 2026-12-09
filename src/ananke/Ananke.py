@@ -716,8 +716,11 @@ class Ananke:
             p[cls._mass] = np.clip(0.7 + 0.05*np.random.randn(n_parts), 0, 1)*p[cls._massinit]
         return p
 
+    # (the hint is a string and not the class: to send the post-processing to a pool of processes, dill pickles the class Ananke
+    # with the hints of its methods, and it cannot pickle Galaxia_photo.Photometry, which refers to itself: the run then waited
+    # for ever, and a test pickles what the pool is sent)
     @classmethod
-    def display_available_photometric_systems(cls) -> Galaxia_photo.Photometry:
+    def display_available_photometric_systems(cls) -> "Galaxia_photo.Photometry":
         """
             Return a nested dictionary of all photometric systems that are
             available in Galaxia.

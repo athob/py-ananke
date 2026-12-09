@@ -25,6 +25,7 @@ What is deprecated is in test_ananke_deprecated.py.
 import contextlib
 import importlib
 import io
+import warnings
 from types import SimpleNamespace
 
 import enbid_ananke
@@ -595,6 +596,17 @@ def test_the_documentations_that_the_class_prints_are_those_of_what_they_are_abo
 
 def test_the_photometric_systems_that_are_available_are_those_of_galaxia():
     assert Ananke.display_available_photometric_systems() is MODULE.Galaxia_photo.available_photo_systems
+
+
+def test_what_the_pool_of_the_post_processing_is_sent_is_pickled_by_dill_without_a_warning():
+    # Galaxia runs the post-processing in a pool of processes, to which dill sends the method with the class Ananke, whose hints
+    # it pickles as well: a hint that dill cannot pickle (a class that refers to itself, such as that of the photometric systems)
+    # is only a warning, and the workers then never receive the task, so that the run waits for them for ever
+    dill = pytest.importorskip("dill")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", dill.PicklingWarning)
+        pickled = dill.dumps(Ananke._Ananke__pp_observed_mags)
+    assert dill.loads(pickled) is not None
 
 
 def test_every_display_method_that_the_documentation_of_ananke_names_exists():
