@@ -133,6 +133,11 @@ def test_setuptools_ships_the_marker_of_the_type_hints_with_the_package(monkeypa
     shipped = command.find_data_files(build.NAME, str(package_dir))
     assert {"py.typed", "__license__/LICENSE"} <= {pathlib.Path(path).relative_to(package_dir).as_posix() for path in shipped}
 
+def test_the_classifiers_say_the_package_is_typed_if_and_only_if_it_ships_the_marker():
+    # PyPI shows "Typing :: Typed" to those who look for typed packages: it has to be true
+    typed = '"Typing :: Typed"' in read("src/ananke/__metadata__.py")
+    assert typed == (ROOT / "src" / "ananke" / "py.typed").is_file()
+
 def test_cd_waits_for_a_workflow_that_exists():
     match = re.search(r'WORKFLOW_FILE="([^"]+)"', read(".github/workflows/cd.yml"))
     assert match, "the CD workflow no longer says which workflow it waits for"
