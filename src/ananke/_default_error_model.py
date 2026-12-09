@@ -19,11 +19,13 @@ existing photometric systems of Galaxia.
 
 Please note that this module is private.
 """
+from typing import Any, Dict
 import numpy as np
+from numpy.typing import NDArray
 from astropy import units
 from galaxia_ananke import photometry as ph
 
-def _temp(df):
+def _temp(df: Any) -> Dict[str, NDArray]:
     """
     Default error model function for the Gaia DR2 photometric system.
 
@@ -45,14 +47,14 @@ def _temp(df):
     VR    = 'vr'
     TEFF  = 'teff'
     MAS_TO_DEG = (units.mas/units.deg).si.scale
-    def grvs_from_g_rp(gmag, rpmag):
+    def grvs_from_g_rp(gmag: NDArray, rpmag: NDArray) -> NDArray:
         # from equations 2 and 3 of DR2 release paper
         ggrp = gmag - rpmag
         grvs = rpmag + 132.32 - 377.28*ggrp + 402.32*ggrp**2 - 190.97*ggrp**3 + 34.026*ggrp**4
         mask = ggrp < 1.4
         grvs[mask] = rpmag[mask] + 0.042319 - 0.65124*ggrp[mask] + 1.0215*ggrp[mask]**2 - 1.3947*ggrp[mask]**3 + 0.53768*ggrp[mask]**4
         return grvs    
-    def _model(prop, errtype):
+    def _model(prop: NDArray, errtype: str) -> NDArray:
         coeffs = {'gmag'    : [0.000214143, 1.07523e-7, 1.75147],
                   'bprpmag' : [0.00162729, 2.52848e-8, 1.25981],
                   'pospar'  : [0.0426028, 2.583e-10, 0.923162],
