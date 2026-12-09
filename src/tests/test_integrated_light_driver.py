@@ -133,6 +133,22 @@ def masses_between(n, lower, upper, seed=0):
     return (lower ** exponent + u * (upper ** exponent - lower ** exponent)) ** (1 / exponent)
 
 
+# -- what the documentation says --------------------------------------------------------------------
+
+def test_the_documentation_says_that_the_driver_is_experimental_and_leaves_no_placeholder():
+    documented = {"the class": IntegratedLightDriver.__doc__, "its constructor": IntegratedLightDriver.__init__.__doc__,
+                  "its module": MODULE.__doc__}
+    for where, documentation in documented.items():
+        assert "TODO" not in documentation, where
+    assert "experimental" in IntegratedLightDriver.__doc__.lower()
+    assert "experimental" in IntegratedLightDriver.__init__.__doc__.lower()      # (what display_integratedlight_docs prints)
+    assert "experimental" in MODULE.__doc__.lower()
+
+
+def test_the_module_does_not_say_that_the_driver_is_in_the_main_namespace_where_it_is_not():
+    assert "available in the main" not in " ".join(MODULE.__doc__.split())
+
+
 # -- the truncated IMF of Kroupa -----------------------------------------------------------------
 
 @pytest.mark.parametrize("m_min, m_max", [DEFAULT_RANGE, (0.05, 10), (0.001, 1), (0.0799, 0.5001)])

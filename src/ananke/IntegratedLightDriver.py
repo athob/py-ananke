@@ -16,8 +16,10 @@
 """
 Contains the IntegratedLightDriver class definition
 
-Please note that this module is private. The IntegratedLightDriver class is
-available in the main ``ananke`` namespace - use that instead.
+Please note that this module is private, and that the class is experimental:
+it is not in the main ``ananke`` namespace, and an Ananke object makes it (see
+its ``il_params``, ``display_integratedlight_docs`` and ``residuals``) - use
+that instead.
 """
 from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Tuple, List, Dict, Callable
@@ -83,7 +85,12 @@ def make_truncated_kroupa_imf(m_min: float = 0.01, m_max: float = 120) -> Tuple[
 
 class IntegratedLightDriver:
     """
-        TODO
+        Experimental driver that integrates the light of the stars that a
+        survey does not draw, to find the residual photometry of each parent
+        particle (``Ananke.residuals``).
+
+        It is a work in progress: it may change, or be removed, in any later
+        version, and it is not part of the stable interface of ananke.
     """
     _mini = Galaxia_photo_Formatting._mini
     _mact = Galaxia_photo_Formatting._mact
@@ -102,6 +109,9 @@ class IntegratedLightDriver:
     #     })
     def __init__(self, ananke: Ananke, **kwargs: Dict[str, Any]) -> None:
         """
+        Experimental: this driver may change, or be removed, in any later
+        version.
+
         Parameters
         ----------
         ananke : Ananke object
