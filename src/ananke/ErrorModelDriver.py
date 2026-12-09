@@ -21,7 +21,7 @@ available in the main ``ananke`` namespace - use that instead.
 """
 from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Union, Set, List, Dict, Callable
-from numpy.typing import ArrayLike, NDArray
+from numpy.typing import NDArray
 from warnings import warn
 from collections.abc import Iterable, Mapping
 import numpy as np
@@ -34,6 +34,7 @@ from ._constants import *
 if TYPE_CHECKING:
     from .Ananke import Ananke
     import galaxia_ananke as Galaxia
+    from galaxia_ananke.photometry.PhotoSystem import PhotoSystem
 
 __all__ = ['ErrorModelDriver']
 
@@ -76,7 +77,7 @@ class ErrorModelDriver:
         self.__parameters: Dict[str, Any] = kwargs
         self._test_error_model()
     
-    def __getattr__(self, item):
+    def __getattr__(self, item: str) -> Any:
         if (item in self.ananke.__dir__() and item.startswith('particle')):
             return getattr(self.ananke, item)
         else:
@@ -91,7 +92,7 @@ class ErrorModelDriver:
         return self.ananke._galaxia_output
 
     @staticmethod
-    def _expand_and_apply_error_model(df, error_model) -> Dict[str, ArrayLike]:
+    def _expand_and_apply_error_model(df: utils.PDOrVaexDF, error_model: Any) -> Dict[str, Union[float, NDArray]]:
         # (a dictionary, that can be iterated, is one model, as a function is, and not a list of them)
         if not isinstance(error_model, Iterable) or isinstance(error_model, Mapping):
             error_model = [error_model]
@@ -161,7 +162,7 @@ class ErrorModelDriver:
                     df[prop_name] += df[prop_err_name]
 
     @property
-    def errors(self):  # TODO figure out output typing
+    def errors(self) -> Any:  # TODO figure out output typing
         galaxia_output = self.galaxia_output
         error_keys = self._error_keys
         galaxia_output.apply_post_process_pipeline_and_flush(self.__pp_pipeline, error_keys, self.error_model,
@@ -190,8 +191,8 @@ class ErrorModelDriver:
         return self.parameters.get('error_model', [getattr(psys, 'default_error_model', self.__missing_default_error_model_for_photosystem(psys)) for psys in self.ananke.galaxia_photosystems])
     
     @staticmethod
-    def __missing_default_error_model_for_photosystem(photosystem) -> Callable[[utils.PDOrVaexDF], Dict[str, NDArray]]:
-        def __return_zero_error_and_warn(df):
+    def __missing_default_error_model_for_photosystem(photosystem: PhotoSystem) -> Callable[[utils.PDOrVaexDF], Dict[str, NDArray]]:
+        def __return_zero_error_and_warn(df: utils.PDOrVaexDF) -> Dict[str, NDArray]:
             warn(f"Method default_error_model isn't defined for photometric system {photosystem.key}", UserWarning, stacklevel=2)
             return {mag: np.zeros(df.shape[0]) for mag in photosystem.to_export_keys}
         return __return_zero_error_and_warn
