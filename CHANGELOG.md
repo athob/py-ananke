@@ -504,8 +504,8 @@ here only as far as they reach py-ananke, under the version that pins them.
 - The package could not be imported where Python removes the docstrings (`python -OO`): it fills some of
   its docstrings with its defaults when it is imported, and builds its own from those of Galaxia, and
   there were none to fill or to read. A function that has no docstring is now left as it is, and what
-  is taken from the docstring of Galaxia is nothing where there is none. A dependency may still fail
-  there.
+  is taken from the docstring of Galaxia is nothing where there is none. A dependency can still fail
+  there: `pyvo`, which `astroquery` imports, does.
 
 ## [0.6.0] - 2026-08-10
 
