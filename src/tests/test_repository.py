@@ -259,6 +259,26 @@ def test_annotations_do_not_need_a_newer_python_than_the_oldest_one_supported():
                     problems.append(f"{path.relative_to(ROOT)}:{node.lineno}")
     assert not problems, f"use typing.List, typing.Optional... (Python 3.{oldest} is supported): {problems}"
 
+def test_every_function_of_the_package_is_annotated():
+    # every parameter (self and cls apart) and the return of every function and method, the nested ones too:
+    # mypy is told to refuse the others of the package (disallow_untyped_defs in pyproject.toml), and this holds without it
+    def not_annotated(function):
+        arguments = function.args
+        positional = arguments.posonlyargs + arguments.args
+        if positional and positional[0].arg in ("self", "cls"):
+            positional = positional[1:]
+        parameters = positional + arguments.kwonlyargs + [a for a in (arguments.vararg, arguments.kwarg) if a]
+        return [a.arg for a in parameters if a.annotation is None] + (["return"] if function.returns is None else [])
+
+    gaps = []
+    for path in sorted((ROOT / "src" / "ananke").rglob("*.py")):
+        if path.is_symlink() or path.name == "_version.py":
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and not_annotated(node):
+                gaps.append(f"{path.relative_to(ROOT)}:{node.lineno} {node.name}: {not_annotated(node)}")
+    assert not gaps, gaps
+
 def test_cd_builds_with_a_supported_python():
     first, last = supported_pythons()
     python = int(re.search(r'python-version:\s*"3\.(\d+)"', read(".github/workflows/cd.yml")).group(1))
