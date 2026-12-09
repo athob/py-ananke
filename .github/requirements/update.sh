@@ -23,6 +23,7 @@ lock() {  # lock NAME LOWEST_PYTHON [FOLDER]
 lock lint 3.12
 lock test 3.11   # the Pythons still supported: one version per package, which Dependabot needs
 lock test 3.9 ../requirements-frozen   # the end-of-life Pythons, where Dependabot does not look
+lock types 3.12
 lock cd-build 3.12
 
 # actionlint is not a Python package. Its version is ACTIONLINT_VERSION in ci.yml; the sha256

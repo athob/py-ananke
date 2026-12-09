@@ -91,7 +91,9 @@ def test_cd_publishes_only_on_a_push():
 
 def test_no_job_of_ci_is_allowed_to_fail():
     # a job that may fail is red without holding stable back: if one is ever meant to, say so here
-    assert "continue-on-error" not in read(".github/workflows/ci.yml")
+    allowed = {"types"}     # for now: it informs, until the hints of the package are complete
+    for name, job in jobs_of("ci.yml").items():
+        assert name in allowed or "continue-on-error" not in job, f"{name} is allowed to fail"
 
 def test_cd_waits_for_a_workflow_that_exists():
     match = re.search(r'WORKFLOW_FILE="([^"]+)"', read(".github/workflows/cd.yml"))
