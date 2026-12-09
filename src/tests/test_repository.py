@@ -585,6 +585,15 @@ def test_the_figures_of_the_documentation_are_the_schematic_and_those_of_the_age
 
 
 @pytest.mark.parametrize("figure", FIGURES, ids=lambda path: path.name)
+def test_a_figure_has_a_viewbox_and_no_size_so_that_it_takes_the_width_of_the_page_it_is_shown_in(figure):
+    # with a width and a height an image is shown at that size, which is narrower than the page of the README and of the
+    # documentation; with the viewBox alone it has its proportions and no size, and the page gives it its width
+    root = xml.etree.ElementTree.parse(figure).getroot()
+    assert root.get("viewBox") and len(root.get("viewBox").split()) == 4, f"{figure.name} has no viewBox"
+    assert root.get("width") is None and root.get("height") is None, f"{figure.name} has a fixed size, that it should not have"
+
+
+@pytest.mark.parametrize("figure", FIGURES, ids=lambda path: path.name)
 def test_a_figure_has_a_dark_mode_for_every_color_it_sets(figure):
     # the figure follows the color mode of the reader, so a color rule added for the light mode needs its twin in the dark one
     css = re.search(r"<style>(.*?)</style>", figure.read_text(encoding="utf-8"), flags=re.S).group(1)

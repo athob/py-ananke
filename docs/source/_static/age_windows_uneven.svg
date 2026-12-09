@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="496" viewBox="0 0 680 496" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 496" role="img" aria-labelledby="title desc">
 <title id="title">A bin three times wider than its neighbors takes some of their weight</title>
 <desc id="desc">Hat and gaussian windows of the bins between the edges 0, 1, 4 and 5. The profiles are 1/2 at the edges, but the wide window reaches the first and the last edge, so that the two windows that meet there are 0.43 each for the hat and 0.44 each for the gaussian, after the weights are made to sum to 1.</desc>
 <style>

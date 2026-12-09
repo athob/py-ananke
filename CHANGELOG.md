@@ -465,6 +465,9 @@ here only as far as they reach py-ananke, under the version that pins them.
   years. It converts them as 10 to their power, so that on the `'linear'` scale edges and
   nodes are in years. This changes the kernels of a run that used the `'linear'` scale; the
   default `'log'` scale is not affected.
+- The figures of the README and of the documentation have no fixed width any more, only
+  their proportions, so that they take the width of the page that they are shown in, where
+  they stopped at 680 pixels. A test checks it for every figure.
 
 ## [0.6.0] - 2026-08-10
 

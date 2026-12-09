@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="644" viewBox="0 0 680 644" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 644" role="img" aria-labelledby="title desc">
 <title id="title">Five edges make six bins, and the windows of their ages</title>
 <desc id="desc">Six bins from five edges, with a node at the middle of each. The piecewise constant, hat and gaussian windows of each bin are 1/2 at the two edges of the bin, and the two windows that meet at an edge are equal there.</desc>
 <style>

@@ -169,7 +169,8 @@ def figure(bins, x_range, title, description, panels, annotate=False):
                 f'the bin</text>')
     total = legend_y + 44
 
-    head = (f'<svg xmlns="http://www.w3.org/2000/svg" width="680" height="{total}" viewBox="0 0 680 {total}" role="img" '
+    # (no width and no height, only the viewBox: the figure takes the width of what it is shown in, instead of its own 680)
+    head = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 {total}" role="img" '
             f'aria-labelledby="title desc">\n<title id="title">{escape(title)}</title>\n'
             f'<desc id="desc">{escape(description)}</desc>\n'
             f'<style>\n{style()}\n</style>\n<rect class="bg" x="0.5" y="0.5" width="679" height="{total - 1}" rx="6"/>\n'
