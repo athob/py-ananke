@@ -190,6 +190,17 @@ here only as far as they reach py-ananke, under the version that pins them.
   they showed is recorded as an expected failure: both helpers raise an `IndexError` when
   there is nothing to extract (a selection of parameters that is empty, a docstring without
   notes), as such a docstring is composed without the header that they split at.
+- Tests of `IntegratedLightDriver`, the experimental driver of the integrated light, on the
+  Ananke object made for the tests and on small stand-ins of the tables of astropy and of the
+  catalogue of vaex: the Kroupa IMF and its normalization, the integral of a flux over it,
+  the estimate of the number distribution of the stars that a survey draws, and how the
+  driver goes from the particles to their integrated and residual photometry. Three faults
+  that they showed are recorded as expected failures: the driver reads
+  `galaxia_output._mini`, which the output of Galaxia does not have (its key of the initial
+  masses is `_minit`); the residual distributions of all the particles are that of the
+  last one; and a particle that has no star in the catalogue gets a function that is bound
+  to the driver, so that it fails when it is called. The range of the masses that the
+  survey reaches is not tested.
 - A floor for the coverage of the tests, of 93% by lines and branches (`fail_under` in
   `pyproject.toml`), which the report of CI on Python 3.12 enforces: when the coverage rises
   it is raised, and a change that lowers it needs a test, not a lower floor.
