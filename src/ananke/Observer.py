@@ -20,7 +20,7 @@ Please note that this module is private. The Observer class is
 available in the main ``ananke`` namespace - use that instead.
 """
 from __future__ import annotations
-from typing import TYPE_CHECKING, Any, Dict
+from typing import TYPE_CHECKING, Any, Dict, Optional
 from numpy.typing import ArrayLike, NDArray
 import numpy as np
 from galaxia_ananke._defaults import DEFAULTS_FOR_PARFILE
@@ -49,7 +49,7 @@ class Observer:  # TODO SkyCoord for center point: SkyCoord(u=-rSun[0], v=-rSun[
     _default_velocity = np.array([DEFAULTS_FOR_PARFILE[_p] for _p in _vel])
     _pha = _pos+_vel
 
-    def __init__(self, ananke: Ananke, pos3: ArrayLike = None, vel3: ArrayLike = None, **kwargs: Any) -> None:
+    def __init__(self, ananke: Ananke, pos3: Optional[ArrayLike] = None, vel3: Optional[ArrayLike] = None, **kwargs: Any) -> None:
         """
         Parameters
         ----------
@@ -68,7 +68,7 @@ class Observer:  # TODO SkyCoord for center point: SkyCoord(u=-rSun[0], v=-rSun[
         self.__parameters: Dict[str, Any] = kwargs
 
     @classmethod
-    def __prepare_against_default(cls, vector: ArrayLike, default: NDArray, name: str) -> NDArray:
+    def __prepare_against_default(cls, vector: Optional[ArrayLike], default: NDArray, name: str) -> NDArray:
         vector = np.array(len(default)*[np.nan] if vector is None else vector)
         if vector.shape != default.shape:
             raise ValueError(f"The {name} of the observer must be an array-like of shape {default.shape}, "
@@ -76,10 +76,10 @@ class Observer:  # TODO SkyCoord for center point: SkyCoord(u=-rSun[0], v=-rSun[
         vector[np.isnan(vector)] = default[np.isnan(vector)]
         return vector
     
-    def __prepare_position(self, pos: ArrayLike) -> NDArray:
+    def __prepare_position(self, pos: Optional[ArrayLike]) -> NDArray:
         return self.__prepare_against_default(pos, self._default_position, 'position')
 
-    def __prepare_velocity(self, vel: ArrayLike) -> NDArray:
+    def __prepare_velocity(self, vel: Optional[ArrayLike]) -> NDArray:
         return self.__prepare_against_default(vel, self._default_velocity, 'velocity')
 
     @property
