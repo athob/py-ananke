@@ -91,9 +91,7 @@ def test_cd_publishes_only_on_a_push():
 
 def test_no_job_of_ci_is_allowed_to_fail():
     # a job that may fail is red without holding stable back: if one is ever meant to, say so here
-    allowed = {"types"}     # for now: it informs, until the hints of the package are complete
-    for name, job in jobs_of("ci.yml").items():
-        assert name in allowed or "continue-on-error" not in job, f"{name} is allowed to fail"
+    assert "continue-on-error" not in read(".github/workflows/ci.yml")
 
 def test_ci_type_checks_the_tools_that_build_py_ananke_with_the_settings_made_for_them():
     ci = read(".github/workflows/ci.yml")

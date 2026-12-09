@@ -120,9 +120,7 @@ takes about seven minutes. Its jobs:
   Python 3.12 (its settings are in `pyproject.toml`), and, in a second run with its own
   settings (`.github/mypy-build.ini`), the tools that build py-ananke, which `setup.py`
   imports under another name: `mypy --config-file .github/mypy-build.ini src/_build_utils.py`.
-  For now it only informs: it shows in red when mypy finds something, and does not stop `stable`
-  from moving. Once the hints of the package are complete, it will be one of the jobs `promote`
-  waits for.
+  Like the others, it has to pass for `stable` to move.
 - **promote**: on a push to `develop`, once all the jobs above have passed, moves `stable`
   forward to that commit.
 

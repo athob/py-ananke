@@ -133,13 +133,10 @@ jobs:
   
   types:
     name: Check the type hints
-    # For now this only informs: it shows in red when mypy finds something, and does not hold stable
-    # back. When the hints of the package are complete, it will be one of the jobs promote waits for.
     # A pull request from a branch of this repository is already covered by the
     # push to that branch: only those from forks need to run here.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
-    continue-on-error: true
 
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
