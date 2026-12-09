@@ -50,7 +50,7 @@ class ErrorModelDriver:
     _clean_template = _clean_formatter.format
     _extra_output_keys = ()
 
-    def __init__(self, ananke: Ananke, **kwargs: Dict[str, Any]) -> None:
+    def __init__(self, ananke: Ananke, **kwargs: Any) -> None:
         """
             Parameters
             ----------

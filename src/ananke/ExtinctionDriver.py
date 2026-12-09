@@ -54,7 +54,7 @@ class ExtinctionDriver:
     _extinction_0 = _extinction_template(0)
     _extra_output_keys = (_reddening, _extinction_0)
 
-    def __init__(self, ananke: Ananke, **kwargs: Dict[str, Any]) -> None:
+    def __init__(self, ananke: Ananke, **kwargs: Any) -> None:
         """
             Parameters
             ----------

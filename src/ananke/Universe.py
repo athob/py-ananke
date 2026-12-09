@@ -42,7 +42,7 @@ class Universe:
     _rshell = [_rmin,_rmax]
     _default_rshell = np.array([DEFAULTS_FOR_PARFILE[_p] for _p in _rshell])
 
-    def __init__(self, ananke: Ananke, rshell: ArrayLike, **kwargs: Dict[str, Any]) -> None:
+    def __init__(self, ananke: Ananke, rshell: ArrayLike, **kwargs: Any) -> None:
         """
         Parameters
         ----------

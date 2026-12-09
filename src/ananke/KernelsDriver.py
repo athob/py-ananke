@@ -64,7 +64,7 @@ class KernelsDriver:
     _kernels = 'kernels'
     def __init__(self, ananke: Ananke, kernels_estimator: Optional[Callable] = None,
                  structures: Optional[Dict[str, Dict[str, Any]]] = None, field: Optional[Dict[str, Any]] = None,
-                 **kwargs: Dict[str, Any],
+                 **kwargs: Any,
     ) -> None:
         """
             Parameters

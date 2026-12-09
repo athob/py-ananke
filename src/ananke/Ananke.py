@@ -74,7 +74,7 @@ class Ananke:
 
     def __init__(self, particles: Dict[str, NDArray], name: str, ngb: int = 64, caching: bool = False, append_hash: Optional[bool] = None,
                  k_params: Dict[str, Any] = {}, e_params: Dict[str, Any] = {}, err_params: Dict[str, Any] = {}, il_params: Dict[str, Any] = {},
-                 **kwargs: Dict[str, Any]) -> None:
+                 **kwargs: Any) -> None:
         """
             Parameters
             ----------

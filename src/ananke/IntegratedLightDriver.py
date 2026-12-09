@@ -107,7 +107,7 @@ class IntegratedLightDriver:
     #     Galaxia_photo_Formatting._teff: [(1800*units.Kelvin).to(Galaxia_photo_Formatting._unit_temp)],
     #     Galaxia_photo_Formatting._radi: [(0.083*units.Rsun).to(Galaxia_photo_Formatting._unit_radi)]
     #     })
-    def __init__(self, ananke: Ananke, **kwargs: Dict[str, Any]) -> None:
+    def __init__(self, ananke: Ananke, **kwargs: Any) -> None:
         """
         Experimental: this driver may change, or be removed, in any later
         version.

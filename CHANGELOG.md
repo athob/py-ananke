@@ -498,6 +498,9 @@ here only as far as they reach py-ananke, under the version that pins them.
   that no tag names or a copy of the files made without `.git`, failed for want of a date, and so
   did importing a package built from them. The date is that of now when versioneer has none, and
   the version `0+unknown`: releases, which have both, are not affected.
+- The type hints of the keyword arguments of `Ananke`, `Observer`, `Universe` and of the drivers
+  said that each one is a dictionary: they are now `Any`, as they are. Nothing changes for the
+  user.
 
 ## [0.6.0] - 2026-08-10
 
