@@ -20,7 +20,7 @@ Please note that this module is private. The ExtinctionDriver class is
 available in the main ``ananke`` namespace - use that instead.
 """
 from __future__ import annotations
-from typing import TYPE_CHECKING, Any, Union, Tuple, Set, List, Dict, Callable, Optional
+from typing import TYPE_CHECKING, Any, Union, Tuple, Set, List, Dict, Callable, Optional, cast
 from numpy.typing import ArrayLike, NDArray
 from warnings import warn
 from functools import cached_property
@@ -37,6 +37,7 @@ if TYPE_CHECKING:
     from astropy import table
     from .Ananke import Ananke
     import galaxia_ananke as Galaxia
+    from galaxia_ananke.photometry.PhotoSystem import PhotoSystem
 
 __all__ = ['ExtinctionDriver']
 
@@ -125,7 +126,7 @@ class ExtinctionDriver:
     
     __init__.__doc__ = __init__.__doc__.format(Q_DUST=Q_DUST, TOTAL_TO_SELECTIVE=TOTAL_TO_SELECTIVE)
 
-    def __getattr__(self, item):
+    def __getattr__(self, item: str) -> Any:
         if (item in self.ananke.__dir__() and item.startswith('particle')):
             return getattr(self.ananke, item)
         else:
@@ -145,7 +146,7 @@ class ExtinctionDriver:
 
     @classmethod
     def _make_column_density_interpolator(cls, xhel_p: NDArray, col_nh: NDArray,
-                                          rshell: Tuple[float] = (0,np.inf),
+                                          rshell: ArrayLike = (0,np.inf),
                                           spherical_interpolation: bool = False,
                                           no_extrapolation: bool = False) -> utils.LinearNDInterpolatorLOSExtrapolator:
         # TODO coordinates.SkyCoord(**dict(zip([*'uvw'], xhel_p.T)), unit='kpc', representation_type='cartesian', frame='galactic') ?
@@ -195,7 +196,7 @@ class ExtinctionDriver:
             raise ValueError(f"Unknown mw_model {self.mw_model!r}, the only available model is 'Marshall2006'")
 
     @staticmethod
-    def _expand_and_apply_extinction_coeff(df, A0, extinction_coeff) -> Dict[str, ArrayLike]:
+    def _expand_and_apply_extinction_coeff(df: utils.PDOrVaexDF, A0: Any, extinction_coeff: Any) -> Dict[str, NDArray]:
         # (a dictionary, that can be iterated, is one model, as a function is, and not a list of them)
         if not isinstance(extinction_coeff, Iterable) or isinstance(extinction_coeff, Mapping):
             extinction_coeff = [extinction_coeff]
@@ -265,7 +266,7 @@ class ExtinctionDriver:
                     df[mag_name] += df[extinction_mag_name]
 
     @property
-    def extinctions(self):  # TODO figure out output typing
+    def extinctions(self) -> Any:  # TODO figure out output typing
         galaxia_output = self.galaxia_output
         print(f"Preparing interpolator")
         coldens_interpolator = self.column_density_interpolator
@@ -292,7 +293,7 @@ class ExtinctionDriver:
         return self.parameters.get('total_to_selective', TOTAL_TO_SELECTIVE)
 
     @property
-    def mw_model(self) -> str:
+    def mw_model(self) -> Optional[str]:
         return self.parameters.get('mw_model', None)
     
     @property
@@ -300,7 +301,7 @@ class ExtinctionDriver:
         return self.parameters.get('vizier_server', None)
 
     @property
-    def _marshall2006(self):
+    def _marshall2006(self) -> table.Table:
         return marshall2006() if self.vizier_server is None else marshall2006(self.vizier_server)
 
     @property
@@ -316,12 +317,12 @@ class ExtinctionDriver:
         return self.parameters.get('extinction_coeff', [getattr(psys, 'default_extinction_coeff', self.__missing_default_extinction_coeff_for_photosystem(psys)) for psys in self.ananke.galaxia_photosystems])
     
     @staticmethod
-    def __missing_default_extinction_coeff_for_photosystem(photosystem) -> Callable[[utils.PDOrVaexDF], Dict[str, NDArray]]:
-        def __return_universal_law_coeff_and_warn(df):
+    def __missing_default_extinction_coeff_for_photosystem(photosystem: PhotoSystem) -> Callable[[utils.PDOrVaexDF], Dict[str, NDArray]]:
+        def __return_universal_law_coeff_and_warn(df: utils.PDOrVaexDF) -> Dict[str, NDArray]:
             warn(f"Method default_extinction_coeff isn't defined for photometric system {photosystem.key}: the universal law "
                  f"of extinction is used, which is nan for the bands outside of its range of 0.3 to 3.33 micron",
                  UserWarning, stacklevel=2)
-            return {mag: np.zeros(df.shape[0])*0. + coeff for mag, coeff in zip(photosystem.to_export_keys, universal_extinction_law(photosystem.effective_wavelengths))}
+            return {mag: np.zeros(df.shape[0])*0. + coeff for mag, coeff in zip(photosystem.to_export_keys, cast(NDArray, universal_extinction_law(photosystem.effective_wavelengths)))}
         return __return_universal_law_coeff_and_warn
 
 
