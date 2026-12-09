@@ -22,7 +22,7 @@ its ``il_params``, ``display_integratedlight_docs`` and ``residuals``) - use
 that instead.
 """
 from __future__ import annotations
-from typing import TYPE_CHECKING, Any, Tuple, List, Dict, Callable
+from typing import TYPE_CHECKING, Any, Tuple, List, Dict, Callable, cast
 from numpy.typing import ArrayLike, NDArray
 from functools import cached_property
 import numpy as np
@@ -46,7 +46,7 @@ if TYPE_CHECKING:
 __all__ = ['IntegratedLightDriver']
 
 
-def make_truncated_kroupa_imf(m_min: float = 0.01, m_max: float = 120) -> Tuple[Callable[[ArrayLike], NDArray], float]:
+def make_truncated_kroupa_imf(m_min: float = 0.01, m_max: float = 120) -> Tuple[Callable[[ArrayLike], NDArray], float, float, float]:
     # Check given mass range
     if m_min >= 0.08 or m_max <= 0.5:
         raise ValueError("Mass range should have a lower bound below 0.08, and a upper bound above 0.5")
@@ -63,7 +63,7 @@ def make_truncated_kroupa_imf(m_min: float = 0.01, m_max: float = 120) -> Tuple[
         + 4/30*(0.5**-0.3-m_max**-0.3)
     ) / normalization_constant
     # Vectorized Kroupa IMF
-    def __kroupa_piecewise_imf(m):
+    def __kroupa_piecewise_imf(m: ArrayLike) -> Any:   # an array, or a number for a number
         m = np.atleast_1d(m)  # Ensure input is an array (even if single value)
         result = np.zeros_like(m)  # Create an array to store the results
         # Define piecewise conditions
@@ -123,19 +123,19 @@ class IntegratedLightDriver:
         self.__parameters: Dict[str, Any] = kwargs
 
     @classproperty
-    def _default_imf(cls):
+    def _default_imf(cls) -> Callable[[ArrayLike], NDArray]:
         return cls._default_imf_utils[0]
 
     @classproperty
-    def _default_imf_average(cls):
+    def _default_imf_average(cls) -> float:
         return cls._default_imf_utils[1]
 
     @classproperty
-    def _default_imf_m_min(cls):
+    def _default_imf_m_min(cls) -> float:
         return cls._default_imf_utils[2]
 
     @classproperty
-    def _default_imf_m_max(cls):
+    def _default_imf_m_max(cls) -> float:
         return cls._default_imf_utils[3]
 
     @property
@@ -238,8 +238,10 @@ class IntegratedLightDriver:
             in zip(self.ananke.particle_parentids, self.particle_output_mass_ranges, self.particle_total_star_numbers)
         ]
         # each function holds its own values, as defaults: a lambda reads the loop variables when it is called, not when it is made
-        return [lambda m, sample_number_imf=sample_number_imf, total_star_number=total_star_number:
-                np.clip(imf(m) - sample_number_imf(m)/total_star_number, 0, np.inf)
+        # (the cast is for the type checker, that cannot tell what a lambda with defaults is: it is called with one argument)
+        return [cast(Callable[[ArrayLike], NDArray],
+                     lambda m, sample_number_imf=sample_number_imf, total_star_number=total_star_number:
+                     np.clip(imf(m) - sample_number_imf(m)/total_star_number, 0, np.inf))
                 for sample_number_imf, total_star_number
                 in zip(sample_number_imfs, self.particle_total_star_numbers)]
 
@@ -333,14 +335,14 @@ class IntegratedLightDriver:
                                               number_imf: Callable[[ArrayLike], NDArray],
                                               imf_range: Tuple[float, float], n_windows: int = 20) -> interpolate.interp1d:
         # clean up mass range
-        mass_range = np.sort(mass_range)
+        mass_range_arr = np.sort(mass_range)
         masses = np.sort(masses)
-        mass_range[0] = min(mass_range[0], np.nextafter(masses[0],0))
-        mass_range[1] = max(mass_range[1], np.nextafter(masses[-1],np.inf))
+        mass_range_arr[0] = min(mass_range_arr[0], np.nextafter(masses[0],0))
+        mass_range_arr[1] = max(mass_range_arr[1], np.nextafter(masses[-1],np.inf))
         # make initial stepwise distribution function estimate
         window = int(np.ceil(masses.shape[0]/n_windows))
         indices = np.unique(np.clip(masses.shape[0]//2 + window*(np.arange(n_windows+1) - n_windows//2), 0, masses.shape[0]-1))
-        distribution_masses = np.hstack([mass_range[0], masses[indices], mass_range[1]])
+        distribution_masses = np.hstack([mass_range_arr[0], masses[indices], mass_range_arr[1]])
         mass_diff = np.diff(distribution_masses)
         distribution = np.hstack([0.5,np.diff(indices),0.5])/mass_diff
         # get steps centroids and find number IMF values
@@ -363,7 +365,7 @@ class IntegratedLightDriver:
         # the order that a sort gives them)
         rank = np.hstack([-1, 2*distribution_mass_centroids.size, 2*np.arange(distribution_mass_centroids.size), 2*np.arange(masses.size) + 1])
         temp = np.lexsort((rank, distribution_masses))
-        distribution_masses = np.hstack([mass_range[0],distribution_masses[temp],mass_range[1]])
+        distribution_masses = np.hstack([mass_range_arr[0],distribution_masses[temp],mass_range_arr[1]])
         distribution = np.hstack([0,np.hstack([distribution[[0,-1]],distribution,((masses-distribution_mass_centroids[:-1])*distribution[:-1] + (distribution_mass_centroids[1:]-masses)*distribution[1:])/np.diff(distribution_mass_centroids)])[temp],0])
         # filling zeros and applying interpolation
         distribution_masses = np.hstack([imf_range[0], distribution_masses, imf_range[1]])
