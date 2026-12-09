@@ -103,6 +103,7 @@ The keys of an age window are:
 - `edges`, the edges between the bins: N edges make N+1 bins, the first up to the first edge and the last from the last edge, with at least 2 edges. An integer gives that many edges at equal-count quantiles of the ages.
 - `nodes`, instead of `edges` (the two cannot be given together), the points where the windows peak: the edge between two bins is then at the middle of their two nodes. An integer gives that many nodes at quantiles, and the default is 1, a single bin.
 - `kind`, the shape of the windows: `'piecewise_constant'` (the default, hard bins: each particle is in exactly one window), the soft `'hat'` and `'gaussian'`, or a function of your own.
+- `reach`, from 0 to 1 and 1 by default, for the soft kinds: how far two windows reach across the edge where they meet, as a fraction of how wide the narrower of the two bins at that edge is. With 1, a hat is 0 beyond that distance, so that a wide bin does not leak into the neighbors of its narrow neighbors; with less, the windows hand over over a shorter stretch centered on the edge, and are flat in between. A piecewise constant window ignores it.
 - `width`, `epsilon` and `scale`: how wide the windows are compared with their bins, the weight below which a window is dropped, and the scale of the edges and nodes: `'log'` by default, that of the ages as the particles are given, which are decimal logarithms of years (9.5 is 3.2 Gyr), or `'linear'`, for edges and nodes in years.
 
 Whatever the kind, **the edges are where two windows hand over to each other**. The window of a bin is a profile placed on the node of the bin, which is its middle when you give edges, and scaled so that it is 1/2 at the two edges of the bin. With the default windows, a window is then exactly its bin, from its lower edge up to its upper edge, so that a particle whose age is an edge is in the bin above it.
@@ -111,11 +112,11 @@ Whatever the kind, **the edges are where two windows hand over to each other**. 
 
 *Five edges make six bins. A solid line is the weight of a window, which sums to 1 with the others for every age, and a dashed line is its profile before that, 1/2 at the two edges of its bin. The piecewise constant windows are the bins.*
 
-The weights of an age are made to sum to 1. Where no other window reaches an edge, the two windows that meet there are 1/2 each. Where one does, they are still equal to each other, and each is a bit less than 1/2: a hat does when a bin is more than twice as wide as its neighbor, and a gaussian does a little all the time, as its tails are never zero.
+The weights of an age are made to sum to 1. The two windows that meet at an edge are 1/2 each there, because no other window reaches the edge: that is always so for a hat, whose `reach` stops it as far beyond an edge as the narrower of the two bins at that edge is wide, and a gaussian leaves a little for the others, as its tails are never zero. Where two bins are of very different widths, the window of the wide one is then flat at 1 where its peak would have been, and the hat windows sum to 1 on their own, with 2 at the most over any age.
 
-![Hat and gaussian windows of a bin three times wider than its neighbors, whose window reaches the first and the last edge](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_uneven.svg)
+![Hat windows, with a reach of 1 and of 0.5, and gaussian windows of a bin three times wider than its neighbors](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_uneven.svg)
 
-*A bin three times wider than its neighbors takes some of their weight: its window reaches the first and the last edge, where the two windows that meet are 0.43 each for the hat.*
+*A bin three times wider than its neighbors reaches no further across its edges than they do: the hat is flat at 1 in the middle of the wide bin, and with a `reach` of 0.5 the handing over at each edge is half as long. The gaussian still gives a little weight to all the others.*
 
 With `nodes`, the windows peak where you put them and the edges are the middles between consecutive nodes.
 

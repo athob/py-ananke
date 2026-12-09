@@ -46,12 +46,14 @@ class KernelsDriver:
     _age_window_kind_tag    = "kind"
     _age_window_epsilon_tag = "epsilon"
     _age_window_width_tag   = "width"
+    _age_window_reach_tag   = "reach"
     _age_window_scale_tag   = "scale"
     _default_age_window = {
         _age_window_nodes_tag:   1,
         _age_window_kind_tag:    "piecewise_constant",
         _age_window_epsilon_tag: 0.0,
         _age_window_width_tag:   1.0,
+        _age_window_reach_tag:   1.0,
         _age_window_scale_tag:   "log",
     }
     # `edges` has no default: it is mutually exclusive with `nodes` and
@@ -139,9 +141,10 @@ class KernelsDriver:
                         'piecewise_constant' (hard binning: 1 on the whole
                         bin and 0 outside, each particle in exactly 1
                         window), 'hat' (linear: 1 at the node, 1/2 at the
-                        edges, 0 as far beyond an edge as the edge is from
-                        the node, so that bins of a similar width have each
-                        particle covered by at most 2 windows), or
+                        edges, and 0 as far beyond an edge as the narrower
+                        of the two bins at that edge is wide, so that each
+                        particle is covered by at most 2 windows, see
+                        'reach'), or
                         'gaussian' (normalized Gaussian whose full width at
                         half maximum is the bin, each particle covered by
                         all windows). Alternatively, a callable
@@ -153,15 +156,31 @@ class KernelsDriver:
                         driver. Because the weights of a particle are
                         normalized, the two windows that meet at an edge
                         are equal there, and each is 1/2 where no other
-                        window reaches the edge, and a bit less where one
-                        does (a hat does when a bin is more than twice as
-                        wide as its neighbor, a gaussian a little always).
+                        window reaches the edge, which is always the case
+                        for a hat, and a little less for a gaussian, whose
+                        tails are never 0.
 
                     'epsilon' : float, default 0.0
                         Weight threshold below which a window is
                         dropped without an estimator call, unless it is
                         the largest of a particle whose windows all weigh
                         less. Ignored by 'piecewise_constant'.
+
+                    'reach' : float, default 1.0
+                        How far a window reaches across an edge, as a
+                        fraction, above 0 and at most 1, of the width of
+                        the narrower of the two bins that meet at that edge
+                        (twice the distance from the node to the edge, for
+                        a bin whose node is not at its middle). The two
+                        windows hand over to each other over that stretch
+                        of ages, which is centered on the edge, and a
+                        window that is wider than that is flat, at 1, where
+                        its profile would have peaked: with 1 a wide bin no
+                        longer reaches far into its narrow neighbors and
+                        takes their weight, and bins of equal widths have
+                        the windows that they would have with no such rule.
+                        Below 1 the windows are flatter and the handing
+                        over quicker. Ignored by 'piecewise_constant'.
 
                     'width' : float, default 1.0
                         Width of the windows as a multiple of that of their
@@ -184,7 +203,7 @@ class KernelsDriver:
                     window, a dashed one its profile before the weights of
                     an age are made to sum to 1), from edges:
                     https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_edges.svg
-                    where a bin is three times wider than its neighbors:
+                    for bins of very different widths, with their reach:
                     https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_uneven.svg
                     and from nodes:
                     https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_nodes.svg
@@ -309,6 +328,9 @@ class KernelsDriver:
         cfg[cls._age_window_width_tag] = float(cfg[cls._age_window_width_tag])
         if cfg[cls._age_window_width_tag] <= 0.0:
             raise ValueError(f"age_window['{cls._age_window_width_tag}'] must be > 0")
+        cfg[cls._age_window_reach_tag] = float(cfg[cls._age_window_reach_tag])
+        if not 0.0 < cfg[cls._age_window_reach_tag] <= 1.0:
+            raise ValueError(f"age_window['{cls._age_window_reach_tag}'] must be > 0 and <= 1")
         return cfg
 
     @classmethod
@@ -402,7 +424,8 @@ class KernelsDriver:
 
         W = bins.weights(ages_in,
                          kind=age_window_config[self._age_window_kind_tag],
-                         width=age_window_config[self._age_window_width_tag])
+                         width=age_window_config[self._age_window_width_tag],
+                         reach=age_window_config[self._age_window_reach_tag])
 
         kernel_acc = np.zeros((idx.size, 2), dtype=float)
         weight_acc = np.zeros(idx.size, dtype=float)

@@ -347,6 +347,17 @@ def test_the_width_of_the_window_is_the_one_that_is_asked_for():
     assert not np.allclose(narrow[:, 0], kernels[:, 0])
 
 
+def test_the_reach_of_the_windows_is_the_one_that_is_asked_for_and_is_the_narrower_bin_by_default():
+    # a hat between the edges 0, 1, 4 and 5: bins of 1, 3 and 1, and two open. At 1.25 and 0.5 only two windows are there, the
+    # narrow bin [0, 1] (kernel 1, the first run) and the wide one [1, 4] (kernel 2, the second); the narrow bin is 1 wide, so
+    # that at 1.25 the wide window has 3/4 and the narrow one 1/4, and with half of that reach the wide one has all of it
+    ananke = make_ananke(n=2, ages=np.array([1.25, 0.5]))
+    field = {"edges": [0.0, 1.0, 4.0, 5.0], "kind": "hat"}
+    assert make_driver(ananke, field=field)[0]._compute_kernels()[:, 0] == pytest.approx([1.75, 1.0], abs=1e-12)
+    half = make_driver(ananke, field={**field, "reach": 0.5})[0]._compute_kernels()
+    assert half[:, 0] == pytest.approx([2.0, 1.0], abs=1e-12)
+
+
 def test_without_ages_the_estimator_runs_once_for_each_group_whatever_the_age_windows():
     ananke = make_ananke(n=5, ages="none")
     driver, estimator = make_driver(ananke, field={"nodes": 7, "kind": "hat"})

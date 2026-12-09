@@ -316,11 +316,14 @@ here only as far as they reach py-ananke, under the version that pins them.
   gives the windows that they always gave. A piecewise constant window is exactly its bin,
   `[ei, ei+1)`, for any edges. The weights of a particle are normalized, so that two windows
   that meet at an edge are equal there, and 1/2 each where no other window reaches the edge,
-  and a bit less where one does: a hat does when a bin is more than twice as wide as its
-  neighbor, and a gaussian always does, a little. A callable `kind` is given a coordinate
-  that is 0 at the node and ±0.5 at the edges of the bin, which was ±0.5 at the middles
-  between nodes, and it should be 1/2 there. The structures and the field are given as
-  before.
+  which is always the case for a hat and a little less for a gaussian, whose tails are never
+  0. A hat reaches across an edge as far as the narrower of the two bins at that edge is
+  wide, so that a wide bin does not leak into the neighbors of its narrow neighbors, and is
+  flat at 1 where its peak would have been; the keyword `reach`, a number above 0 and up to
+  1 (1 by default), takes that distance down to a fraction of it, and a piecewise constant
+  window ignores it. A callable `kind` is given a coordinate that is 0 along the flat part
+  of the window and ±0.5 at the edges of the bin, which was ±0.5 at the middles between
+  nodes, and it should be 1/2 there. The structures and the field are given as before.
 - A particle whose age is exactly an edge of a piecewise constant window is in the bin above
   the edge, as `numpy.digitize` has it, where it went to the nearest node, and to the lower
   one when both were as near.

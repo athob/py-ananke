@@ -33,8 +33,9 @@ def window_profile(kind: Union[str, Callable], width: float) -> Tuple[float, Cal
     """
     Return ``(scale_multiplier, profile)`` for the requested kind of window.
 
-    ``profile(t)`` maps a dimensionless coordinate t to a weight, elementwise. The coordinate is 0 at the node of a window and
-    ±0.5 at the edges of its bin under ``width=1``, where every named kind is 1/2 (a piecewise constant window is 1 inside
+    ``profile(t)`` maps a dimensionless coordinate t to a weight, elementwise. The coordinate is 0 at the node of a window
+    (and all along its plateau, when a ``reach`` below 1 or a narrower neighbor makes one, see ``AgeBins.profiles``) and ±0.5
+    at the edges of its bin under ``width=1``, where every named kind is 1/2 (a piecewise constant window is 1 inside
     ``-0.5 <= t < 0.5``, which is its bin up to its upper edge, and 0 outside). ``scale_multiplier`` rescales the window about
     its node before ``t`` is formed, so that a single profile can be used at different widths.
 
@@ -67,9 +68,18 @@ class AgeBins:
     for a piecewise constant window means that it is 1 on the whole of its bin, and 0 outside. A bin that is open has no edge
     on its open side: its window is symmetric, with on that side the scale that it has on the other.
 
+    The reach of the windows across an edge is the same for the two that meet there, and at most that of the narrower of the
+    two: at an edge, the profiles of the two windows fall from 1 to 0 (or rise from 0 to 1) over a stretch of ages that is
+    centered on the edge, and that is ``reach`` times the smaller of the scales of the two windows on that side (the scale of
+    a window on a side is twice the distance from its node to the edge: the width of its bin when the node is at the middle
+    of it). A window is then flat, at 1, between the stretches of its two edges: it has a plateau where it would have had a
+    peak, when its bin is wider than its neighbor. Without it a wide bin would reach far into its narrow neighbors, whose
+    weights would be small even at their nodes. With a ``reach`` of 1 the bins of equal widths have the windows that they
+    would have with no such rule, and the profiles of a hat sum to 1 at every age.
+
     The weights of an age are the profiles of all the windows at that age, divided by their sum so that they sum to 1. Where
-    the window of no other bin reaches an edge the two windows that meet there are 1/2 each; where one does they are still
-    equal to each other, and each is 1/2 of what is left.
+    the window of no other bin reaches an edge the two windows that meet there are 1/2 each; where one does (a gaussian does a
+    little, as its tails are never 0) they are still equal to each other, and each is 1/2 of what is left.
 
     Bins are made from the edges (``from_edges``: the node of a bin is the middle of its two edges) or from the nodes
     (``from_nodes``: an edge is the middle of two consecutive nodes, which is what the windows of nodes always were).
@@ -124,7 +134,8 @@ class AgeBins:
         """The number of bins, and of windows."""
         return self.nodes.size
 
-    def profiles(self, ages, kind: Union[str, Callable] = "piecewise_constant", width: float = 1.0) -> NDArray:
+    def profiles(self, ages, kind: Union[str, Callable] = "piecewise_constant", width: float = 1.0,
+                 reach: float = 1.0) -> NDArray:
         """
         The profile of the window of each bin at each age, before the profiles of an age are made to sum to 1: a
         ``(len(ages), size)`` array. ``kind`` and ``width`` are those of ``window_profile``. With a ``width`` of 1 the profile
@@ -132,6 +143,13 @@ class AgeBins:
         bin and 0 outside), and a width that is smaller or larger makes the windows narrower or wider about their nodes. The
         window of an open bin only reaches as far as its scale on its open side, which is what ``weights`` completes: the
         ages that no profile reaches are given to the window of the nearest node.
+
+        ``reach`` (above 0 and at most 1) is the fraction of the smaller of the two scales at an edge, over which the two
+        windows that meet there hand over to each other (see the class): at 1 it is that scale itself, so that a window never
+        reaches further across an edge than the narrower of the bins that the edge is between, and below 1 the windows are
+        flatter and the handing over quicker. A window is 1 on its plateau, which is between the stretches of its two edges,
+        and its profile is placed on the end of the plateau: the coordinate of the profile is 0 all along the plateau, and
+        ±0.5 at the edges. A piecewise constant window is its bin whatever the reach.
         """
         ages = np.asarray(ages, dtype=float)
         if self.size == 1:
@@ -145,19 +163,32 @@ class AgeBins:
         to_left = np.insert(self.nodes[1:] - self.edges, 0, self.edges[0] - self.nodes[0])
 
         # the profile is at 1/2 at half of the scale: the scale of a side is twice the distance to its edge
-        diff = ages[:, None] - self.nodes[None, :]
-        scale = 2.0 * np.where(diff < 0.0, to_left[None, :], to_right[None, :])
-        return np.array(profile(diff / (scale_multiplier * scale)), dtype=float)
+        up, down = 2.0 * to_right, 2.0 * to_left
+        if kind != "piecewise_constant":
+            # the two windows that meet at an edge have the same scale there, that of the narrower, times the reach; an open
+            # bin takes on its open side the scale that it has on the other
+            shared = reach * np.minimum(up[:-1], down[1:])
+            up, down = np.append(shared, shared[-1]), np.insert(shared, 0, shared[0])
+        # the plateau of a side is what is left of the distance to its edge when half of the scale is at its edge
+        plateau_up, plateau_down = to_right - 0.5 * up, to_left - 0.5 * down
 
-    def weights(self, ages, kind: Union[str, Callable] = "piecewise_constant", width: float = 1.0) -> NDArray:
+        diff = ages[:, None] - self.nodes[None, :]
+        below = diff < 0.0
+        scale = np.where(below, down[None, :], up[None, :])
+        plateau = np.where(below, plateau_down[None, :], plateau_up[None, :])
+        t = np.sign(diff) * np.maximum(np.abs(diff) - plateau, 0.0) / (scale_multiplier * scale)
+        return np.array(profile(t), dtype=float)
+
+    def weights(self, ages, kind: Union[str, Callable] = "piecewise_constant", width: float = 1.0,
+                reach: float = 1.0) -> NDArray:
         """
         The weight of each age for the window of each bin, a ``(len(ages), size)`` array of weights that are not negative and
-        sum to 1 for an age: the profiles of ``profiles``, divided by their sum for the age. The ages need not be sorted. An
+        sum to 1 for an age: the profiles of ``profiles`` (``reach`` is theirs), divided by their sum for the age. The ages need not be sorted. An
         age that no window reaches (the windows that are not wide enough, or whose profile has a compact support, may leave
         some) has all its weight in the window of the nearest node.
         """
         ages = np.asarray(ages, dtype=float)
-        W = self.profiles(ages, kind, width)
+        W = self.profiles(ages, kind, width, reach)
         if self.size == 1:
             return W
 

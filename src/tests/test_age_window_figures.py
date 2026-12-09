@@ -66,7 +66,7 @@ def test_a_figure_is_well_formed_and_says_what_it_shows(name):
 
 
 @pytest.mark.parametrize("name, windows, panels, soft_panels", [
-    ("age_windows_edges.svg", 6, 3, 2), ("age_windows_uneven.svg", 5, 2, 2), ("age_windows_nodes.svg", 4, 2, 1)])
+    ("age_windows_edges.svg", 6, 3, 2), ("age_windows_uneven.svg", 5, 3, 3), ("age_windows_nodes.svg", 4, 2, 1)])
 def test_a_figure_has_the_weight_of_every_window_in_every_panel_and_the_profile_of_the_soft_ones_dashed(name, windows, panels,
                                                                                                          soft_panels):
     svg = (STATIC / name).read_text(encoding="utf-8")
@@ -76,10 +76,10 @@ def test_a_figure_has_the_weight_of_every_window_in_every_panel_and_the_profile_
         assert svg.count(f'<polyline class="fin b{k}"') == panels
 
 
-def test_the_figure_of_the_wide_bin_says_that_the_two_windows_at_its_outer_edges_are_not_one_half():
+def test_the_figure_of_the_wide_bin_has_one_half_at_every_edge_and_shows_a_reach_of_half_of_the_narrower_bin():
     svg = (STATIC / "age_windows_uneven.svg").read_text(encoding="utf-8")
-    hat, gaussian = svg.split("Gaussian</text>")[0], svg.split("Gaussian</text>")[1]
-    assert hat.count(">0.43<") == 2 and gaussian.count(">0.44<") == 2 and ">0.50<" not in svg   # (one half is not written)
+    assert 'class="ts ann"' not in svg                                  # (a weight is written where it is not one half)
+    assert svg.count(">Hat, with a reach of 0.5</text>") == 1
 
 
 def test_the_peak_of_every_window_is_drawn_up_to_one():

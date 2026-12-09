@@ -179,17 +179,20 @@ def test_a_window_of_an_open_bin_is_symmetric_with_the_scale_that_it_has_on_the_
     t = seen[0]
     assert t[0, 0] == pytest.approx(-0.4 / (2 * 0.1), abs=1e-12)      # left of the first node: the scale of its right side
     assert t[1, 0] == pytest.approx(0.05 / (2 * 0.1), abs=1e-12)
-    assert t[2, 2] == pytest.approx(1.0 / (2 * 1.0), abs=1e-12)       # right of the last node: the scale of its left side
-    assert t[3, 2] == pytest.approx(0.5 / (2 * 1.0), abs=1e-12)
+    # right of the last node: the scale of its left side, which is that of the narrower window at the edge (1, of the middle
+    # one, and not 2), with a plateau of 0.5 beyond its node, where its left side has 1/2 at its edge (1 from the node)
+    assert t[2, 2] == pytest.approx((1.0 - 0.5) / 1.0, abs=1e-12)
+    assert t[3, 2] == 0.0
 
 
+@pytest.mark.parametrize("reach", [1.0, 0.5, 0.1])
 @pytest.mark.parametrize("kind", ["hat", "gaussian"])
-def test_the_profile_of_the_window_of_each_bin_is_one_half_at_its_two_edges_and_one_at_its_node(kind):
+def test_the_profile_of_the_window_of_each_bin_is_one_half_at_its_two_edges_and_one_at_its_node(kind, reach):
     rng = np.random.default_rng(8)
     for _ in range(30):
         edges = random_edges(rng)
         bins = AgeBins.from_edges(edges)
-        profiles = bins.profiles(np.concatenate([edges, bins.nodes]), kind)
+        profiles = bins.profiles(np.concatenate([edges, bins.nodes]), kind, reach=reach)
         i = np.arange(len(edges))
         assert profiles[i, i] == pytest.approx(np.full(len(edges), 0.5), abs=1e-12)            # the upper edge of bin i
         assert profiles[i, i + 1] == pytest.approx(np.full(len(edges), 0.5), abs=1e-12)        # the lower edge of bin i + 1
@@ -244,14 +247,59 @@ def test_two_windows_that_meet_at_an_edge_are_one_half_each_where_no_third_windo
     assert np.count_nonzero(hat > 1e-12) == 2 * len(edges)
 
 
-def test_a_bin_wider_than_twice_its_neighbor_reaches_the_edge_after_it_and_takes_some_of_its_weight():
+def test_a_bin_wider_than_twice_its_neighbor_does_not_reach_the_edge_after_it_and_takes_none_of_its_weight():
     edges = np.array([0.0, 1.0, 4.0, 5.0])                                      # bins of 1, 3 and 1, and two open
-    weights = AgeBins.from_edges(edges).weights(edges, "hat")
+    bins = AgeBins.from_edges(edges)
+    weights = bins.weights(edges, "hat")
     i = np.arange(len(edges))
-    # the wide window has 1/6 at the first edge and the last one, that its neighbors have 0.5 of: 0.5 / (1 + 1/6)
-    assert weights[i, i] == pytest.approx([3 / 7, 0.5, 0.5, 3 / 7], abs=1e-12)
-    assert weights[i, i + 1] == pytest.approx([3 / 7, 0.5, 0.5, 3 / 7], abs=1e-12)
-    assert weights[0, 2] == pytest.approx(1 / 7, abs=1e-12) and weights[3, 2] == pytest.approx(1 / 7, abs=1e-12)
+    assert weights[i, i] == pytest.approx(np.full(4, 0.5), abs=1e-12) and weights[i, i + 1] == pytest.approx(np.full(4, 0.5), abs=1e-12)
+    assert np.count_nonzero(weights > 1e-12) == 2 * len(edges)
+    # the narrow bins have their whole weight at their nodes, that they had 3/4 of when the wide one reached them
+    assert bins.weights(bins.nodes[[1, 3]], "hat")[[0, 1], [1, 3]] == pytest.approx([1.0, 1.0], abs=1e-12)
+
+
+def test_a_wide_bin_is_flat_at_one_between_the_stretches_over_which_it_hands_over_to_its_neighbors():
+    bins = AgeBins.from_edges([0.0, 1.0, 4.0, 5.0])                              # nodes at 0.5, 2.5 and 4.5, and two more
+    # the stretch of an edge is centered on it, and as wide as the narrower bin: 0.5 to 1.5 and 3.5 to 4.5
+    profiles = bins.profiles(np.array([0.5, 1.0, 1.5, 2.5, 3.5, 4.0, 4.5]), "hat")[:, 2]
+    assert profiles == pytest.approx([0.0, 0.5, 1.0, 1.0, 1.0, 0.5, 0.0], abs=1e-12)
+
+
+@pytest.mark.parametrize("make", [AgeBins.from_edges, AgeBins.from_nodes])
+def test_the_hat_windows_sum_to_one_between_the_first_and_the_last_node_and_cover_an_age_with_two_at_the_most(make):
+    rng = np.random.default_rng(21)
+    for _ in range(40):
+        bins = make(random_edges(rng))
+        profiles = bins.profiles(rng.uniform(bins.nodes[0], bins.nodes[-1], 200), "hat")
+        assert profiles.sum(axis=1) == pytest.approx(np.ones(200), abs=1e-12)
+        assert (np.count_nonzero(profiles > 1e-12, axis=1) <= 2).all()
+
+
+def test_a_reach_below_one_makes_the_handing_over_quicker_and_the_windows_flatter():
+    bins = AgeBins.from_edges([0.0, 1.0, 4.0, 5.0])
+    ages = np.array([0.7, 0.75, 1.0, 1.25, 1.3])
+    assert bins.profiles(ages, "hat")[:, 2] == pytest.approx([0.2, 0.25, 0.5, 0.75, 0.8], abs=1e-12)
+    assert bins.profiles(ages, "hat", reach=0.5)[:, 2] == pytest.approx([0.0, 0.0, 0.5, 1.0, 1.0], abs=1e-12)
+    assert bins.weights(ages, "hat", reach=0.5)[:, 2] == pytest.approx([0.0, 0.0, 0.5, 1.0, 1.0], abs=1e-12)
+
+
+def test_bins_of_equal_widths_have_the_windows_that_they_have_with_no_rule_on_the_reach():
+    bins, ages = AgeBins.from_edges([0.0, 1.0, 2.0, 3.0]), np.linspace(-0.4, 3.4, 41)
+    hats = np.maximum(0.0, 1.0 - np.abs(ages[:, None] - bins.nodes[None, :]))        # as wide as the bin on each side
+    assert bins.profiles(ages, "hat") == pytest.approx(hats, abs=1e-12)
+    assert not np.allclose(bins.profiles(ages, "hat", reach=0.5), hats)
+
+
+def test_the_reach_changes_nothing_to_a_piecewise_constant_window():
+    bins, ages = AgeBins.from_edges([0.0, 1.0, 4.0, 5.0]), np.linspace(-1.0, 6.0, 71)
+    assert (bins.profiles(ages, "piecewise_constant", reach=0.3) == bins.profiles(ages, "piecewise_constant")).all()
+
+
+def test_the_profile_of_a_function_is_given_zero_all_along_the_plateau():
+    seen = []
+    AgeBins.from_edges([0.0, 1.0, 4.0, 5.0]).profiles(np.array([1.5, 2.5, 3.5]),
+                                                      lambda t: seen.append(np.array(t)) or np.maximum(0.0, 1.0 - np.abs(t)))
+    assert seen[0][:, 2].tolist() == [0.0, 0.0, 0.0]                                # (the plateau of the wide window)
 
 
 def test_a_gaussian_is_a_little_below_one_half_at_an_edge_because_of_its_tails():

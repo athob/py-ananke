@@ -563,7 +563,7 @@ def test_the_readme_explains_the_age_windows_with_the_three_figures_that_the_doc
     shown = set(re.findall(pattern, readme))
     assert shown == {path.name for path in (ROOT / "docs" / "source" / "_static").glob("age_windows_*.svg")}
     section = readme.split("### Age windows")[1].split("\n## ")[0]
-    for key in ("edges", "nodes", "kind", "width", "epsilon", "scale", "k_params", "structures", "field", "mask",
+    for key in ("edges", "nodes", "kind", "reach", "width", "epsilon", "scale", "k_params", "structures", "field", "mask",
                 "age_window"):
         assert f"`{key}`" in section, key
 

@@ -97,8 +97,8 @@ def polyline(points, classes):
 
 def figure(bins, x_range, title, description, panels, annotate=False):
     """
-    The SVG of ``bins`` (an ``AgeBins``) over ``x_range``, with a panel for each ``(kind, name)`` of ``panels``: the strip of
-    the bins with their nodes and edges, the windows of each kind, and a legend. ``annotate`` writes the weight of the two
+    The SVG of ``bins`` (an ``AgeBins``) over ``x_range``, with a panel for each ``(kind, name)`` or ``(kind, name, reach)`` of
+    ``panels``: the strip of the bins with their nodes and edges, the windows of each kind, and a legend. ``annotate`` writes the weight of the two
     windows that meet at each edge, when it is not one half.
     """
     x0, x1 = x_range
@@ -129,7 +129,8 @@ def figure(bins, x_range, title, description, panels, annotate=False):
     bottom = top + len(panels) * (height + gap) - gap + 10
     verticals = [f'<line class="edge" x1="{sx(e):.1f}" y1="{strip_y - 2}" x2="{sx(e):.1f}" y2="{bottom}"/>' for e in edges]
 
-    for p, (kind, name) in enumerate(panels):
+    for p, (kind, name, *rest) in enumerate(panels):
+        reach = rest[0] if rest else 1.0
         y0 = top + p * (height + gap)
         base = y0 + height
         yy = lambda v: base - v * height
@@ -140,14 +141,14 @@ def figure(bins, x_range, title, description, panels, annotate=False):
                         f'stroke-dasharray="2 3"/>')
         for value, label in ((1.0, "1"), (0.5, "0.5"), (0.0, "0")):
             body.append(f'<text class="ts" x="{LEFT - 8}" y="{yy(value) + 4:.1f}" text-anchor="end">{label}</text>')
-        weights, profiles = bins.weights(grid, kind), bins.profiles(grid, kind)
+        weights, profiles = bins.weights(grid, kind, reach=reach), bins.profiles(grid, kind, reach=reach)
         for k in range(K):
             if kind != "piecewise_constant":
                 body.append(polyline([(sx(x), yy(v)) for x, v in zip(grid, profiles[:, k])], f"raw b{k}"))
         for k in range(K):
             body.append(polyline([(sx(x), yy(v)) for x, v in zip(grid, weights[:, k])], f"fin b{k}"))
         if kind != "piecewise_constant":
-            at_edges = bins.weights(edges, kind)
+            at_edges = bins.weights(edges, kind, reach=reach)
             for i, edge in enumerate(edges):
                 value = at_edges[i, i]
                 body.append(f'<circle class="dot" cx="{sx(edge):.1f}" cy="{yy(value):.1f}" r="3.5"/>')
@@ -191,11 +192,11 @@ def figures():
             [("piecewise_constant", "Piecewise constant"), ("hat", "Hat"), ("gaussian", "Gaussian")]),
         "age_windows_uneven.svg": figure(
             windows.AgeBins.from_edges([0.0, 1.0, 4.0, 5.0]), (-1.5, 6.5),
-            "A bin three times wider than its neighbors takes some of their weight",
-            "Hat and gaussian windows of the bins between the edges 0, 1, 4 and 5. The profiles are 1/2 at the edges, but the "
-            "wide window reaches the first and the last edge, so that the two windows that meet there are 0.43 each for the "
-            "hat and 0.44 each for the gaussian, after the weights are made to sum to 1.",
-            [("hat", "Hat"), ("gaussian", "Gaussian")], annotate=True),
+            "A bin three times wider than its neighbors reaches no further than they do",
+            "Hat and gaussian windows of the bins between the edges 0, 1, 4 and 5. The windows are 1/2 at the edges, and at an "
+            "edge they hand over to each other over the width of the narrower of the two bins, so that the wide window is "
+            "flat, at 1, between its two edges. With half that reach the handing over is quicker.",
+            [("hat", "Hat"), ("hat", "Hat, with a reach of 0.5", 0.5), ("gaussian", "Gaussian")], annotate=True),
         "age_windows_nodes.svg": figure(
             windows.AgeBins.from_nodes([0.0, 1.0, 3.0, 4.0]), (-1.5, 5.5),
             "Four nodes make four bins: the edges are the middles between the nodes",

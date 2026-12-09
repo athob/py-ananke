@@ -43,19 +43,20 @@ def config(**age_window):
 # -- the validation of the configuration -------------------------------------------------------------
 
 def test_without_a_configuration_the_age_window_is_a_single_window_with_the_defaults():
-    expected = {"nodes": 1, "kind": "piecewise_constant", "epsilon": 0.0, "width": 1.0, "scale": "log"}
+    expected = {"nodes": 1, "kind": "piecewise_constant", "epsilon": 0.0, "width": 1.0, "reach": 1.0, "scale": "log"}
     assert parse_age_window(None) == expected and parse_age_window({}) == expected
 
 
 def test_the_keys_that_are_given_are_kept_and_the_others_take_their_defaults():
     parsed = config(nodes=4, kind="hat", scale="linear")
-    assert parsed == {"nodes": 4, "kind": "hat", "epsilon": 0.0, "width": 1.0, "scale": "linear"}
+    assert parsed == {"nodes": 4, "kind": "hat", "epsilon": 0.0, "width": 1.0, "reach": 1.0, "scale": "linear"}
 
 
-def test_the_epsilon_and_the_width_are_numbers_of_the_kind_float():
-    parsed = config(epsilon=1, width=2)
+def test_the_epsilon_the_width_and_the_reach_are_numbers_of_the_kind_float():
+    parsed = config(epsilon=1, width=2, reach=1)
     assert parsed["epsilon"] == 1.0 and isinstance(parsed["epsilon"], float)
     assert parsed["width"] == 2.0 and isinstance(parsed["width"], float)
+    assert parsed["reach"] == 1.0 and isinstance(parsed["reach"], float)
 
 
 def test_the_edges_are_kept_as_they_are_given_and_resolved_when_the_ages_are_known():
@@ -78,6 +79,10 @@ def test_a_kind_can_be_a_function_of_the_profile():
     ({"epsilon": -0.1}, ValueError, "epsilon'\\] must be >= 0"),
     ({"width": 0.0}, ValueError, "width'\\] must be > 0"),
     ({"width": -1.0}, ValueError, "width'\\] must be > 0"),
+    ({"reach": 0.0}, ValueError, "reach'\\] must be > 0 and <= 1"),
+    ({"reach": -0.5}, ValueError, "reach'\\] must be > 0 and <= 1"),
+    ({"reach": 1.5}, ValueError, "reach'\\] must be > 0 and <= 1"),
+    ({"reach": float("nan")}, ValueError, "reach'\\] must be > 0 and <= 1"),
 ])
 def test_a_configuration_that_is_not_valid_is_refused(age_window, error, message):
     with pytest.raises(error, match=message):
@@ -302,7 +307,8 @@ def test_the_documentation_gives_the_rule_of_the_windows_and_the_edge_that_belon
     assert "scaled so that the profile is 1/2 at the two edges of the bin" in documentation
     assert "the node of each bin is the middle of its two edges" in documentation
     assert "The edge between two consecutive bins is at the middle of their two nodes" in documentation
-    assert "0 as far beyond an edge as the edge is from the node" in documentation
+    assert "0 as far beyond an edge as the narrower of the two bins at that edge is wide" in documentation
+    assert "'reach' : float, default 1.0" in documentation
 
 
 def test_the_example_of_the_age_windows_in_the_readme_is_what_the_driver_accepts_and_makes_the_bins_that_it_says():
