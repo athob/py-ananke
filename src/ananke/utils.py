@@ -16,7 +16,7 @@
 """
 Module miscellaneous utilities
 """
-from typing import Optional, Tuple, List, Union
+from typing import Any, Dict, Optional, Tuple, List, Union, cast
 from numpy.typing import NDArray
 from functools import cached_property
 import re
@@ -70,7 +70,7 @@ def extract_notes_from_docstring(docstring: str) -> str:
 
 
 class LinearNDInterpolatorNNExtrapolator:
-    def __init__(self, points: NDArray, values: NDArray, **kwargs):
+    def __init__(self, points: NDArray, values: NDArray, **kwargs: Any) -> None:
         """
         Use ND-linear interpolation over the convex hull of points, and nearest neighbor outside (for
         extrapolation)
@@ -90,7 +90,7 @@ class LinearNDInterpolatorNNExtrapolator:
                       ]
         self.nearest_neighbor_interpolator(self._calibrating_outer)
 
-    def __call__(self, *args) -> Union[float, NDArray]:
+    def __call__(self, *args: Any) -> Union[float, NDArray]:
         t = self.linear_interpolator(*args)
         t[np.isnan(t)] = self.nearest_neighbor_interpolator(*args)[np.isnan(t)]  # TODO reduce unnecessary interpolation use?
         # if t.size == 1:
@@ -140,7 +140,7 @@ class LinearNDInterpolatorLOSExtrapolator:
     # ... and minimum depth below the hull along its line of sight, relative to the distance of the hull there
     _OUTER_POINT_MIN_RELATIVE_DEPTH: float = 0.01
 
-    def __init__(self, points: NDArray, values: NDArray, value_at_center: float = 0., spherical: bool = False, extrapolator: bool = True, miss_value: Optional[float] = None, angular_scale: Optional[float] = None, **kwargs):
+    def __init__(self, points: NDArray, values: NDArray, value_at_center: float = 0., spherical: bool = False, extrapolator: bool = True, miss_value: Optional[float] = None, angular_scale: Optional[float] = None, **kwargs: Any) -> None:
         """
         Linear interpolation over the convex hull of the points, with line-of-sight extrapolation
         outside of it: a query outside the hull takes the interpolated value where its line of sight,
@@ -281,7 +281,7 @@ class LinearNDInterpolatorLOSExtrapolator:
         order = np.argsort(member_planes, kind='stable')
         self._hull_plane_points = members[order]
         self._hull_plane_starts = np.searchsorted(member_planes[order], np.arange(self._hull_planes.shape[0]+1))
-        self._hull_plane_interpolators = {}
+        self._hull_plane_interpolators: Dict[int, Tuple[Optional[interpolate.LinearNDInterpolator], NDArray, NDArray]] = {}
 
     @cached_property
     def __hull_circumcone(self) -> Tuple[NDArray,NDArray]:
@@ -307,7 +307,7 @@ class LinearNDInterpolatorLOSExtrapolator:
     def _hull_circumcircle_radii(self) -> NDArray:
         return self.__hull_circumcircle[1]
 
-    def __call__(self, *args) -> NDArray:
+    def __call__(self, *args: Any) -> NDArray:
         xi = self._query_points_from_args(args, self.linear_interpolator.points.shape[1])
         # work on a flat list of query points, giving their original shape back to the result at the end
         # (so that a query given as scalar coordinates returns a 0-d array, like scipy interpolators do)
@@ -422,7 +422,7 @@ class LinearNDInterpolatorLOSExtrapolator:
         order = np.argsort(cell_keys, kind='stable')
         return np.split(order, np.flatnonzero(np.diff(cell_keys[order])) + 1)
 
-    def _add_outer_values_on_hull(self, points: NDArray, values: NDArray) -> Tuple[NDArray,NDArray]:
+    def _add_outer_values_on_hull(self, points: NDArray, values: NDArray) -> Tuple[NDArray,NDArray,NDArray]:
         """
         Adds points on the hull carrying the values of the outer data points, most of which lie below the hull:
         each of them is moved out along its line of sight to where that line of sight exits the hull. A data
@@ -617,7 +617,7 @@ class LinearNDInterpolatorLOSExtrapolator:
             # among the others, those likely to be crossed by the LOS of the group (in first approximation)
             candidate_faces = ~self._mask_hull_faces
             candidate_faces[self._mask_hull_faces] = self._mask_hull_faces_likely_to_interest(queries[group])
-            chunk_size = max(1, self._LOS_CHUNK_MAX_ELEMENTS // max(1, np.count_nonzero(candidate_faces)))
+            chunk_size = max(1, self._LOS_CHUNK_MAX_ELEMENTS // max(1, int(np.count_nonzero(candidate_faces))))
             for chunk in np.split(group, np.arange(chunk_size, group.size, chunk_size)):
                 alpha_exit[chunk], reaches_hull[chunk], exit_face[chunk] = self._clip_lines_of_sight_to_hull(
                     None if origins is None else origins[chunk], directions[chunk], candidate_faces)
@@ -846,7 +846,8 @@ class LinearNDInterpolatorLOSExtrapolator:
         # normalize and orient cone axes towards the hull faces
         cone_axes *= np.sign(cone_axes[:,np.newaxis] @ simplices[:,0][...,np.newaxis])[..., 0] / np.linalg.norm(cone_axes, axis=1)[..., np.newaxis]
         # find cone angle as the largest possible angle among all 3 angles between uveci and cone axes (should all be equal anyway)
-        cone_angles = clipped_arccos(np.min((cone_axes[:,np.newaxis,np.newaxis] @ unit_temp[...,np.newaxis])[...,0,0], axis=1))
+        # (an array, as the minimum is taken over an axis: clipped_arccos only gives a float for a float)
+        cone_angles = cast(NDArray, clipped_arccos(np.min((cone_axes[:,np.newaxis,np.newaxis] @ unit_temp[...,np.newaxis])[...,0,0], axis=1)))
         return cone_axes, cone_angles
 
     @staticmethod    
@@ -1106,7 +1107,7 @@ class LinearLOSGridInterpolatorExtrapolator:
         # that consecutive queries are close and scipy's search walks only a few triangles from one to the next
         self._strip_width = spacing
 
-    def __call__(self, *args) -> NDArray:
+    def __call__(self, *args: Any) -> NDArray:
         xi = LinearNDInterpolatorLOSExtrapolator._query_points_from_args(args, 3)
         query_shape = xi.shape[:-1]
         xi = xi.reshape(-1, 3).astype(float)
