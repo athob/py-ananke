@@ -528,6 +528,9 @@ here only as far as they reach py-ananke, under the version that pins them.
   stops with an error about git (the command, the directory and its exit status, with what git says
   above) and no longer with an error about a source file of a submodule that is not there. The
   submodules are cloned only when the sources are not a git repository.
+- A commit of a submodule that cannot be checked out after the clone is now an error that names
+  the commit, and no longer a build from the latest commit of the default branch of the submodule
+  without a word.
 
 ## [0.6.0] - 2026-08-10
 

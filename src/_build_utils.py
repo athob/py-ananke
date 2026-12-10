@@ -215,11 +215,13 @@ def clone_and_checkout_submodules(root_dir: pathlib.Path, submodule_names: List[
     RuntimeError
         If the rate limit of the GitHub API is exceeded when the commit of a submodule is asked. The other errors of
         ``get_submodule_commit`` are not caught either.
+    distutils.errors.CompileError
+        If the commit cannot be checked out after the clone (the message names it, and says what git said above).
 
     Notes
     -----
-    The exit status of git is not read, neither that of the clone nor that of the check out: what a clone that failed leaves
-    out is found by the caller, when it reads the submodules.
+    The exit status of the clone is not read: what a clone that failed leaves out is found by the caller, when it reads the
+    submodules.
     """
     parsed_url = urllib.parse.urlparse(__url__)
     url_path = pathlib.Path(parsed_url.path)
@@ -239,7 +241,10 @@ def clone_and_checkout_submodules(root_dir: pathlib.Path, submodule_names: List[
             process.wait()
         except RuntimeError as e:
             raise CompileError(str(e) + f"\nError cloning {submodule_name}, aborting...\n")
-        _temp = subprocess.call(['git', 'checkout', galaxia_commit], cwd=root_dir / submodule_name)
+        status = subprocess.call(['git', 'checkout', galaxia_commit], cwd=root_dir / submodule_name)
+        if status:
+            raise CompileError(f"Error checking out the commit {galaxia_commit} of {submodule_name} "
+                               f"(git exit status {status}), see what git says above\naborting...\n")
         # git archive -vvv --remote=<REPO_URL> <REF> | tar -xvf -
 
 
