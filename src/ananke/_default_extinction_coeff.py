@@ -37,7 +37,20 @@ __all__ = ['universal_extinction_law', 'marshall2006']
 
 
 def _wang_and_chen_2019_eq_9(lambda_eff: Union[ArrayLike, units.Quantity]) -> NDArray:
-    # for optical 0.3 to 1 micron
+    """
+    Give the extinction coefficient of the universal law for the optical, from 0.3 to 1 micron, by Equation 9 of Wang and
+    Chen (2019).
+
+    Parameters
+    ----------
+    lambda_eff : array_like or astropy.units.Quantity
+        The effective wavelengths. A number without a unit is in micron. The range of the equation is not checked.
+
+    Returns
+    -------
+    coefficients : np.ndarray
+        The extinction coefficients A_lambda/A_V, with the shape of the wavelengths.
+    """
     lambda_eff = units.Quantity(lambda_eff, unit='micron').value
     coefficients = np.array([[1.0, 0.7499, -0.1086, -0.08909, 0.02905, 0.01069, 0.001707, -0.001002]]).T
     Y = 1/lambda_eff - 1.82
@@ -45,7 +58,20 @@ def _wang_and_chen_2019_eq_9(lambda_eff: Union[ArrayLike, units.Quantity]) -> ND
 
 
 def _wang_and_chen_2019_eq_10(lambda_eff: Union[ArrayLike, units.Quantity]) -> NDArray:
-    # for near IR 1 to 3.33 micron
+    """
+    Give the extinction coefficient of the universal law for the near infrared, from 1 to 3.33 micron, by Equation 10 of
+    Wang and Chen (2019).
+
+    Parameters
+    ----------
+    lambda_eff : array_like or astropy.units.Quantity
+        The effective wavelengths. A number without a unit is in micron. The range of the equation is not checked.
+
+    Returns
+    -------
+    coefficients : np.ndarray
+        The extinction coefficients A_lambda/A_V, with the shape of the wavelengths.
+    """
     lambda_eff = units.Quantity(lambda_eff, unit='micron').value
     coefficient = 0.3722
     exponent = -2.070
@@ -53,8 +79,26 @@ def _wang_and_chen_2019_eq_10(lambda_eff: Union[ArrayLike, units.Quantity]) -> N
 
 
 def universal_extinction_law(lambda_eff: Union[ArrayLike, units.Quantity]) -> Union[float, NDArray]:
-    # return extinction coefficient A_lambda/A_V at lambda effective: it is nan, with a warning, where the two laws do not say
-    # anything, outside of their range of 0.3 to 3.33 micron
+    """
+    Give the extinction coefficient A_lambda/A_V of the universal law of extinction of Wang and Chen (2019) at the effective
+    wavelengths: their Equation 9 up to 1 micron and their Equation 10 from there to 3.33 micron.
+
+    Parameters
+    ----------
+    lambda_eff : array_like or astropy.units.Quantity
+        The effective wavelengths. A number without a unit is in micron.
+
+    Returns
+    -------
+    coefficients : float or np.ndarray
+        The extinction coefficients, with the shape of the wavelengths (a float for a single wavelength). They are nan
+        where the law says nothing, outside of its range of 0.3 to 3.33 micron.
+
+    Warns
+    -----
+    UserWarning
+        If some wavelengths are outside of the range of the law, the warning names them.
+    """
     lambda_eff = np.asarray(units.Quantity(lambda_eff, unit='micron').value, dtype=float)
     # (a coefficient for each wavelength, whatever the shape that they are given in, that is given back)
     shape, lambda_eff = lambda_eff.shape, lambda_eff.reshape(-1)
@@ -73,6 +117,19 @@ def universal_extinction_law(lambda_eff: Union[ArrayLike, units.Quantity]) -> Un
 
 
 def __remove_description_from_quantity(quantity: Any) -> Any:
+    """
+    Empty the description that a column or a quantity has in its metadata.
+
+    Parameters
+    ----------
+    quantity : astropy.table.Column or astropy.units.Quantity
+        The column or the quantity, whose ``info`` has a description. It is changed in place.
+
+    Returns
+    -------
+    quantity : astropy.table.Column or astropy.units.Quantity
+        The same object, without description.
+    """
     quantity.info.description = ""
     return quantity
 
@@ -83,9 +140,25 @@ _MARSHALL_CATALOGUE = 'J/A+A/453/635'
 
 
 def _server_answers(server: str, timeout: float = 3.0) -> bool:
-    # whether there is anything at all at a VizieR server: it answers a head request, with whatever status. That is no
-    # sign that it can be asked for a catalogue (a server that is down can answer with a 404, as those of the CDS did):
-    # only the query says that, and this is only there not to wait for the servers that do not answer at all
+    """
+    Tell whether there is anything at all at a VizieR server: whether it answers a head request, with whatever status.
+
+    That is no sign that it can be asked for a catalogue (a server that is down can answer with a 404, as those of the CDS
+    did): only the query says that, and this is only there not to wait for the servers that do not answer at all.
+
+    Parameters
+    ----------
+    server : str
+        The name of the server, such as ``vizier.cfa.harvard.edu``.
+    timeout : float, optional
+        The time to wait for the answer, in seconds. Default to 3.
+
+    Returns
+    -------
+    answers : bool
+        Whether the server answered. A connection that fails, a server that does not exist or that does not answer in time
+        is False.
+    """
     request = urllib.request.Request(f"https://{server}/viz-bin/votable", method='HEAD')
     try:
         urllib.request.urlopen(request, timeout=timeout).close()
@@ -97,16 +170,36 @@ def _server_answers(server: str, timeout: float = 3.0) -> bool:
 
 
 def _astroquery_finds_a_mirror() -> bool:
+    """
+    Tell whether the astroquery that is installed can find the fastest mirror of VizieR by itself, as it can from the
+    version 0.4.12.
+
+    Returns
+    -------
+    finds : bool
+        Whether the client of VizieR of astroquery takes the keyword ``find_mirror``.
+    """
     return 'find_mirror' in inspect.signature(vizier.VizierClass).parameters  # astroquery 0.4.12 and later
 
 
 def _vizier_attempts(vizier_server: Optional[str] = None) -> List[Tuple[str, Callable[[], Any]]]:
     """
-    The VizieR services to ask for the map, as a list of ``(label, make)`` to try in turn until one gives it, where ``make``
-    gives the service, or None for a server that does not answer. The server that is asked for is the only one to try. By
-    default the server of the configuration of astroquery is tried first (the user can choose it, in the section vizier of
+    List the VizieR services to ask for the map, in the order to try them.
+
+    By default the server of the configuration of astroquery is tried first (the user can choose it, in the section vizier of
     ~/.astropy/config/astroquery.cfg), then the fastest mirror, that astroquery finds if it can (0.4.12 and later), and then
     the mirrors that the CDS lists.
+
+    Parameters
+    ----------
+    vizier_server : str, optional
+        The server to ask, which is then the only one to try. Default to None, which makes the list above.
+
+    Returns
+    -------
+    attempts : list of tuple
+        The services as ``(label, make)``, to try in turn until one gives the map. The label names the server, and ``make``
+        gives the service, or None for a server that does not answer.
     """
     options = dict(columns=['**'], row_limit=-1)
     if vizier_server is not None:
@@ -125,6 +218,20 @@ def _vizier_attempts(vizier_server: Optional[str] = None) -> List[Tuple[str, Cal
 
 
 def _vizier_failure(failures: List[Tuple[str, Union[str, BaseException]]]) -> RuntimeError:
+    """
+    Make the error for when no server of VizieR gave the map, which says what each said and how to choose another mirror.
+
+    Parameters
+    ----------
+    failures : list of tuple
+        The servers that were asked, as ``(label, reason)``, where the reason is a text, or the exception that the server
+        raised.
+
+    Returns
+    -------
+    error : RuntimeError
+        The error, which is not raised.
+    """
     asked = "\n".join(f"  {label}: {reason if isinstance(reason, str) else f'{type(reason).__name__}: {reason}'}"
                       for label, reason in failures)
     return RuntimeError(
@@ -145,7 +252,22 @@ _NO_ANSWER = "no answer to a request within 3 seconds"
 
 
 def _vizier_warning(label: str, reason: Union[str, BaseException]) -> str:
-    # what is said when a server could not give the map and the next one is tried
+    """
+    Make the text of the warning for a server that could not give the map, when the next one is tried.
+
+    Parameters
+    ----------
+    label : str
+        The server, as it is named in the attempts: its name, or a description that starts with "the ".
+    reason : str or BaseException
+        Why it could not: a text for a server that did not answer, or the exception that it raised. A server that answers
+        without the catalogue is the exception ``_CatalogueNotInMirror``.
+
+    Returns
+    -------
+    warning : str
+        The text of the warning.
+    """
     subject = label[0].upper() + label[1:] if label.startswith("the ") else f"VizieR at {label}"
     if isinstance(reason, str):
         said = "did not answer a request within 3 seconds, so that the map of Marshall et al. (2006) was not asked of it"
@@ -158,7 +280,22 @@ def _vizier_warning(label: str, reason: Union[str, BaseException]) -> str:
 
 
 def _vizier_recommendation(server: str, first: str) -> str:
-    # what is said when the map was got from another server than the first that was asked
+    """
+    Make the text of the warning for when the map was got from another server than the first that was asked, which says how
+    to ask that one first.
+
+    Parameters
+    ----------
+    server : str
+        The server that gave the map.
+    first : str
+        The first server that was asked, which astroquery is configured to use.
+
+    Returns
+    -------
+    warning : str
+        The text of the warning.
+    """
     return (f"The 3D extinction map of Marshall et al. (2006) was got from VizieR at {server}, and not from {first}, the "
             f"server that astroquery is configured to use. To ask {server} first, use the keyword "
             f"e_params={{'vizier_server': '{server}'}} of Ananke, or for good on the machine the line "
@@ -168,11 +305,37 @@ def _vizier_recommendation(server: str, first: str) -> str:
 
 def _marshall_catalogs(vizier_server: Optional[str] = None) -> Tuple[str, Any]:
     """
-    Ask the servers of ``_vizier_attempts`` in turn for the catalogue of the map, and return ``(server, catalogs)`` of the
-    first that gives it. A server that does not answer, or answers with an error (the servers of the CDS can answer
-    that the service is not found), or does not have the catalogue, is left for the next one, with a warning that says so,
-    and what each said is kept for the error that is raised when none gives it. When the map is got from another server
-    than the first that was asked, a warning says how to ask that one first.
+    Ask the servers of ``_vizier_attempts`` in turn for the catalogue of the map, and give that of the first that gives it.
+
+    A server that does not answer, or answers with an error (the servers of the CDS can answer that the service is not
+    found), or does not have the catalogue, is left for the next one, with a warning that says so, and what each said is kept
+    for the error that is raised when none gives it. When the map is got from another server than the first that was asked,
+    a warning says how to ask that one first.
+
+    Parameters
+    ----------
+    vizier_server : str, optional
+        The server to ask, which is then the only one. Default to None, which asks the servers of ``_vizier_attempts`` in
+        turn.
+
+    Returns
+    -------
+    server : str
+        The server that gave the catalogue.
+    catalogs : astroquery.utils.TableList
+        The catalogues that it gave.
+
+    Raises
+    ------
+    RuntimeError
+        If no server gives the catalogue, or if the list of the servers cannot be made. The message says what each said, and
+        the cause is the last error that a server raised.
+
+    Warns
+    -----
+    UserWarning
+        For each server that could not give the catalogue, except the last, and if the catalogue came from another server
+        than the first that was asked.
     """
     failures: List[Tuple[str, Union[str, BaseException]]] = []
     try:
@@ -220,6 +383,26 @@ def marshall2006(vizier_server: Optional[str] = None) -> table.Table:
     cartesian coordinates x, y, z of the bin, and the identifier sightline of its sightline (the row of the
     catalogue it comes from). It is got from the VizieR mirror vizier_server, or, by default, from the server that
     astroquery is configured to use, and if that cannot give it from a mirror that can.
+
+    Parameters
+    ----------
+    vizier_server : str, optional
+        The VizieR mirror to get the map from, which is then the only one asked. Default to None, which asks the server
+        that astroquery is configured to use, and then the mirrors that can give the map.
+
+    Returns
+    -------
+    map : astropy.table.Table
+        The map, with the columns above. Bins without a measurement are left out.
+
+    Raises
+    ------
+    RuntimeError
+        If no server of VizieR gives the catalogue.
+
+    Notes
+    -----
+    The map is cached for each server that is asked for: the same table is given at every call.
     """
     _, catalogs = _marshall_catalogs(vizier_server)
     marshall2006 = table.QTable(catalogs[0])
@@ -252,6 +435,17 @@ def _temp(df: Any) -> Dict[str, Any]:
     """
     Default extinction coefficient function for the Gaia DR2 photometric
     system.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame or vaex.DataFrame
+        The stars, with their intrinsic magnitudes ``gaia__dr2_gbp`` and ``gaia__dr2_grp``, and their extinction ``A_0``.
+
+    Returns
+    -------
+    coefficients : dict
+        The extinction coefficients A_band/A_0 of the bands ``gaia__dr2_g``, ``gaia__dr2_gbp`` and ``gaia__dr2_grp``, with
+        one for each star, by the name of the band.
 
     Notes
     -----

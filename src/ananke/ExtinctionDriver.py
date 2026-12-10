@@ -127,6 +127,21 @@ class ExtinctionDriver:
     utils.format_docstring(__init__, Q_DUST=Q_DUST, TOTAL_TO_SELECTIVE=TOTAL_TO_SELECTIVE)
 
     def __getattr__(self, item: str) -> Any:
+        """
+        Give the attribute of the Ananke object that the driver serves, if its name starts with ``particle`` and the Ananke
+        object has it (so that the driver reads the particles as the Ananke object has them), and else the attribute of the
+        driver, which raises an ``AttributeError`` if it has none.
+
+        Parameters
+        ----------
+        item : str
+            The name of the attribute, which the driver does not have by itself.
+
+        Returns
+        -------
+        value : Any
+            The value of the attribute.
+        """
         if (item in self.ananke.__dir__() and item.startswith('particle')):
             return getattr(self.ananke, item)
         else:
@@ -134,14 +149,20 @@ class ExtinctionDriver:
 
     @property
     def ananke(self) -> Ananke:
+        """The Ananke object that this driver serves."""
         return self.__ananke
 
     @property
     def particle_column_densities(self) -> NDArray:
+        """
+        The decimal logarithm of the column density of hydrogen N_H between the observer and each particle, as the particles
+        of the Ananke object have it, or nan for all of them if they have none.
+        """
         return self.particles[self._col_density] if self._col_density in self.particles else np.nan*self.particle_masses
     
     @property
     def galaxia_output(self) -> Galaxia.Output:
+        """The output of Galaxia of the Ananke object, whose catalogue the extinction is applied to."""
         return self.ananke._galaxia_output
 
     @classmethod
@@ -149,6 +170,30 @@ class ExtinctionDriver:
                                           rshell: ArrayLike = (0,np.inf),
                                           spherical_interpolation: bool = False,
                                           no_extrapolation: bool = False) -> utils.LinearNDInterpolatorLOSExtrapolator:
+        """
+        Make the interpolator of the column density of hydrogen from the column densities of the particles, along the
+        lines of sight that start from the observer.
+
+        Parameters
+        ----------
+        xhel_p : np.ndarray
+            The positions of the particles relative to the observer, shape (N, 3).
+        col_nh : np.ndarray
+            The column density of hydrogen N_H of each particle, shape (N,).
+        rshell : array_like, optional
+            The inner and the outer radius of the shell of the particles that Galaxia uses. Only the particles within the
+            shell, widened by 10%, are interpolated. Default to the whole space, (0, inf).
+        spherical_interpolation : bool, optional
+            Whether to interpolate along spherical coordinates, rather than cartesian ones. Default to False.
+        no_extrapolation : bool, optional
+            Whether to leave the interpolator without extrapolation, which gives nan outside of the hull of the particles.
+            Default to False.
+
+        Returns
+        -------
+        interpolator : utils.LinearNDInterpolatorLOSExtrapolator
+            The interpolator, to be called with positions relative to the observer.
+        """
         # TODO coordinates.SkyCoord(**dict(zip([*'uvw'], xhel_p.T)), unit='kpc', representation_type='cartesian', frame='galactic') ?
         # return distances from observer to particles
         dhel_p = np.linalg.norm(xhel_p, axis=1)
@@ -167,6 +212,25 @@ class ExtinctionDriver:
     def _make_sightlines_column_density_interpolator(cls, sightlines_table: table.QTable,
                                                      col_nh: NDArray,
                                                      no_extrapolation: bool = False) -> utils.LinearLOSGridInterpolatorExtrapolator:
+        """
+        Make the interpolator of the column density of hydrogen from a map given along sightlines.
+
+        Parameters
+        ----------
+        sightlines_table : astropy.table.QTable
+            The map, with one row per distance bin of each sightline and the columns ``sightline`` (its identifier),
+            ``GLON`` and ``GLAT`` (its direction) and ``r`` (the distance of the bin).
+        col_nh : np.ndarray
+            The column density of hydrogen N_H at each row of the table.
+        no_extrapolation : bool, optional
+            Whether to leave the interpolator without extrapolation, which gives nan beyond the last distance of each
+            sightline and outside of the footprint of the map. Default to False.
+
+        Returns
+        -------
+        interpolator : utils.LinearLOSGridInterpolatorExtrapolator
+            The interpolator, to be called with positions relative to the observer.
+        """
         # generate the interpolator to use to get the column densities at positions along and around the sightlines of a
         # map given as a table with one row per distance bin of each sightline (identifier, GLON, GLAT, distance r)
         return utils.LinearLOSGridInterpolatorExtrapolator(sightlines_table['GLON'].to_value('deg'),
@@ -178,6 +242,11 @@ class ExtinctionDriver:
 
     @cached_property
     def column_density_interpolator(self) -> Union[utils.LinearNDInterpolatorLOSExtrapolator, utils.LinearLOSGridInterpolatorExtrapolator]:
+        """
+        The interpolator of the column density of hydrogen, called with the positions of the stars relative to the observer:
+        by default made from the column densities of the particles, and from the map of the model of the Milky Way if there
+        is one. It is made when first needed. An ``mw_model`` that is not known is a ``ValueError``.
+        """
         if self.mw_model is None:
             xhel_p = self.ananke.particle_positions - self.ananke.observer_position[:3]
             col_nh = 10**self.particle_column_densities
@@ -197,6 +266,25 @@ class ExtinctionDriver:
 
     @staticmethod
     def _expand_and_apply_extinction_coeff(df: utils.PDOrVaexDF, A0: Any, extinction_coeff: Any) -> Dict[str, NDArray]:
+        """
+        Give the extinction of each band: the extinction coefficient times the extinction A_0.
+
+        Parameters
+        ----------
+        df : pandas.DataFrame or vaex.DataFrame
+            The stars, which the functions of extinction coefficients read.
+        A0 : np.ndarray or pandas.Series or vaex.expression.Expression
+            The extinction A_0 of each star.
+        extinction_coeff : callable or dict or list
+            What gives the extinction coefficients, by the name of the band: a function of ``df``, or a dictionary of numbers
+            or arrays with one value per star, or a list of them, whose results are merged, the last one for a band being
+            used.
+
+        Returns
+        -------
+        extinctions : dict
+            The extinction of each band, with one value per star, by the name of the band.
+        """
         # (a dictionary, that can be iterated, is one model, as a function is, and not a list of them)
         if not isinstance(extinction_coeff, Iterable) or isinstance(extinction_coeff, Mapping):
             extinction_coeff = [extinction_coeff]
@@ -212,6 +300,17 @@ class ExtinctionDriver:
             }  # TODO adapt to dataframe type of output?
 
     def _test_extinction_coeff(self) -> None:
+        """
+        Check that the extinction coefficients can be applied, and give the bands of the catalogue of Galaxia, on a
+        catalogue with a single star whose values are all nan.
+
+        Raises
+        ------
+        KeyError
+            If a function of extinction coefficients reads a column that the catalogue does not have.
+        ValueError
+            If the coefficients are not those of exactly the bands of the catalogue.
+        """
         dummy_df = utils.RecordingDataFrame([], columns = self.ananke.galaxia_catalogue_keys + self._extra_output_keys)  # TODO make use of dummy_df.record_of_all_used_keys
         dummy_df.loc[0] = np.nan
         try:
@@ -222,6 +321,7 @@ class ExtinctionDriver:
     
     @property
     def _extinction_keys(self) -> Set[str]:
+        """The names of the columns of the extinction of each band, ``A_`` followed by the name of the magnitude."""
         return set(map(self._extinction_template, self.ananke.galaxia_catalogue_mag_names))
 
     @classmethod
@@ -231,6 +331,32 @@ class ExtinctionDriver:
                                                                  Dict[str, NDArray]],
                                                         Dict[str, float]]], _dmod: str,
                            _intrinsic_mag_template: Callable[[str],str]) -> None:
+        """
+        Apply the extinction to a partition of the catalogue, in place: add the column density of hydrogen, the reddening,
+        the extinction A_0 and the extinction of each band, and add that to the magnitude of each band.
+
+        A column that the partition already has is not made again, and neither is the extinction added to a magnitude that
+        already has it, as when a run that stopped is run again.
+
+        Parameters
+        ----------
+        df : pandas.DataFrame or vaex.DataFrame
+            The partition of the catalogue.
+        column_density_interpolator : utils.LinearNDInterpolatorLOSExtrapolator
+            The interpolator of the column density of hydrogen.
+        q_dust : float
+            The ratio of the column density of hydrogen to the reddening, N_H/E(B-V).
+        total_to_selective : float
+            The ratio of the extinction to the reddening, A_V/E(B-V).
+        extinction_keys : set of str
+            The names of the columns of the extinction of each band.
+        extinction_coeff : list of callable or dict
+            What gives the extinction coefficients of each band (see ``_expand_and_apply_extinction_coeff``).
+        _dmod : str
+            The name of the column of the distance modulus.
+        _intrinsic_mag_template : callable
+            What gives the name of the column of the intrinsic magnitude of a band from the name of its magnitude.
+        """
         # each of these is made from the one before it, read from the catalogue: a run that stopped leaves some of them in it
         if cls._interp_col_dens not in df.columns:
             df[cls._interp_col_dens] = column_density_interpolator(np.array(df[cls._galaxia_pos]))
@@ -267,6 +393,10 @@ class ExtinctionDriver:
 
     @property
     def extinctions(self) -> Any:  # TODO figure out output typing
+        """
+        The extinction of each band, as the columns of the output of Galaxia. Reading it applies the extinction to the
+        catalogue, in parallel, and adds it to the magnitudes.
+        """
         galaxia_output = self.galaxia_output
         print(f"Preparing interpolator")
         coldens_interpolator = self.column_density_interpolator
@@ -283,42 +413,69 @@ class ExtinctionDriver:
 
     @property
     def parameters(self) -> Dict[str, Any]:
+        """The keywords that the driver was given."""
         return self.__parameters
     
     @property
     def q_dust(self) -> float:
+        """The ratio of the column density of hydrogen to the reddening, N_H/E(B-V)."""
         return self.parameters.get('q_dust', Q_DUST)
         
     @property
     def total_to_selective(self) -> float:
+        """The ratio of the extinction to the reddening, A_V/E(B-V)."""
         return self.parameters.get('total_to_selective', TOTAL_TO_SELECTIVE)
 
     @property
     def mw_model(self) -> Optional[str]:
+        """The model of the Milky Way that the column density of hydrogen is taken from, or None for the particles."""
         return self.parameters.get('mw_model', None)
     
     @property
     def vizier_server(self) -> Optional[str]:
+        """The VizieR mirror that the map of the model is got from, or None for the server that astroquery uses by default."""
         return self.parameters.get('vizier_server', None)
 
     @property
     def _marshall2006(self) -> table.Table:
+        """The map of Marshall et al. (2006), got from the VizieR mirror of the driver."""
         return marshall2006() if self.vizier_server is None else marshall2006(self.vizier_server)
 
     @property
     def spherical_interpolation(self) -> bool:
+        """Whether the column density of the particles is interpolated along spherical coordinates."""
         return self.parameters.get('spherical_interpolation', False)
 
     @property
     def no_extrapolation(self) -> bool:
+        """Whether the interpolation of the column density does not extrapolate, which gives nan beyond what it covers."""
         return self.parameters.get('no_extrapolation', False)
 
     @property
     def extinction_coeff(self) -> List[Union[Callable[[utils.PDOrVaexDF], Dict[str, NDArray]], Dict[str, float]]]:
+        """
+        What gives the extinction coefficients of the bands: the ones that the driver was given, or else, for each
+        photometric system, its default function, or the universal law of extinction if it has none.
+        """
         return self.parameters.get('extinction_coeff', [getattr(psys, 'default_extinction_coeff', self.__missing_default_extinction_coeff_for_photosystem(psys)) for psys in self.ananke.galaxia_photosystems])
     
     @staticmethod
     def __missing_default_extinction_coeff_for_photosystem(photosystem: PhotoSystem) -> Callable[[utils.PDOrVaexDF], Dict[str, NDArray]]:
+        """
+        Make the function of extinction coefficients for a photometric system that has no default one: it warns, and gives
+        the coefficients of the universal law of extinction at the effective wavelength of each band.
+
+        Parameters
+        ----------
+        photosystem : galaxia_ananke.photometry.PhotoSystem.PhotoSystem
+            The photometric system.
+
+        Returns
+        -------
+        function : callable
+            The function, which gives the coefficients by the name of the band, with one for each star of the dataframe that
+            it is given.
+        """
         def __return_universal_law_coeff_and_warn(df: utils.PDOrVaexDF) -> Dict[str, NDArray]:
             warn(f"Method default_extinction_coeff isn't defined for photometric system {photosystem.key}: the universal law "
                  f"of extinction is used, which is nan for the bands outside of its range of 0.3 to 3.33 micron",
