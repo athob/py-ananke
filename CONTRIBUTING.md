@@ -38,7 +38,7 @@ cd py-ananke
 git switch develop
 python -m venv .venv && source .venv/bin/activate      # or a conda environment
 pip install .
-pip install pytest pytest-cov ruff
+pip install pytest pytest-cov ruff setuptools
 ```
 
 `pip install .` installs py-ananke together with its two siblings, which are git submodules

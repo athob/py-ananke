@@ -466,6 +466,15 @@ def test_the_live_and_the_frozen_test_requirements_ask_for_the_same_tools():
         return sorted(line.strip() for line in lines if line.strip() and not line.startswith("#"))
     assert tools(REQUIREMENTS / "requirements-test.in") == tools(FROZEN / "requirements-test.in")
 
+def test_the_test_requirements_have_setuptools_which_the_tests_of_the_build_import():
+    # Python 3.12 and up come with neither setuptools nor distutils, which _build_utils imports (the 3.9 to 3.11 environments
+    # that CI makes have setuptools, so that only the others fail)
+    importing = [path.name for path in sorted((ROOT / "src" / "tests").glob("test_*.py"))
+                 if re.search(r"^\s*(?:from|import)\s+(?:setuptools|\.\.\s+import\s+_build_utils)", path.read_text(encoding="utf-8"), re.M)]
+    assert importing, "no test imports setuptools or the tools of the build any more: this requirement can go"
+    for source in (REQUIREMENTS / "requirements-test.in", FROZEN / "requirements-test.in"):
+        assert "setuptools" in requirement_names(source), f"{source.parent.name}/{source.name} has no setuptools"
+
 def test_there_are_ci_requirements():
     assert SOURCES
 

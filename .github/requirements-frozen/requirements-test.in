@@ -19,3 +19,5 @@
 # each Python the newest version it supports.
 pytest
 pytest-cov
+# the tests of the build import setuptools, which Python 3.12 and up no longer comes with (nor with distutils)
+setuptools
