@@ -137,6 +137,7 @@ class ExtinctionDriver:
                :alt: From a column density to a magnitude, with the parameter that sets each step
                :target: https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/extinction_chain.svg
                :width: 100%
+               :class: dark-light
 
                From a column density to a magnitude: what each step makes, and below it the parameter that sets it, with
                its default. The column density comes from your particles or from a dust map.
@@ -154,6 +155,7 @@ class ExtinctionDriver:
                :alt: The mesh of triangles of the particles and the observer, in two cases of the observer's place
                :target: https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/extinction_particles.svg
                :width: 100%
+               :class: dark-light
 
                The mesh of the column densities of the particles, in two dimensions, with the observer among the particles
                (a survey of the inside of a galaxy) and far from them (a survey of a galaxy nearby). The corners are the
@@ -174,6 +176,7 @@ class ExtinctionDriver:
                :alt: The triangles of the lines of sight of a dust map, and the column density along three of them
                :target: https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/extinction_sightlines.svg
                :width: 100%
+               :class: dark-light
 
                The mesh of the lines of sight of a toy map. On the left, the sky: the star inside of a triangle has the
                weighted average of its three corners. On the right, the column density along the three lines of sight, and
@@ -190,6 +193,7 @@ class ExtinctionDriver:
                :alt: The universal law of extinction against wavelength, from 0.3 to 3.33 micron
                :target: https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/extinction_universal_law.svg
                :width: 100%
+               :class: dark-light
 
                The universal law of extinction: the optical law and the near-infrared law join at 1 micron, and the law is
                nan outside of 0.3 to 3.33 micron.

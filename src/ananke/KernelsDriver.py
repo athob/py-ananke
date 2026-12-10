@@ -242,6 +242,7 @@ class KernelsDriver:
                :alt: Six bins from five edges, and their piecewise constant, hat and gaussian windows
                :target: https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_edges.svg
                :width: 100%
+               :class: dark-light
 
                Five edges make six bins. The piecewise constant windows are the bins.
 
@@ -255,6 +256,7 @@ class KernelsDriver:
                :alt: Hat windows with a reach of 1 and 0.5, and gaussian windows, for a bin wider than its neighbors
                :target: https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_uneven.svg
                :width: 100%
+               :class: dark-light
 
                A bin three times wider than its neighbors, with hat windows whose 'reach' is 1 and 0.5, and with gaussian
                windows.
@@ -267,6 +269,7 @@ class KernelsDriver:
                :alt: Four bins from the nodes 0, 1, 3 and 4, and their piecewise constant and hat windows
                :target: https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_nodes.svg
                :width: 100%
+               :class: dark-light
 
                Four nodes make four bins: the edges, 0.5, 2 and 3.5, are the middles between the nodes 0, 1, 3 and 4, and
                each window peaks on its node.

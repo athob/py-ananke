@@ -444,6 +444,10 @@ def test_a_figure_of_a_docstring_is_in_its_notes_and_is_a_figure_of_the_document
             problems.append(f"{where}: {path} has no alt text")
         if not caption:
             problems.append(f"{where}: {path} has no caption")
+        if options.get("class") != "dark-light":
+            # the theme gives an image that does not say so a white background and a filter in its dark mode, which shows
+            # around the rounded corners of the figures (the class is that of the image: figclass is that of the figure)
+            problems.append(f"{where}: {path} is not of the class dark-light")
         raw = f"https://raw.githubusercontent.com/athob/py-ananke/main/docs/source{path}"
         if options.get("target") != raw:
             problems.append(f"{where}: the target of {path} is {options.get('target')!r}, and not {raw}")
