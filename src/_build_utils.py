@@ -54,6 +54,16 @@ IS_BUILD = any(
 
 # force printing to the terminal even if stdout was redirected
 def say(text: str) -> None:
+    """
+    Write a text, followed by a space, to the standard output and, if that is redirected, to the terminal too.
+
+    The terminal is the one of ``/dev/tty``, if there is one that can be written to: nothing is said if there is none.
+
+    Parameters
+    ----------
+    text : str
+        The text.
+    """
     text += ' '
     sys.stdout.write(text)
     sys.stdout.flush()
@@ -71,6 +81,21 @@ def say(text: str) -> None:
 
 # get the list of all files in the given directories (including those in nested directories)
 def all_files(*paths: str, basedir: Union[str, pathlib.Path] = '.') -> List[str]:
+    """
+    List the files of directories, those in nested directories included.
+
+    Parameters
+    ----------
+    *paths : str
+        The directories, relative to ``basedir``.
+    basedir : str or path, optional
+        Where the paths are relative to. Default to the working directory.
+
+    Returns
+    -------
+    files : list of str
+        The files, as paths relative to ``basedir``. A directory that does not exist has none.
+    """
     basedir = pathlib.Path(basedir)
     return [str(pathlib.Path(dirpath, f).relative_to(basedir))
             for path in paths
@@ -79,6 +104,16 @@ def all_files(*paths: str, basedir: Union[str, pathlib.Path] = '.') -> List[str]
 
 
 def make_package_data() -> Dict[str, List[str]]:
+    """
+    Give what the package ships besides its modules: the marker of its type hints and the files of its license.
+
+    Reading this builds nothing.
+
+    Returns
+    -------
+    package_data : dict
+        The files to ship, relative to the package, by the name of the package.
+    """
     for_all_files = ('__license__', )
     return {NAME: ['py.typed'] + all_files(*for_all_files,
                                            basedir=pathlib.Path(SRC_DIR, NAME))}
@@ -86,16 +121,38 @@ def make_package_data() -> Dict[str, List[str]]:
 
 def get_submodule_commit(repo_owner: str, repo_name: str, commit_sha: str, submodule_path: str) -> str:
     """
-    Get submodule commit hash for a specific GitHub repository commit.
+    Give the commit of a submodule that a commit of a GitHub repository pins.
 
-    Args:
-        repo_owner: Repository owner
-        repo_name: Repository name
-        commit_sha: Commit SHA in the main repository
-        submodule_path: Relative path to the submodule
+    The repository tree of that commit is asked of the GitHub API.
 
-    Returns:
-        Submodule commit SHA string
+    Parameters
+    ----------
+    repo_owner : str
+        The owner of the repository.
+    repo_name : str
+        The name of the repository.
+    commit_sha : str
+        The commit of the repository.
+    submodule_path : str
+        The path of the submodule in the repository.
+
+    Returns
+    -------
+    commit : str
+        The SHA of the commit of the submodule.
+
+    Raises
+    ------
+    RuntimeError
+        If the rate limit of the GitHub API is exceeded.
+    urllib.error.HTTPError
+        If GitHub refuses the request for another reason.
+    urllib.error.URLError
+        If GitHub cannot be reached.
+    ValueError
+        If the path is in the repository, but is not a submodule.
+    FileNotFoundError
+        If there is nothing at the path of the submodule.
     """
     # Create SSL context (bypass verification if needed)
     ctx = ssl.create_default_context()
@@ -139,6 +196,31 @@ def get_submodule_commit(repo_owner: str, repo_name: str, commit_sha: str, submo
 
 
 def clone_and_checkout_submodules(root_dir: pathlib.Path, submodule_names: List[str]) -> None:
+    """
+    Clone submodules from GitHub, and check out the commit that this version of the package pins.
+
+    This is for sources that are not a git repository, as an unpacked sdist is. The address of each submodule is read in
+    ``.gitmodules``, and its commit is the one that the revision of this package pins, which is asked of GitHub. What git
+    prints is said as it comes.
+
+    Parameters
+    ----------
+    root_dir : pathlib.Path
+        The root of the sources, where ``.gitmodules`` is and where the submodules are cloned.
+    submodule_names : list of str
+        The names of the submodules.
+
+    Raises
+    ------
+    RuntimeError
+        If the rate limit of the GitHub API is exceeded when the commit of a submodule is asked. The other errors of
+        ``get_submodule_commit`` are not caught either.
+
+    Notes
+    -----
+    The exit status of git is not read, neither that of the clone nor that of the check out: what a clone that failed leaves
+    out is found by the caller, when it reads the submodules.
+    """
     parsed_url = urllib.parse.urlparse(__url__)
     url_path = pathlib.Path(parsed_url.path)
     gitmodules = configparser.ConfigParser()
@@ -162,6 +244,32 @@ def clone_and_checkout_submodules(root_dir: pathlib.Path, submodule_names: List[
 
 
 def check_submodules(root_dir: Union[str, pathlib.Path]) -> Tuple[ModuleType, ModuleType]:
+    """
+    Make sure that the sources of the submodules, py-EnBiD-ananke and py-Galaxia-ananke, are there, and read their metadata.
+
+    The submodules are initialized and updated with git. If that fails with the status 128 (as it does outside of a git
+    repository, as in an unpacked sdist), they are cloned instead, at the commits that this version of the package pins. The
+    source of each one is then imported from its file, as the modules ``EnBiD_src`` and ``Galaxia_src``, and so is its
+    metadata.
+
+    When ``setup.py`` is run with ``egg_info`` and a last argument that names pip, as pip does, the wheels that pip has
+    cached for the submodules (``*_ananke``) are removed once the submodules are read, so that pip builds them again.
+
+    Parameters
+    ----------
+    root_dir : str or path
+        The root of the sources, where the submodules are or are cloned.
+
+    Returns
+    -------
+    EnBiD_meta, Galaxia_meta : types.ModuleType
+        The metadata modules of py-EnBiD-ananke and of py-Galaxia-ananke, in this order.
+
+    Raises
+    ------
+    OSError
+        If git is not installed.
+    """
     root_dir = pathlib.Path(root_dir)
     # if not pathlib.os.listdir(PYENBID) or not pathlib.os.listdir(PYGALAXIA):
     say("\nChecking submodules, running git...")
@@ -190,6 +298,24 @@ def check_submodules(root_dir: Union[str, pathlib.Path]) -> Tuple[ModuleType, Mo
 
 
 def append_install_requires_with_submodules(install_requires: List[str]) -> List[str]:
+    """
+    Add the two submodules, py-EnBiD-ananke and py-Galaxia-ananke, to the requirements of the package.
+
+    The submodules are checked first (see ``check_submodules``). To build the package (``sdist``, ``bdist_wheel`` or
+    ``bdist_egg`` is asked), each one is required at the version that its sources have, as ``enbid_ananke==X`` and
+    ``galaxia_ananke==X``. Otherwise, to install from the sources, each one is required from its directory, as
+    ``enbid_ananke @ file://<directory>``.
+
+    Parameters
+    ----------
+    install_requires : list of str
+        The requirements of the package.
+
+    Returns
+    -------
+    install_requires : list of str
+        The same requirements, then those of the two submodules. The list that was given is not changed.
+    """
     EnBiD_meta, Galaxia_meta = check_submodules(ROOT_DIR)
     if IS_BUILD:
         submodule_dependencies = [
