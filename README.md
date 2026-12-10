@@ -82,6 +82,23 @@ The two C++ programs, EnBiD and a modified version of Galaxia called [Galaxia-an
 
 Galaxia-ananke includes isochrones for several photometric systems, made with the [CMD web interface](http://stev.oapd.inaf.it/cgi-bin/cmd) (the Padova isochrones): HST, Gaia, Euclid, Rubin, JWST and Roman, among others.
 
+### Anatomy of a magnitude
+
+Every magnitude of the catalog is the sum of four numbers, and the catalog keeps each of them in a column of its own, named after the band. The figure follows the G band of Gaia DR2 (`gaia__dr2_g`) for a toy star: another band, or another photometric system, has its columns named in the same way after it.
+
+![The magnitude of a star in four stages, from the absolute magnitude that Galaxia gives to the magnitude with the distance modulus, the extinction and an error drawn from a gaussian, with the column and the post-processing step of each](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/magnitude_anatomy.svg)
+
+*A magnitude from Galaxia to the catalog, with the numbers of a toy star: the numbers are those that the three post-processing steps make of its absolute magnitude, with a distance of 1 kpc, an extinction $A_0$ of 0.75 and an error that is drawn as 0.8 standard deviation.*
+
+- $M$ is the absolute magnitude, which Galaxia reads from its isochrones, and the catalog keeps it in `gaia__dr2_g_Intrinsic`.
+- $\mu$ is the distance modulus of the star, which Galaxia makes with the star, in `dmod`.
+- $A$ is the extinction in the band, in `A_gaia__dr2_g`: the coefficient of the band times the extinction $A_0$, which the catalog keeps in `A_0`, next to the reddening `E(B-V)` and the column density `log10_NH` (see Extinction).
+- $\epsilon$ is the error that is drawn for the star, in `gaia__dr2_g_Err`, from a gaussian whose standard deviation $\sigma$ is in `gaia__dr2_g_Sig`.
+
+The column `gaia__dr2_g` is their sum, $m = M + \mu + A + \epsilon$. Galaxia writes it as $M$, and `run` then goes through three post-processing steps, in this order, which its progress messages name. `observed_magnitudes` keeps $M$ in `gaia__dr2_g_Intrinsic` and adds $\mu$. `extinctions` adds $A$, if the particles have a column density `log10_NH` or `e_params` has an `mw_model`: without either there is no dust, and no `A_` column. `error_modeling` adds $\epsilon$, unless `err_params` has `'ignore': True`. With `run(no_post_processing=True)` the magnitude stays the absolute one. A step does not redo what it finds already done, so that a step that stopped part of the way can be run again without a magnitude getting its distance modulus, its extinction or its error twice.
+
+The error model covers the astrometry too, with the same columns: a property such as `dec` has `dec_Sig` and `dec_Err`, and, as it is not a magnitude, `dec_Clean`, which keeps its value without the error, so that `dec` is `dec_Clean` plus `dec_Err`. A magnitude has no `_Clean` column: its value without the error is `gaia__dr2_g_Intrinsic + dmod + A_gaia__dr2_g`.
+
 ### Kernels
 
 A kernel is made of two sizes: $k_x$, in kpc, in the space of the positions, and $k_v$, in km/s, in the space of the velocities. They are the scales over which [Galaxia](http://ascl.net/1101.007) spreads the stars of the particle, so they set where the stars are. By default [EnBiD](http://ascl.net/1109.012) makes them in three runs, with the present-day masses $m$ of the particles (not their initial masses) and, for each particle, its `ngb` nearest neighbors (64 by default). The first run, on the positions, gives the density $\rho_x$ in the space of the positions, and the second, on the velocities, the density $\rho_v$ in the space of the velocities: each gives the radius of the ball that holds the mass $m$ of the particle at that density, $r_x$ in kpc and $r_v$ in km/s. The third run, on the positions and the velocities together, gives the density $\rho_{xv}$ in phase space, and settles the size of the kernel: the two radii are multiplied by one same factor $f$, which is the one that makes the kernel hold the mass of the particle at that density.

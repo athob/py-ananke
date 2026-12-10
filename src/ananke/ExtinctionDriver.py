@@ -129,9 +129,9 @@ class ExtinctionDriver:
             -----
             The figures show what the parameters do to the column density of a star and to its extinction. The column density
             of a star, whether it comes from the particles or from a dust map, becomes its reddening E(B-V) when it is
-            divided by ``q_dust``, and then its reference extinction ``A_0`` when that is multiplied by
-            ``total_to_selective``. The extinction of each band is ``A_0`` multiplied by the coefficient of the band, which
-            ``extinction_coeff`` gives, and it is added to the magnitude of the band.
+            divided by ``q_dust``, and then its reference extinction ``{_extinction_0}`` when that is multiplied by
+            ``total_to_selective``. The extinction of each band is ``{_extinction_0}`` multiplied by the coefficient of the
+            band, which ``extinction_coeff`` gives, and it is added to the magnitude of the band.
 
             .. figure:: /_static/extinction_chain.svg
                :alt: From a column density to a magnitude, with the parameter that sets each step
@@ -142,8 +142,8 @@ class ExtinctionDriver:
                From a column density to a magnitude: what each step makes, and below it the parameter that sets it, with
                its default. The column density comes from your particles or from a dust map.
 
-            Where the particles carry a column density (the key ``log10_NH``), that of a star is interpolated from those of
-            the particles. The particles of the shell of distances of the run, widened by 10% on each side, are the corners
+            Where the particles carry a column density (the key ``{_col_density}``), that of a star is interpolated from those
+            of the particles. The particles of the shell of distances of the run, widened by 10% on each side, are the corners
             of a mesh of cells that fills the space between them (their Delaunay triangulation, made of triangles in two
             dimensions and of tetrahedra in three), together with the observer, who has no dust. The column density of a star
             is the average of the corners of its cell, each weighted by how close the star is to it. A star beyond the
@@ -202,7 +202,8 @@ class ExtinctionDriver:
         self.__parameters: Dict[str, Any] = kwargs
         self._test_extinction_coeff()
     
-    utils.format_docstring(__init__, Q_DUST=Q_DUST, TOTAL_TO_SELECTIVE=TOTAL_TO_SELECTIVE)
+    utils.format_docstring(__init__, Q_DUST=Q_DUST, TOTAL_TO_SELECTIVE=TOTAL_TO_SELECTIVE, _col_density=_col_density,
+                           _extinction_0=_extinction_0)
 
     def __getattr__(self, item: str) -> Any:
         """

@@ -61,7 +61,8 @@ SIGN_SIZE, SIGN_DROP = 30, 7.5
 MATH_CSS = (".mt{font-family:\"STIX Two Math\",\"Cambria Math\",\"Latin Modern Math\",\"Times New Roman\",Times,serif}\n"
             ".mi{font-style:italic}\n"
             f".sign{{font-size:{SIGN_SIZE}px}}\n")
-SYMBOLS = {"\\pi": "\u03c0", "\\rho": "\u03c1", "\\times": "\u00d7"}
+SYMBOLS = {"\\pi": "\u03c0", "\\rho": "\u03c1", "\\times": "\u00d7", "\\mu": "\u03bc", "\\epsilon": "\u03b5",
+           "\\sigma": "\u03c3"}
 # the shifts, in pixels, of a subscript and of a superscript, and the size of both, a fraction of the text
 SUB, SUP = 3, -5
 SCRIPT_SIZE = "75%"

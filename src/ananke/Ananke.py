@@ -68,11 +68,12 @@ class Ananke:
     _def_obs_velocity = Observer._default_velocity
     _def_uni_rshell = Universe._default_rshell
     _def_photo_sys = Galaxia.DEFAULT_PSYS
+    _def_ngb = 64
     _def_cmd_mags = Galaxia.DEFAULT_CMD
     _intrinsic_mag_formatter = '{}_Intrinsic'
     _intrinsic_mag_template = _intrinsic_mag_formatter.format
 
-    def __init__(self, particles: Dict[str, NDArray], name: str, ngb: int = 64, caching: bool = False, append_hash: Optional[bool] = None,
+    def __init__(self, particles: Dict[str, NDArray], name: str, ngb: int = _def_ngb, caching: bool = False, append_hash: Optional[bool] = None,
                  k_params: Dict[str, Any] = {}, e_params: Dict[str, Any] = {}, err_params: Dict[str, Any] = {}, il_params: Dict[str, Any] = {},
                  **kwargs: Any) -> None:
         """
@@ -86,7 +87,7 @@ class Ananke:
                 Name for the pipeline
 
             ngb : int
-                Number of neighbours to use in kernel density estimation. Default to 64. It is also the number of
+                Number of neighbours to use in kernel density estimation. Default to {_def_ngb}. It is also the number of
                 neighbours that Galaxia is given, which supports 8, 32, 64 and 128.
 
             caching : bool
@@ -209,6 +210,7 @@ class Ananke:
                            _def_obs_velocity=_def_obs_velocity,
                            _def_uni_rshell=_def_uni_rshell,
                            _def_photo_sys=_def_photo_sys,
+                           _def_ngb=_def_ngb,
                            parameters_from_galaxia = utils.extract_parameters_from_docstring(
                                Galaxia.Survey.make_survey.__doc__,
                                parameters=[
@@ -584,29 +586,51 @@ class Ananke:
 
             {notes_from_run_galaxia}
 
-            Ananke complements this set of properties with those that are
-            generated from its various post-processing subroutines. As a result
-            the ``photosys_filtername``-formatted columns contain the apparent
-            photometry, computed with addition of extinction and instrument
-            error. Each component contributing to this final apparent
-            photometry are stored in other columns with the
-            ``photosys_filtername`` format with relevant prefixing/suffixing as
-            listed below:
-            
-            * The intrinsic photometry are stored in the suffixed ``{_Intrinsic}`` keys
-            * The extinction values are stored in the prefixed ``{A_}`` keys
-            * The properties' standard error are stored in the suffixed ``{_Sig}`` keys
-            * The properties' actually drawn gaussian error are stored in the suffixed ``_Err`` keys
+            Ananke complements this set of properties with those that its
+            post-processing makes once Galaxia has made the stars, unless
+            ``no_post_processing`` is True. The post-processing goes through
+            three steps, in this order. A step does not redo what it finds
+            already done, so that a step that stopped part of the way can be run
+            again.
 
-            Note that because the error model generally also affect astrometry,
-            the latter 2 suffixing rules also apply to the astrometric
-            properties.
-            
-            The extinction post-processing routine also add 3 properties:
+            * The observed magnitudes replace the absolute magnitudes of the
+              bands by the apparent ones, by adding the distance modulus (key
+              ``{_dmod}``). The absolute magnitudes are kept in the suffixed
+              ``{_Intrinsic}`` keys.
+            * The extinction, if the particles have a column density (key
+              ``{log10_NH}``) or the extinction driver has a 'mw_model', adds
+              the extinction of each band to its magnitude, and stores it in the
+              prefixed ``{A_}`` keys. It also adds 3 properties: the
+              line-of-sight hydrogen column density in {log10_NH_unit} and
+              decimal logarithmic scale via key ``{log10_NH}``, the reddening
+              index via key ``{E_B_V}``, and the reference extinction (which
+              extinction coefficients are based on) via key ``{A_0}``.
+            * The error model, unless it is told to ignore, draws for each
+              property that it covers an error from a gaussian, and adds it to
+              the property. The standard deviations are stored in the suffixed
+              ``{_Sig}`` keys and the errors that were actually drawn in the
+              suffixed ``{_Err}`` keys. Because the error model generally also
+              affects astrometry, these two suffixing rules also apply to the
+              astrometric properties, whose values without the error are kept in
+              the suffixed ``{_Clean}`` keys (a magnitude has none).
 
-            * The line-of-sight hydrogen column density in {log10_NH_unit} and decimal logarithmic scale via key ``{log10_NH}``
-            * The reddening index via key ``{E_B_V}``
-            * The reference extinction (which extinction coefficients are based on) via key ``{A_0}``
+            As a result, the ``photosys_filtername``-formatted columns contain
+            the apparent photometry, computed with addition of extinction and
+            instrument error, and the magnitude of a band is the sum of four of
+            the columns above: $m = M + μ + A + ε$, with the intrinsic magnitude
+            $M$, the distance modulus $μ$, the extinction $A$ and the drawn
+            error $ε$.
+
+            .. figure:: /_static/magnitude_anatomy.svg
+               :alt: The magnitude of a star in four stages, with what each step adds to it
+               :target: https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/magnitude_anatomy.svg
+               :width: 100%
+               :class: dark-light
+
+               The magnitude of a star in one band, with the numbers of a toy
+               star: the absolute magnitude, the distance modulus, the
+               extinction and the drawn error that the three steps add, each in
+               its own column.
         """
         self._refuse_removed_keywords(kwargs, when_running=True)
         if caching is not None:  self.caching: bool = caching
@@ -625,15 +649,17 @@ class Ananke:
             ignore=['input_dir, output_dir']).replace("\n", "\n            "),
         notes_from_run_galaxia = utils.extract_notes_from_docstring(
             _run_galaxia.__doc__).replace("\n", "\n            "),
+        _dmod = Galaxia.Output._dmod,
         _Intrinsic = _intrinsic_mag_template(""),
-        A_ = "A_",  # TODO
-        _Sig = "_Sig",
-        _Err = "_Err",
+        A_ = ExtinctionDriver._extinction_template(""),
+        _Sig = ErrorModelDriver._sigma_template(""),
+        _Err = ErrorModelDriver._error_template(""),
+        _Clean = ErrorModelDriver._clean_template(""),
         log10 = "$log_{10}$",
         log10_NH_unit = "$cm^{-2}$",
         log10_NH = _log10NH,
-        E_B_V = "E(B-V)",
-        A_0 = "A_0")
+        E_B_V = ExtinctionDriver._reddening,
+        A_0 = ExtinctionDriver._extinction_0)
 
     @property
     def _kernelsdriver_proxy(self) -> KernelsDriver:

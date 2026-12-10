@@ -461,16 +461,63 @@ def test_the_figures_of_the_extinction_are_all_in_the_notes_of_the_extinction_dr
     assert sorted(shown) == sorted(f"/_static/{path.name}" for path in figures)
 
 
-def test_the_docstring_of_the_extinction_driver_is_filled_in_with_the_two_defaults_and_nothing_else():
+def test_the_docstring_of_the_extinction_driver_is_filled_in_with_what_it_is_given_and_nothing_else():
     # (utils.format_docstring fills it in when the package is imported: a brace in the figures would break the import)
     source = (ROOT / "src" / "ananke" / "ExtinctionDriver.py").read_text(encoding="utf-8")
     init = next(member for node in ast.parse(source).body if isinstance(node, ast.ClassDef) and node.name == "ExtinctionDriver"
                 for member in node.body if isinstance(member, ast.FunctionDef) and member.name == "__init__")
     docstring = ast.get_docstring(init, clean=False)
-    assert sorted(re.findall(r"[{}]", docstring)) == ["{", "{", "}", "}"]
-    assert set(re.findall(r"\{(\w+)\}", docstring)) == {"Q_DUST", "TOTAL_TO_SELECTIVE"}
-    filled = docstring.format(Q_DUST=2.5e22, TOTAL_TO_SELECTIVE=3.1)
+    placeholders = re.findall(r"\{(\w+)\}", docstring)
+    assert sorted(re.findall(r"[{}]", docstring)) == sorted(["{", "}"] * len(placeholders))
+    assert set(placeholders) == {"Q_DUST", "TOTAL_TO_SELECTIVE", "_col_density", "_extinction_0"}
+    filled = docstring.format(Q_DUST=2.5e22, TOTAL_TO_SELECTIVE=3.1, _col_density="log10_NH", _extinction_0="A_0")
     assert filled.count(".. figure:: /_static/extinction_") == 4 and "{" not in filled
+
+
+# what the docstrings that utils.format_docstring fills in have for placeholders, and the names that these stand for: where
+# the docstring says one of them it is with its placeholder, so that it says what the code has if the code changes
+FILLED_IN = {("Ananke.py", "Ananke", "__init__"): ["pos3", "vel3", "padova/GAIA__DR2", "G,Gbp-Grp"],
+             ("Ananke.py", "Ananke", "run"): ["_Intrinsic", "A_", "_Sig", "_Err", "_Clean", "dmod", "log10_NH", "E(B-V)", "A_0"],
+             ("ExtinctionDriver.py", "ExtinctionDriver", "__init__"): ["log10_NH", "A_0"]}
+
+
+def format_calls():
+    """The calls of ``utils.format_docstring`` of the package, with the name of the function that each fills in and the names
+    of the keywords that it gives, by the file and the function."""
+    calls = {}
+    for filename in ("Ananke.py", "ExtinctionDriver.py"):
+        tree = ast.parse((ROOT / "src" / "ananke" / filename).read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format_docstring"
+                    and node.args and isinstance(node.args[0], (ast.Name, ast.Attribute))):
+                target = node.args[0].id if isinstance(node.args[0], ast.Name) else node.args[0].attr
+                calls.setdefault((filename, target), []).append({keyword.arg for keyword in node.keywords})
+    return calls
+
+
+def test_every_placeholder_of_a_docstring_that_is_filled_in_has_its_keyword():
+    # (without it the package does not import, with a KeyError)
+    calls, checked = format_calls(), []
+    for filename in ("Ananke.py", "ExtinctionDriver.py"):
+        tree = ast.parse((ROOT / "src" / "ananke" / filename).read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.FunctionDef) and (filename, node.name) in calls:
+                placeholders = set(re.findall(r"\{(\w+)\}", ast.get_docstring(node, clean=False) or ""))
+                (keywords,) = calls[(filename, node.name)]
+                assert placeholders <= keywords, f"{filename} {node.name}: no keyword for {sorted(placeholders - keywords)}"
+                checked.append((filename, node.name))
+    assert sorted(checked) == sorted(calls) and len(checked) >= 5
+
+
+@pytest.mark.parametrize("where", sorted(FILLED_IN), ids=lambda where: ".".join(where[1:]))
+def test_a_docstring_that_is_filled_in_gives_what_it_is_filled_in_with_by_a_placeholder_and_never_written_out(where):
+    filename, cls, name = where
+    tree = ast.parse((ROOT / "src" / "ananke" / filename).read_text(encoding="utf-8"))
+    method = next(member for node in tree.body if isinstance(node, ast.ClassDef) and node.name == cls
+                  for member in node.body if isinstance(member, ast.FunctionDef) and member.name == name)
+    text = re.sub(r"\{\w+\}", "", ast.get_docstring(method, clean=False))          # (what is left when the placeholders are gone)
+    written = [value for value in FILLED_IN[where] if re.search(rf"(?<![\w.]){re.escape(value)}(?![\w])", text)]
+    assert not written, f"{'.'.join(where[1:])} writes out {written}, that it is filled in with: use their placeholders"
 
 
 def test_the_figures_of_the_kernels_and_of_the_age_windows_are_all_in_the_notes_of_the_kernels_driver():
@@ -500,6 +547,13 @@ def test_the_formulas_of_the_readme_and_of_the_docstrings_are_closed():
         if displays % 2 or inline % 2:
             unclosed.append(f"{path.relative_to(ROOT)}:{node.lineno} {node.name}")
     assert not unclosed, unclosed
+
+
+def test_the_figure_of_the_magnitudes_is_in_the_notes_of_the_run_of_ananke_and_nowhere_else_in_its_docstrings():
+    shown = [(where, section, path) for where, section, path, options, caption in figures_of_the_docstrings()
+             if path == "/_static/magnitude_anatomy.svg"]
+    assert [(where.split(":")[0], where.split()[-1], section) for where, section, _ in shown] == [
+        ("src/ananke/Ananke.py", "run", "Notes")]
 
 
 def test_the_docstrings_give_the_address_of_a_figure_only_as_the_target_of_the_figure():
@@ -971,11 +1025,11 @@ def test_the_readme_explains_the_extinction_with_the_four_figures_that_the_docum
 FIGURES = sorted((ROOT / "docs" / "source" / "_static").glob("*.svg"))
 
 
-def test_the_figures_of_the_documentation_are_the_schematic_and_those_of_the_age_windows_of_the_extinction_and_of_the_kernels():
+def test_the_figures_of_the_documentation_are_the_schematic_and_those_of_the_age_windows_the_extinction_the_kernels_and_the_magnitudes():
     assert [path.name for path in FIGURES] == ["age_windows_edges.svg", "age_windows_nodes.svg", "age_windows_uneven.svg",
                                                "extinction_chain.svg", "extinction_particles.svg",
                                                "extinction_sightlines.svg", "extinction_universal_law.svg", "kernels_estimation.svg",
-                                               "pipeline.svg"]
+                                               "magnitude_anatomy.svg", "pipeline.svg"]
 
 
 @pytest.mark.parametrize("figure", FIGURES, ids=lambda path: path.name)

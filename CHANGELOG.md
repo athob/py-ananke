@@ -256,6 +256,15 @@ here only as far as they reach py-ananke, under the version that pins them.
   formulas (`$k_x$`), which the documentation renders. The figure is drawn by `docs/make_kernel_figures.py` from the
   estimator of the package, run with the densities of a toy particle, and tests redraw it, so that it cannot drift
   from the code.
+- A magnitude of the catalog is explained as the sum of four columns, with a figure that follows one magnitude of a toy star
+  through the three post-processing steps: the absolute magnitude that Galaxia gives (kept in `<band>_Intrinsic`), the
+  distance modulus (`dmod`), the extinction (`A_<band>`) and the drawn error (`<band>_Err`, with the standard deviation in
+  `<band>_Sig`). It is the first subsection of "What's under the hood" of the README, which also says in which order the
+  steps run, when each of them runs, and how the astrometry has the same columns, with `_Clean` for its value without the
+  error. The Notes of `Ananke.run` are laid out around the three steps (what each does, and the columns that it
+  makes), then the sum with the figure, where they listed the columns apart from the steps that make them. The figure is drawn by `docs/make_magnitude_figures.py`
+  from the three steps themselves, run on a toy star, and tests redraw it, check the names of the columns and of the steps
+  against the code, and check what the README says of when the steps run and do not redo what is done.
 
 ### Changed
 
@@ -581,6 +590,11 @@ here only as far as they reach py-ananke, under the version that pins them.
   the particle is given is two sizes, one in position and one in velocity.
 - `Ananke` says in its docstring that `ngb` defaults to 64, and that it is also the number of neighbors that Galaxia is
   given, which supports 8, 32, 64 and 128.
+- The docstrings that `utils.format_docstring` fills in give what they are filled in with by their placeholders, where
+  they wrote some of it out: the key `_Err` in `Ananke.run`, and `A_0` and `log10_NH` in `ExtinctionDriver`. The values of
+  the placeholders of `Ananke.run` are read from the drivers (the suffixes and prefixes of the columns, `E(B-V)`, `A_0`)
+  where they were written a second time, and `dmod` and the number of neighbors have placeholders. A test checks that none
+  of these docstrings writes out what it is filled in with.
 
 ## [0.6.0] - 2026-08-10
 
