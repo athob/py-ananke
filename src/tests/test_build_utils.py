@@ -161,8 +161,9 @@ def test_a_response_with_requests_left_is_used():
 @contextlib.contextmanager
 def http_error(code, reason):
     """The error that GitHub answers, closed when the test is over: a response that nobody closes is a ResourceWarning that
-    Python 3.14 gives when the garbage collector finds it, in whatever test happens to be running then."""
-    with contextlib.closing(urllib.error.HTTPError('https://api.github.com', code, reason, {}, None)) as error:
+    Python 3.14 gives when the garbage collector finds it, in whatever test happens to be running then. It has an empty body
+    of its own, as Python 3.11 and up give one to an error without: Python 3.9 cannot close an error that has none."""
+    with contextlib.closing(urllib.error.HTTPError('https://api.github.com', code, reason, {}, io.BytesIO())) as error:
         yield error
 
 

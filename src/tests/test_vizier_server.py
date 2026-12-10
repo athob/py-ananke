@@ -22,6 +22,7 @@ a 404, as those of the CDS did, so that a server that answers is no sign that it
 every server is only there not to wait for those that do not answer at all. No network is used: the servers, what they answer
 and what their queries give are made up.
 """
+import io
 import pathlib
 import socket
 import urllib.error
@@ -313,11 +314,13 @@ def test_a_server_that_answers_is_asked_with_a_head_request_for_the_votable_serv
 @pytest.mark.parametrize("code", [400, 404, 405, 500, 503])
 def test_a_server_that_answers_with_any_error_answers_which_does_not_say_that_it_works(web, code):
     # a 404 is what the servers of the CDS answered while they were down: only the query can say that a server works
-    web.outcome = urllib.error.HTTPError("https://x/viz-bin/votable", code, "an error", {}, None)
+    web.outcome = urllib.error.HTTPError("https://x/viz-bin/votable", code, "an error", {}, io.BytesIO())
     try:
         assert extinction._server_answers("mirror.example.org") is True
     finally:
-        web.outcome.close()                  # (a response that nobody closes is a ResourceWarning that Python 3.14 gives when found)
+        # (a response that nobody closes is a ResourceWarning that Python 3.14 gives when found; Python 3.9 can only close one
+        # that has a body, which Python 3.11 and up give to an error that has none)
+        web.outcome.close()
 
 
 @pytest.mark.parametrize("failure", [urllib.error.URLError("Network is unreachable"), socket.timeout("timed out"),

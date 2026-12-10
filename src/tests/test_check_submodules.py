@@ -23,6 +23,7 @@ import configparser
 import contextlib
 import gc
 import http.client
+import io
 import json
 import os
 import pathlib
@@ -395,8 +396,9 @@ def test_a_github_that_cannot_be_reached_is_a_compile_error_that_says_what_to_ch
 @pytest.mark.parametrize('code, reason', [(403, 'Forbidden'), (404, 'Not Found'), (500, 'Internal Server Error')])
 def test_a_refusal_of_github_is_a_compile_error_that_says_what_it_answered_and_for_what(world, monkeypatch, code, reason):
     # (the error is closed when the test is over: a response that nobody closes is a ResourceWarning that Python 3.14 gives when the
-    # garbage collector finds it, in whatever test happens to be running then)
-    with contextlib.closing(urllib.error.HTTPError('https://api.github.com', code, reason, {}, None)) as refusal:
+    # garbage collector finds it, in whatever test happens to be running then; it has a body of its own, which Python 3.9 needs
+    # to close it, and which Python 3.11 and up give to an error that has none)
+    with contextlib.closing(urllib.error.HTTPError('https://api.github.com', code, reason, {}, io.BytesIO())) as refusal:
         root = lookup_that_raises(world, monkeypatch, refusal)
         with pytest.raises(CompileError) as raised:
             build.clone_and_checkout_submodules(root, NAMES)
