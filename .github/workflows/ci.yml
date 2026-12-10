@@ -153,13 +153,40 @@ jobs:
     - name: Check the type hints of the tools that build the package
       run: mypy --config-file .github/mypy-build.ini src/_build_utils.py
 
+  docs:
+    name: Build the documentation
+    # A documentation that does not build holds stable back, like the other jobs do.
+    # A pull request from a branch of this repository is already covered by the
+    # push to that branch: only those from forks need to run here.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+        # The documentation imports the package, whose import needs the siblings and the backend:
+        # they are built here as the install job does, with the submodules fetched shallow.
+        submodules: recursive
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.12"
+    - name: Install the package and the documentation tools
+      run: |
+        pip install .
+        pip install --require-hashes -r .github/requirements/requirements-docs.txt
+    - name: Build the documentation
+      # a warning fails the build (--keep-going prints them all)
+      run: sphinx-build -W --keep-going -b dirhtml docs/source docs/_build
+
   promote:
     name: Promote develop to stable
     # Only for a push to develop, and only once the lints and the tests have passed.
     # This is a fast-forward by construction: git refuses to push SHA to stable
     # unless stable is an ancestor of SHA, so stable is always exactly a commit
     # that passed CI, and no merge commit (or git identity) is ever needed.
-    needs: [lint, workflows, install, types]
+    needs: [lint, workflows, install, types, docs]
     if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     permissions:

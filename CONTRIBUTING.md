@@ -121,6 +121,12 @@ takes about seven minutes. Its jobs:
   settings (`.github/mypy-build.ini`), the tools that build py-ananke, which `setup.py`
   imports under another name: `mypy --config-file .github/mypy-build.ini src/_build_utils.py`.
   Like the others, it has to pass for `stable` to move.
+- **docs**: builds the documentation with [Sphinx](https://www.sphinx-doc.org/) on Python 3.12, with the
+  tools of the lock `.github/requirements/requirements-docs.txt`, after installing the package (its
+  API pages import it, so the siblings and the backend are built, as in `install`). A warning
+  fails the build. Like the others, it has to pass for `stable` to move. To build it by hand:
+  `pip install .`, then `pip install --require-hashes -r .github/requirements/requirements-docs.txt`,
+  then `sphinx-build -W --keep-going -b dirhtml docs/source docs/_build`.
 - **promote**: on a push to `develop`, once all the jobs above have passed, moves `stable`
   forward to that commit.
 
