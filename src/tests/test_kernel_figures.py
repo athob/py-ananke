@@ -131,6 +131,11 @@ def test_the_figure_writes_the_sizes_that_the_estimator_makes_and_the_radii_of_t
         assert any(sentence in line for line in written), sentence
 
 
+def test_the_axes_of_the_third_panel_are_a_position_and_a_velocity_labeled_with_the_same_letter_as_their_components():
+    written = sentences(committed("kernels_estimation.svg"))
+    assert "p_x" in written and "v_x" in written and "x" not in written
+
+
 def test_the_figure_gives_the_formulas_as_formulas_and_the_mass_as_the_present_day_mass_of_the_particle():
     svg = committed("kernels_estimation.svg")
     assert "$" not in svg and svg.count('class="mt"') >= 10

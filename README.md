@@ -179,6 +179,16 @@ With `nodes`, the windows peak where you put them and the edges are the middles 
 
 The nodes are a way of its own, not the reverse of `edges`: the node that `edges` gives a bin is at the middle of its two edges, and the middles between those nodes are the edges that you gave only when the bins have equal widths. To choose the bins, give `edges`. Every key is documented by the class method `Ananke.display_kernels_docs()`.
 
+### Stars
+
+This step is Galaxia's, and not `py-ananke`'s. For each particle, [Galaxia](http://ascl.net/1101.007) spreads stars over its kernel, draws their masses from an initial mass function and reads their magnitudes from isochrones at the age and metallicity of the particle. It then looks at the stars from the observer that you give and keeps those that are in the shell of distances and inside the color-magnitude limits of the survey.
+
+![What Galaxia does with a particle: it spreads stars over the kernel of the particle, then keeps those that the observer sees in its shell of distances and inside the color-magnitude limits](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/stars_galaxia.svg)
+
+*What Galaxia does with a particle, as a sketch with toy numbers: the stars, larger when they are more massive, are spread over the kernel of the particle, and the survey keeps those that are in the shell of distances around the observer and bright enough.*
+
+How Galaxia does it, and what it does with the stars once they are made, is described in the [under the hood section of the `py-Galaxia-ananke` README](https://github.com/athob/py-Galaxia-ananke#whats-under-the-hood).
+
 ### Extinction
 
 The extinction step takes the hydrogen column density between the observer and each star, works out the extinction in every band from it, and adds that extinction to the magnitudes. It runs when the particles carry a column density (the key `log10_NH`) or when you ask for a dust map of the Milky Way (`mw_model`), and not otherwise: with neither, the catalog has no extinction and its magnitudes are those of stars without dust. You set it up with `e_params`.

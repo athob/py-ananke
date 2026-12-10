@@ -222,7 +222,7 @@ def estimation(code):
     cx, cy = centers[2]
     body.append(f'<line class="axis" x1="{cx - 92}" y1="{cy}" x2="{cx + 92}" y2="{cy}"/>')
     body.append(f'<line class="axis" x1="{cx}" y1="{cy - 78}" x2="{cx}" y2="{cy + 78}"/>')
-    body.append(mtext(cx + 90, cy - 6, "$x$", "ts", "end"))
+    body.append(mtext(cx + 90, cy - 6, "$p_x$", "ts", "end"))
     body.append(mtext(cx + 6, cy - 66, "$v_x$"))
     body.append(f'<ellipse class="ring" cx="{cx}" cy="{cy}" rx="{r_x:.1f}" ry="{r_v:.1f}"/>')
     body.append(f'<ellipse class="fin b0" cx="{cx}" cy="{cy}" rx="{k_x:.1f}" ry="{k_v:.1f}"/>')

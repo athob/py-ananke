@@ -269,6 +269,12 @@ here only as far as they reach py-ananke, under the version that pins them.
   default model of Gaia DR2 with the properties and the ranges that it covers, how to give your own model or to switch it off
   with `err_params`, and that a fuller description is coming. Tests run its examples against the driver and check the
   properties and the ranges against the code of the default model.
+- A short "Stars" subsection of "What's under the hood" of the README, between the age windows and the extinction, which says
+  in a few lines what Galaxia does with a particle and sends to the under the hood section of the `py-Galaxia-ananke` README for
+  the rest. Its figure, a sketch with toy numbers in the style of the figure of the kernels (the stars of a particle in its
+  kernel, those of all the particles, and the stars that a survey keeps), is drawn by `docs/make_stars_figures.py` (from no
+  code of the package, since the step is Galaxia's), and tests redraw it and check what it shows. The axes of the figure of
+  the kernels are labeled $p_x$ and $v_x$.
 
 ### Changed
 
