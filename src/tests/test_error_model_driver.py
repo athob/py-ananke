@@ -388,7 +388,8 @@ def test_the_examples_of_the_errors_in_the_readme_are_what_the_driver_accepts_an
     assert not driver.ignore
     assert driver._expand_and_apply_error_model(catalogue(3), driver.error_model) == {"gaia__dr2_g": 0.01}
     # and `ignore` is what the second example asks for
-    assert ErrorModelDriver(ananke, **no_errors["err_params"]).ignore
+    with pytest.warns(UserWarning, match="default_error_model isn't defined for photometric system fake/system"):
+        assert ErrorModelDriver(ananke, **no_errors["err_params"]).ignore       # (the fake system has no default model to try)
     # a function, a dictionary of arrays and a list of them are accepted, the last one counting for a property
     model = [constant_model(gaia__dr2_g=0.1, pi=0.2), {"gaia__dr2_g": np.array([0.3, 0.3, 0.3])}]
     merged = ErrorModelDriver(ananke, error_model=model)

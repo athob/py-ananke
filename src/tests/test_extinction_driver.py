@@ -712,7 +712,7 @@ def test_the_extinctions_are_made_by_the_pipeline_on_the_catalogue_with_the_inte
 
 def readme_section():
     readme = (pathlib.Path(__file__).resolve().parents[2] / "README.md").read_text(encoding="utf-8")
-    return readme.split("\n### Extinction\n")[1].split("\n## ")[0]
+    return readme.split("\n### Extinction\n")[1].split("\n### ")[0]
 
 
 def test_the_keys_that_the_readme_lists_for_e_params_are_those_that_the_driver_documents_with_their_defaults():

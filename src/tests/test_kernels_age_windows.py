@@ -316,7 +316,7 @@ def test_the_example_of_the_age_windows_in_the_readme_is_what_the_driver_accepts
     import re
     from types import SimpleNamespace
     readme = (pathlib.Path(__file__).resolve().parents[2] / "README.md").read_text()
-    section = readme.split("### Age windows")[1].split("\n## ")[0]
+    section = readme.split("### Age windows")[1].split("\n### ")[0]
     code = re.search(r"```python\n(.*?)```", section, flags=re.S).group(1).replace("import ananke as an\n", "")
     called = {}
     namespace = {"an": SimpleNamespace(Ananke=lambda *args, **keywords: called.update(args=args, keywords=keywords)),
