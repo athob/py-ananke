@@ -72,8 +72,15 @@ class KernelsDriver:
             ananke : Ananke object
                 The Ananke object that utilizes this KernelsDriver object.
 
-            kernels_estimator : callable
-                TODO
+            kernels_estimator : callable or None, optional
+                Function that estimates the kernel sizes of a set of particles, called as
+                ``kernels_estimator(positions, velocities, masses, ngb=ngb, **kwargs)`` with the positions (shape (M, 3)),
+                the velocities (shape (M, 3)) and the masses (shape (M,)) of the particles to process, the ``ngb`` of the
+                Ananke object, and the keyword arguments that this class is given. It returns the kernel sizes of the
+                particles in position and in velocity, as an array of shape (M, 2). It is called once for each structure and
+                for the field that have no age window (or whose particles have no ages), and once for each window of the age
+                windows, with the masses of the particles multiplied by the weights of the window. Default to None, which
+                uses the EnBiD estimator.
 
             structures : dict or None, optional
                 Mapping from a structure name to its configuration. Each value
@@ -243,6 +250,26 @@ class KernelsDriver:
         shape (N,), validated on access) and an optional 'age_window'
         (passed to ``_parse_age_window``; None yields the default
         single-run config).
+
+        Parameters
+        ----------
+        structures : dict or None
+            Mapping from a structure name to its configuration, as given to the constructor.
+
+        Returns
+        -------
+        structures : dict
+            Mapping from a structure name to a dict of its 'mask' as an array of bool and its normalized 'age_window'; empty if
+            ``structures`` is None.
+
+        Raises
+        ------
+        TypeError
+            If ``structures``, or one of its values, is not a dict, or if the age window of a structure is not a dict or None.
+        KeyError
+            If a structure has no 'mask', or if its age window has an unknown key.
+        ValueError
+            If the age window of a structure has an invalid value.
         """
         if structures is None:
             return {}
@@ -280,6 +307,28 @@ class KernelsDriver:
         same quantity and may not both be given. If ``edges`` is
         provided it is stored as-is and resolved into node positions at
         kernel-computation time, where the ages are available.
+
+        Parameters
+        ----------
+        age_window : dict or None
+            Age-window configuration, with any of the keys 'nodes', 'edges', 'kind', 'epsilon', 'width', 'reach' and 'scale' as
+            described for the constructor.
+
+        Returns
+        -------
+        config : dict
+            The configuration with its missing keys set to their default and its numbers converted to float; its 'edges' key,
+            if it has one, is kept as it is given.
+
+        Raises
+        ------
+        TypeError
+            If ``age_window`` is not a dict or None.
+        KeyError
+            If ``age_window`` has a key that is not recognised.
+        ValueError
+            If ``age_window`` has both 'nodes' and 'edges', or a 'kind' or a 'scale' that is not recognised, or an 'epsilon'
+            that is negative, a 'width' that is not above 0, or a 'reach' that is not above 0 and at most 1.
         """
         if age_window is None:
             age_window = {}
@@ -335,6 +384,14 @@ class KernelsDriver:
 
     @classmethod
     def _check_kernels_format(self, kernels: Optional[NDArray]) -> None:
+        """
+        Check the format of kernels that are given. Nothing is checked yet: whatever is given is accepted.
+
+        Parameters
+        ----------
+        kernels : ndarray or None
+            Kernel sizes of the particles, of shape (N, 2).
+        """
         if kernels is not None:
             pass  # TODO
             # if isinstance(kernels, NDArray):
@@ -353,11 +410,20 @@ class KernelsDriver:
         are processed with ``self.field``. Masks must be
         disjoint.
 
+        The kernels that come out are also kept, as the ``kernels`` of this object.
+
         Returns
-        ----------
-        kernels : array_like
-            A (Nx2) array of kernel-size estimates for the pipeline
+        -------
+        kernels : ndarray, shape (N, 2)
+            Kernel-size estimates in position and in velocity for the pipeline
             particles.
+
+        Raises
+        ------
+        ValueError
+            If the mask of a structure does not have shape (N,), or overlaps the mask of an earlier structure.
+        RuntimeError
+            If some particles received no estimate.
         """
         N = self.particle_positions.shape[0]
         kernels = np.full((N, 2), np.nan, dtype=float)
@@ -401,6 +467,19 @@ class KernelsDriver:
         Compute kernels for the subset selected by ``mask`` using the
         given (already parsed) age-window config. If the config resolves
         to a single window (nodes=1), this reduces to one estimator call.
+
+        Parameters
+        ----------
+        mask : ndarray of bool, shape (N,)
+            Selects the particles of the group.
+        age_window_config : dict
+            Normalized age-window configuration of the group, as produced by ``_parse_age_window``.
+
+        Returns
+        -------
+        kernels : ndarray, shape (M, 2)
+            Kernel-size estimates for the M particles that ``mask`` selects, in their order: with several windows, the average
+            of the estimates of the windows weighted by the weights of the particle.
         """
         ages = self.particle_ages
         if ages is None:
@@ -461,6 +540,19 @@ class KernelsDriver:
         If ``mass_weights`` is given (shape == mask.sum()), the masses
         passed to the estimator are multiplied elementwise — this is
         how the soft-window weighting is injected.
+
+        Parameters
+        ----------
+        mask : ndarray of bool, shape (N,)
+            Selects the particles to give to the estimator.
+        mass_weights : ndarray or None, shape (M,)
+            Default to None. Weights, for the M particles that ``mask`` selects, that the masses of the particles are
+            multiplied by.
+
+        Returns
+        -------
+        kernels : ndarray, shape (M, 2)
+            What the estimator returns for those particles.
         """
         pos = self.particle_positions[mask]
         vel = self.particle_velocities[mask]
@@ -503,12 +595,26 @@ class KernelsDriver:
         """
         Resolve the ``nodes`` entry of an age-window configuration into a sorted, duplicate-free array of node locations.
 
-        Two accepted forms
-        ------------------
-        int
-            Number of nodes K. Placed at quantiles of ``ages_in`` (K=1 -> median).
-        array_like of float
-            Explicit node locations. Used as-is after sorting and removing duplicates.
+        Parameters
+        ----------
+        ages_in : array_like, shape (M,)
+            Ages of the particles in the group being processed, in the scale selected by ``config['scale']``.
+        config : dict
+            A normalized age-window configuration, as produced by ``_parse_age_window``, whose 'nodes' entry is either an int
+            or an array_like of float. An int is the number of nodes K, placed at quantiles of ``ages_in`` (K=1 is the median).
+            An array_like gives the explicit node locations, used as they are after sorting and removing duplicates.
+
+        Returns
+        -------
+        nodes : ndarray, shape (K',)
+            Strictly increasing node locations; K' is lower than K or than the length of the array when some collide.
+
+        Raises
+        ------
+        TypeError
+            If the 'nodes' entry is a float.
+        ValueError
+            If it is an int below 1, or an array that is empty, that is not 1-D, or that has values that are not finite.
         """
         spec = config[cls._age_window_nodes_tag]
         if isinstance(spec, (int, np.integer)):
@@ -554,6 +660,28 @@ class KernelsDriver:
         If the first or last value matches the domain boundary for the selected scale (0 or +inf in 'linear', -inf or +inf in
         'log'), it is treated as an implicit boundary edge and stripped. At least 2 edges must remain: the two bins that are
         open each take the width of the bin next to them, and a single edge leaves them no width to take.
+
+        Parameters
+        ----------
+        ages_in : array_like, shape (M,)
+            Ages of the particles in the group being processed, in the scale selected by ``config['scale']``.
+        config : dict
+            A normalized age-window configuration, as produced by ``_parse_age_window``, whose 'edges' entry is an int or an
+            array_like of float.
+
+        Returns
+        -------
+        edges : ndarray, shape (K,)
+            Strictly increasing internal edges, at least 2, without the domain boundaries.
+
+        Raises
+        ------
+        TypeError
+            If the 'edges' entry is a float.
+        ValueError
+            If it is an int below 2, or an array that is empty, that is not 1-D, that has values that are not finite (but the
+            domain boundaries) or that are not strictly increasing, or if fewer than 2 edges remain once the boundaries are
+            stripped.
         """
         edges_spec = config[cls._age_window_edges_tag]
         scale = config[cls._age_window_scale_tag]
@@ -614,6 +742,18 @@ class KernelsDriver:
         'linear', and -inf and +inf in 'log'. A stripped boundary is
         implicit: the first and the last bin are open by construction,
         and no further action is needed.
+
+        Parameters
+        ----------
+        edges : array_like of float
+            Edges between the bins.
+        scale : str
+            Scale of the edges, 'linear' or 'log'; with any other, the edges are returned as they are.
+
+        Returns
+        -------
+        edges : ndarray
+            The edges without the domain boundaries that were first or last.
         """
         edges = np.asarray(edges, dtype=float)
         if scale == "linear":
@@ -629,6 +769,32 @@ class KernelsDriver:
         return edges
 
     def __enbid_kernel_estimator(self, positions: NDArray, velocities: NDArray, masses: NDArray, **kwargs: Any) -> NDArray:
+        """
+        Estimate the kernel sizes of particles with EnBiD, the estimator used when none is given.
+
+        Parameters
+        ----------
+        positions : ndarray, shape (M, 3)
+            Positions of the particles.
+        velocities : ndarray, shape (M, 3)
+            Velocities of the particles.
+        masses : ndarray, shape (M,)
+            Masses of the particles.
+        **kwargs
+            Parameters of EnBiD, which include ``ngb`` (see ``display_EnBiD_docs``).
+
+        Returns
+        -------
+        kernels : ndarray, shape (M, 2)
+            Kernel sizes of the particles in position and in velocity.
+
+        Notes
+        -----
+        EnBiD is run three times, for the density of the positions, for that of the velocities and for that of the phase space,
+        each with its own name under the name of the Ananke object (and cached if it caches). The sizes of the balls that
+        hold the mass of a particle at the density of the positions and at that of the velocities are rescaled by one same
+        factor, so that the phase-space volume that they define is the mass over the phase-space density.
+        """
         path = pathlib.Path(self.name)
         rho_pos = EnBiD.enbid(positions, mass=masses, name=path / POS_TAG, caching=self.caching, **kwargs)
         rho_vel = EnBiD.enbid(velocities, mass=masses, name=path / VEL_TAG, caching=self.caching, **kwargs)
@@ -640,6 +806,7 @@ class KernelsDriver:
 
     @property
     def _kernels_estimator(self) -> Callable:
+        """The function that estimates the kernel sizes: the one given at construction, or else the EnBiD one."""
         if self.__kernels_estimator is None:
             return self.__enbid_kernel_estimator
         else:
@@ -657,26 +824,37 @@ class KernelsDriver:
 
     @property
     def ananke(self) -> Ananke:
+        """The Ananke object that utilizes this KernelsDriver object."""
         return self.__ananke
     
     @property
     def particle_positions(self) -> NDArray:
+        """The positions of the particles, of shape (N, 3), as the Ananke object has them."""
         return self.ananke.particle_positions
     
     @property
     def particle_velocities(self) -> NDArray:
+        """The velocities of the particles, of shape (N, 3), as the Ananke object has them."""
         return self.ananke.particle_velocities
 
     @property
     def particle_masses(self) -> NDArray:
+        """The masses of the particles, of shape (N,), as the Ananke object has them."""
         return self.ananke.particle_masses
 
     @property
     def particle_ages(self) -> Optional[NDArray]:
+        """The ages of the particles as the Ananke object has them, decimal logarithms of the age in years (or None)."""
         return self.ananke.particle_ages
 
     @property
     def particle_kernels(self) -> Optional[NDArray]:
+        """
+        The kernel sizes that the particles are given, of shape (N, 2), or None if they are not given any.
+
+        They are the 'kernels' of the particles of the Ananke object or, with a deprecation warning, they are made from
+        its 'rho_pos' (and 'rho_vel') density estimates as the radius of a ball of unit mass at that density.
+        """
         if self._kernels in self.ananke.particles:
             return self.ananke.particles[self._kernels]
         elif 'rho_pos' in self.ananke.particles:
@@ -689,22 +867,27 @@ class KernelsDriver:
     
     @property
     def name(self) -> str:
+        """The name of the Ananke object."""
         return self.ananke.name
 
     @property
     def ngb(self) -> int:
+        """The number of neighbours that the Ananke object uses for the kernels."""
         return self.ananke.ngb
 
     @property
     def caching(self) -> bool:
+        """Whether the Ananke object caches the estimates of EnBiD."""
         return self.ananke.caching
 
     @property
     def parameters(self) -> Dict[str, Any]:
+        """The keyword arguments that the kernels estimator is given, those of the constructor."""
         return self.__parameters
     
     @property
     def kernels(self) -> NDArray:
+        """The kernel sizes of the particles in position and in velocity, of shape (N, 2): stored, or else computed."""
         if self.__kernels is not None:
             return self.__kernels
         else:

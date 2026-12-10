@@ -41,6 +41,27 @@ def window_profile(kind: Union[str, Callable], width: float) -> Tuple[float, Cal
 
     ``kind`` may be one of the named profiles below, or a user-supplied callable ``profile(t)`` taking the same dimensionless
     argument. To add a new named kind, add an entry here: nothing else has to change.
+
+    Parameters
+    ----------
+    kind : str or callable
+        Kind of window: 'piecewise_constant', 'hat' or 'gaussian', or a callable ``profile(t)`` that maps the dimensionless
+        coordinate to the weight, elementwise.
+    width : float
+        Width of the window, as a multiplier of its scale: 1 gives the window that is 1/2 at the edges of its bin, and a
+        value that is smaller or larger makes it narrower or wider about its node.
+
+    Returns
+    -------
+    scale_multiplier : float
+        Multiplier of the scale of the window about its node, applied before the dimensionless coordinate is formed.
+    profile : callable
+        Function that maps the dimensionless coordinate, elementwise, to a weight.
+
+    Raises
+    ------
+    ValueError
+        If ``kind`` is a string that is not the name of a kind of window.
     """
     if callable(kind):
         return width, kind
@@ -83,11 +104,27 @@ class AgeBins:
 
     Bins are made from the edges (``from_edges``: the node of a bin is the middle of its two edges) or from the nodes
     (``from_nodes``: an edge is the middle of two consecutive nodes, which is what the windows of nodes always were).
+
+    Attributes
+    ----------
+    edges : ndarray, shape (K-1,)
+        Edges between the bins, strictly increasing (read-only copy of the array given).
+    nodes : ndarray, shape (K,)
+        Position of the node of each bin, strictly inside its bin (read-only copy of the array given).
     """
     edges: NDArray
     nodes: NDArray
 
     def __post_init__(self) -> None:
+        """
+        Check the edges and the nodes, and keep them as read-only arrays of floats.
+
+        Raises
+        ------
+        ValueError
+            If the edges or the nodes are not 1-D, if there are not exactly one more node than edges (and at least one node),
+            if any is not finite, or if a node is not strictly inside its bin.
+        """
         edges, nodes = np.array(self.edges, dtype=float), np.array(self.nodes, dtype=float)
         if edges.ndim != 1 or nodes.ndim != 1:
             raise ValueError(f"the edges and the nodes of the bins must be 1-D, got shapes {edges.shape} and {nodes.shape}")
@@ -108,6 +145,21 @@ class AgeBins:
         """
         The bins between consecutive ``edges`` (at least 2, strictly increasing), with the node of each bin at its middle. The
         two bins that are open take the width of the bin next to them, to have a node: this is why one edge is not enough.
+
+        Parameters
+        ----------
+        edges : array_like, shape (K-1,)
+            Edges between the bins, strictly increasing, with at least 2 of them.
+
+        Returns
+        -------
+        bins : AgeBins
+            The K bins, with a node at the middle of each.
+
+        Raises
+        ------
+        ValueError
+            If the edges are not 1-D, if there are fewer than 2, or if they are not finite and strictly increasing.
         """
         edges = np.asarray(edges, dtype=float)
         if edges.ndim != 1 or edges.size < 2:
@@ -123,6 +175,21 @@ class AgeBins:
         """
         The bins of the ``nodes`` (at least 1, strictly increasing), with the edge between two bins at the middle of their
         nodes.
+
+        Parameters
+        ----------
+        nodes : array_like, shape (K,)
+            Positions of the nodes of the bins, strictly increasing, with at least 1 of them.
+
+        Returns
+        -------
+        bins : AgeBins
+            The K bins, with an edge at the middle of each two consecutive nodes.
+
+        Raises
+        ------
+        ValueError
+            If the nodes are not 1-D, if there are none, or if they are not finite and strictly increasing.
         """
         nodes = np.asarray(nodes, dtype=float)
         if nodes.ndim != 1 or nodes.size < 1:
@@ -150,6 +217,23 @@ class AgeBins:
         flatter and the handing over quicker. A window is 1 on its plateau, which is between the stretches of its two edges,
         and its profile is placed on the end of the plateau: the coordinate of the profile is 0 all along the plateau, and
         ±0.5 at the edges. A piecewise constant window is its bin whatever the reach.
+
+        Parameters
+        ----------
+        ages : array_like, shape (N,)
+            Ages at which to evaluate the profiles.
+        kind : str or callable
+            Default to 'piecewise_constant'. Kind of window, as in ``window_profile``.
+        width : float
+            Default to 1.0. Width of the windows, as in ``window_profile``.
+        reach : float
+            Default to 1.0. Fraction of the smaller of the two scales at an edge over which the two windows that meet there
+            hand over to each other, above 0 and at most 1.
+
+        Returns
+        -------
+        profiles : ndarray, shape (N, K)
+            Profile of the window of each bin (second axis) at each age (first axis).
         """
         ages = np.asarray(ages, dtype=float)
         if self.size == 1:
@@ -183,9 +267,25 @@ class AgeBins:
                 reach: float = 1.0) -> NDArray:
         """
         The weight of each age for the window of each bin, a ``(len(ages), size)`` array of weights that are not negative and
-        sum to 1 for an age: the profiles of ``profiles`` (``reach`` is theirs), divided by their sum for the age. The ages need not be sorted. An
-        age that no window reaches (the windows that are not wide enough, or whose profile has a compact support, may leave
-        some) has all its weight in the window of the nearest node.
+        sum to 1 for an age: the profiles of ``profiles`` (``reach`` is theirs), divided by their sum for the age. The ages
+        need not be sorted. An age that no window reaches (the windows that are not wide enough, or whose profile has a
+        compact support, may leave some) has all its weight in the window of the nearest node.
+
+        Parameters
+        ----------
+        ages : array_like, shape (N,)
+            Ages to weigh.
+        kind : str or callable
+            Default to 'piecewise_constant'. Kind of window, as in ``window_profile``.
+        width : float
+            Default to 1.0. Width of the windows, as in ``window_profile``.
+        reach : float
+            Default to 1.0. Reach of the windows, as in ``profiles``.
+
+        Returns
+        -------
+        weights : ndarray, shape (N, K)
+            Weight of each age (first axis) for the window of each bin (second axis); each row sums to 1.
         """
         ages = np.asarray(ages, dtype=float)
         W = self.profiles(ages, kind, width, reach)
