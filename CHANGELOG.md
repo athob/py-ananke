@@ -207,6 +207,8 @@ here only as far as they reach py-ananke, under the version that pins them.
   class and method has one, with its parameters and its result documented.
 - A CI job builds the documentation with Sphinx, with the tools of a lock (`.github/requirements/requirements-docs.txt`), and
   a warning fails the build: `stable` waits for it.
+- Read the Docs builds the documentation with the Python and the locked tools of the CI job that builds it, and a warning
+  fails the build there too.
 - A floor for the coverage of the tests, of 98% by lines and branches (`fail_under` in
   `pyproject.toml`), which the report of CI on Python 3.12 enforces: when the coverage rises
   it is raised, and a change that lowers it needs a test, not a lower floor.
