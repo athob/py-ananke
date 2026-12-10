@@ -393,6 +393,22 @@ def test_the_parameters_and_the_result_of_every_function_are_documented():
     assert not problems, problems
 
 
+def test_no_heading_of_the_documentation_is_followed_by_a_rule():
+    # docutils refuses a section that begins with a transition ("Document or section may not begin with a transition"),
+    # and the docs job fails on the warning. The documentation is made of the README and of the notebook.
+    notebook = json.loads(read("jupyter/example_notebook.ipynb"))
+    sources = {"README.md": read("README.md")}
+    sources.update({f"the notebook, cell {number}": "".join(cell["source"])
+                    for number, cell in enumerate(notebook["cells"]) if cell["cell_type"] == "markdown"})
+    heading, rule = re.compile(r"^#{1,6} "), re.compile(r"^(?:-{3,}|\*{3,}|_{3,})\s*$")
+    problems = []
+    for where, text in sources.items():
+        lines = [line for line in text.splitlines() if line.strip()]
+        problems += [f"{where}: {before!r} is followed by a rule" for before, after in zip(lines, lines[1:])
+                     if heading.match(before) and rule.match(after)]
+    assert not problems, problems
+
+
 def test_cd_builds_with_a_supported_python():
     first, last = supported_pythons()
     python = int(re.search(r'python-version:\s*"3\.(\d+)"', read(".github/workflows/cd.yml")).group(1))

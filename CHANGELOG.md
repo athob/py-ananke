@@ -544,6 +544,9 @@ here only as far as they reach py-ananke, under the version that pins them.
 - A GitHub that cannot be asked for the commit of a submodule to clone (no network, a proxy, a
   certificate, a timeout, a refusal, an answer that is not GitHub's) is now an error of the build
   that says what GitHub answered or what to check, and no longer a bare error of `urllib`.
+- The documentation build warned of duplicate section labels, for the License section of the README and the title of the page of
+  the LICENSE file: the labels are now made of the name of the page and the title of the section.
+- The documentation build gave a warning for the example notebook, whose title was followed by a horizontal rule.
 - Statements of the docstrings that the code did not bear out, or that said TODO, are corrected. `Ananke` says that
   `caching` defaults to False, where it said True; that `append_hash` is whether the names of the files of the input end
   with the first 7 characters of the hash of the data, which they do whether or not caching is active, and not only when it

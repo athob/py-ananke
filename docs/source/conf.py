@@ -42,6 +42,11 @@ exclude_patterns = ['.ipynb_checkpoints/*']
 
 napoleon_use_param = False
 
+# Two pages can have a section of the same name: the README has a License section and the page of the LICENSE file has that
+# title, and apidoc writes a "Submodules" section in the page of each of its packages. A label made of the name of the page and
+# the title of the section keeps them apart.
+autosectionlabel_prefix_document = True
+
 myst_enable_extensions = [
     "amsmath",
     "attrs_inline",
