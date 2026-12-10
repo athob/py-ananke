@@ -535,6 +535,9 @@ here only as far as they reach py-ananke, under the version that pins them.
   and no longer goes on to a checkout that fails on a directory that is not there. The error of
   the rate limit of GitHub, which the installation meant to report as an error of the build, now
   is one. The pipe from which the output of the clone is read is closed when it is over.
+- A GitHub that cannot be asked for the commit of a submodule to clone (no network, a proxy, a
+  certificate, a timeout, a refusal, an answer that is not GitHub's) is now an error of the build
+  that says what GitHub answered or what to check, and no longer a bare error of `urllib`.
 
 ## [0.6.0] - 2026-08-10
 
