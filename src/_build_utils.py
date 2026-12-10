@@ -154,14 +154,10 @@ def get_submodule_commit(repo_owner: str, repo_name: str, commit_sha: str, submo
     FileNotFoundError
         If there is nothing at the path of the submodule.
     """
-    # Create SSL context (bypass verification if needed)
+    # Create SSL context
     ctx = ssl.create_default_context()
-    # Uncomment below line if you encounter certificate errors
-    # ctx.check_hostname = False
-    # ctx.verify_mode = ssl.CERT_NONE
     # Step 1: Get repository tree recursively for the specific commit
     tree_url = f"https://api.github.com/repos/{repo_owner}/{repo_name}/git/trees/{commit_sha}?recursive=1"
-    ################################################################
     try:
         # Make HTTP request
         req = urllib.request.Request(tree_url)
@@ -179,13 +175,6 @@ def get_submodule_commit(repo_owner: str, repo_name: str, commit_sha: str, submo
         if e.code == 403 and 'rate limit' in e.reason.lower():
             raise RuntimeError("GitHub API rate limit exceeded. Try again later.")
         raise  # Re-raise other HTTP errors
-    ################################################################
-    # response = requests.get(tree_url)
-    # if response.status_code == 403 and 'rate limit' in response.text.lower():
-    #     raise RuntimeError("GitHub API rate limit exceeded. Try again later.")
-    # response.raise_for_status()
-    # tree_data = response.json()
-    ################################################################
     # Step 2: Find the submodule entry in the tree
     for item in tree_data.get('tree', []):
         if item['path'] == submodule_path:
@@ -245,7 +234,6 @@ def clone_and_checkout_submodules(root_dir: pathlib.Path, submodule_names: List[
         if status:
             raise CompileError(f"Error checking out the commit {galaxia_commit} of {submodule_name} "
                                f"(git exit status {status}), see what git says above\naborting...\n")
-        # git archive -vvv --remote=<REPO_URL> <REF> | tar -xvf -
 
 
 def check_submodules(root_dir: Union[str, pathlib.Path]) -> Tuple[ModuleType, ModuleType]:
@@ -276,7 +264,6 @@ def check_submodules(root_dir: Union[str, pathlib.Path]) -> Tuple[ModuleType, Mo
         If git is not installed, or fails in another way.
     """
     root_dir = pathlib.Path(root_dir)
-    # if not pathlib.os.listdir(PYENBID) or not pathlib.os.listdir(PYGALAXIA):
     say("\nChecking submodules, running git...")
     try:
         _temp = subprocess.call(['git', 'submodule', 'update', '--init', '--recursive'], cwd=root_dir)
@@ -291,7 +278,6 @@ def check_submodules(root_dir: Union[str, pathlib.Path]) -> Tuple[ModuleType, Mo
     elif _temp:
         raise OSError(f"git submodule update --init --recursive failed in {root_dir} (exit status {_temp}), "
                       "see what git says above")
-        # raise OSError(f"The repository from which you are attempting to install this package is not a git repository.\nPlease follow the online instructions for proper installation ({__url__}/#installation).")
     #
     EnBiD_src_root = root_dir / PYENBID / SRC_DIR
     EnBiD_src = import_source_file("EnBiD_src", EnBiD_src_root / '__init__.py')
