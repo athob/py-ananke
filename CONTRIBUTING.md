@@ -257,6 +257,13 @@ done
   written in the source: a parameter is named there, and the text that `Ananke` fills in from the
   docstrings of py-Galaxia-ananke when it is imported (`utils.format_docstring`) can only be the
   description of keywords that `**kwargs` takes.
+- **Figures in a docstring** go in its `Notes`, never in the description of a parameter, and are the figures of
+  `docs/source/_static`, written as `.. figure:: /_static/name.svg`: the leading `/` makes Sphinx read the path from
+  `docs/source`, and a path without it from the page of the API, where there is no figure. A figure has an `:alt:`, a
+  caption, and as its `:target:` the address of the file on the `main` branch
+  (`https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/name.svg`), which is what a reader sees of it
+  where the docstring is printed and not rendered (`display_kernels_docs`, `help`). The tests check all of it. The figures
+  are SVG files that follow the color scheme of the system, and not the theme of the page.
 - **The home page of the documentation is the README**: `docs/source/index.md` includes it, so
   that what the package requires, how to install it, how to cite it and so on are said in one
   place. To change them, edit the README, and give its links as addresses with a scheme: a

@@ -333,15 +333,17 @@ def test_the_example_of_the_age_windows_in_the_readme_is_what_the_driver_accepts
     assert field["kind"] == "hat" and structures["halo"]["age_window"]["kind"] == "piecewise_constant"
 
 
-def test_the_figures_that_the_documentation_points_to_are_in_the_repository_and_are_all_of_them():
+def test_the_figures_of_the_age_windows_are_all_in_the_notes_of_the_kernels_driver_and_in_no_other_part_of_its_docstring():
+    import inspect
     import pathlib
     import re
     root = pathlib.Path(__file__).resolve().parents[2]
-    pointed = re.findall(r"raw\.githubusercontent\.com/athob/py-ananke/main/(docs/source/_static/[\w.]+\.svg)",
-                         KernelsDriver.__init__.__doc__)
+    parameters, notes = inspect.cleandoc(KernelsDriver.__init__.__doc__).split("\nNotes\n-----\n")
+    shown = re.findall(r"^\.\. figure:: /_static/(age_windows_\w+\.svg)$", notes, flags=re.MULTILINE)
     figures = (root / "docs/source/_static").glob("age_windows_*.svg")
-    assert sorted(pointed) == sorted(f"docs/source/_static/{path.name}" for path in figures)
-    assert all((root / path).is_file() for path in pointed)
+    assert sorted(shown) == sorted(path.name for path in figures)
+    assert "figure::" not in parameters and "raw.githubusercontent.com" not in parameters
+    assert "The Notes show the windows that these keys make." in parameters
 
 
 if __name__ == '__main__':

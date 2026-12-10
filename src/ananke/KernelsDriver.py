@@ -206,14 +206,7 @@ class KernelsDriver:
                         years, as 10 to their power, before placement and
                         windowing.
 
-                    Figures of the windows (a solid line is the weight of a
-                    window, a dashed one its profile before the weights of
-                    an age are made to sum to 1), from edges:
-                    https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_edges.svg
-                    for bins of very different widths, with their reach:
-                    https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_uneven.svg
-                    and from nodes:
-                    https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_nodes.svg
+                    The Notes show the windows that these keys make.
 
                 If None, no structures are defined and every particle is
                 handled by ``field``.
@@ -233,6 +226,50 @@ class KernelsDriver:
                 the current implementation, these include all the configurable
                 parameters of EnBiD accessible through the class method
                 display_EnBiD_docs (except `name` and `ngb`).
+
+            Notes
+            -----
+            The figures show the windows that an 'age_window' makes from its bins, and what some of its keys do. In each, a
+            solid line is the weight of a window, which sums to 1 with the weights of the other windows at every age, and a
+            dashed line is its profile before the weights of an age are made to sum to 1.
+
+            With 'edges' the bins lie between consecutive edges, and the node of a bin, where its window peaks, is at its
+            middle. 'kind' gives the shape of the windows. Whatever the kind, the edges are where two windows hand over to
+            each other: the profile of a window is 1/2 at the two edges of its bin, so that with 'piecewise_constant' a
+            window is exactly its bin.
+
+            .. figure:: /_static/age_windows_edges.svg
+               :alt: Six bins from five edges, and their piecewise constant, hat and gaussian windows
+               :target: https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_edges.svg
+               :width: 100%
+
+               Five edges make six bins. The piecewise constant windows are the bins.
+
+            Where two bins are of very different widths, 'reach' sets how far a window reaches across an edge, as a fraction
+            of the width of the narrower of the two bins that meet there. A bin that is wider than its neighbors then reaches
+            no further across its edges than they do, and a hat is flat at 1 where its profile would have peaked. With a
+            'reach' below 1 the handing over at each edge is shorter. A gaussian still gives a little weight to all the other
+            windows.
+
+            .. figure:: /_static/age_windows_uneven.svg
+               :alt: Hat windows with a reach of 1 and 0.5, and gaussian windows, for a bin wider than its neighbors
+               :target: https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_uneven.svg
+               :width: 100%
+
+               A bin three times wider than its neighbors, with hat windows whose 'reach' is 1 and 0.5, and with gaussian
+               windows.
+
+            With 'nodes' the windows peak where the nodes are, and the edges are the middles between consecutive nodes. This
+            is not the reverse of 'edges': the node that 'edges' gives a bin is at the middle of its two edges, and the
+            middles between those nodes are the edges that were given only when the bins have equal widths.
+
+            .. figure:: /_static/age_windows_nodes.svg
+               :alt: Four bins from the nodes 0, 1, 3 and 4, and their piecewise constant and hat windows
+               :target: https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_nodes.svg
+               :width: 100%
+
+               Four nodes make four bins: the edges, 0.5, 2 and 3.5, are the middles between the nodes 0, 1, 3 and 4, and
+               each window peaks on its node.
         """
         self.__ananke: Ananke = ananke
         self.__kernels_estimator: Optional[Callable] = kernels_estimator

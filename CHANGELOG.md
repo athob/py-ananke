@@ -239,6 +239,11 @@ here only as far as they reach py-ananke, under the version that pins them.
   examples. The examples are run by a test through the driver, and tests check what the
   section says of the shell of the particles, of the observer, of the outside of the map and
   of the reference extinction of the map.
+- The figures of the age windows are in the API reference, in the Notes of the docstring of the constructor of
+  `KernelsDriver`, each with a caption and a link to the figure in the repository: where the docstring had their
+  addresses in the description of `structures`, it now points to the Notes. The docstring as it is printed
+  (`Ananke.display_kernels_docs()`, `help`) shows the captions and the links, and not the pictures. Tests check that
+  every figure of a docstring is in its Notes, has an alt text and a caption, and is a file of the documentation.
 
 ### Changed
 

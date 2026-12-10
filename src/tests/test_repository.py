@@ -393,6 +393,71 @@ def test_the_parameters_and_the_result_of_every_function_are_documented():
     assert not problems, problems
 
 
+def figures_of_the_docstrings():
+    """
+    The figures that the docstrings of the package draw, as they are written in the source: for each ``.. figure::`` directive,
+    where it is, the section of the docstring that it is in, its path, its options and its caption.
+    """
+    found = []
+    for path, node in documentable_nodes():
+        docstring = ast.get_docstring(node, clean=False)
+        lines = inspect.cleandoc(docstring).splitlines() if docstring else []
+        section = None
+        for number, line in enumerate(lines):
+            if line.strip() and not line[0].isspace() and number + 1 < len(lines) and re.fullmatch(r"-{3,}", lines[number + 1]):
+                section = line
+            directive = re.fullmatch(r"( *)\.\. figure:: (\S+)", line)    # (indented where it is in the entry of a parameter)
+            if not directive:
+                continue
+            indent = directive.group(1) + "   "
+            options, end = {}, number + 1
+            while end < len(lines) and re.match(rf"{indent}:(\w+): ?(.*)", lines[end]):
+                key, value = re.match(rf"{indent}:(\w+): ?(.*)", lines[end]).groups()
+                options[key] = value
+                end += 1
+            caption = []
+            if end < len(lines) and not lines[end].strip():
+                end += 1
+                while end < len(lines) and lines[end].startswith(indent) and lines[end].strip():
+                    caption.append(lines[end].strip())
+                    end += 1
+            found.append((f"{path.relative_to(ROOT)}:{node.lineno} {node.name}", section, directive.group(2), options,
+                          " ".join(caption)))
+    return found
+
+
+def test_a_figure_of_a_docstring_is_in_its_notes_and_is_a_figure_of_the_documentation_with_an_alt_text_and_a_caption():
+    # The API reference shows the figure, from the file that the build copies (a path that starts with /, which Sphinx reads
+    # from docs/source: a path without it is read from the page of the API, which is not where the figures are), and the
+    # docstring as it is printed (display_kernels_docs, help) says in its caption what the figure shows and where to see it.
+    figures = figures_of_the_docstrings()
+    assert figures, "no docstring has a figure"
+    problems = []
+    for where, section, path, options, caption in figures:
+        if section != "Notes":
+            problems.append(f"{where}: {path} is in {section!r}, and a figure belongs to the Notes")
+        if not path.startswith("/_static/"):
+            problems.append(f"{where}: {path} does not start with /_static/")
+        elif not (ROOT / "docs" / "source" / path[1:]).is_file():
+            problems.append(f"{where}: {path} is not in docs/source")
+        if not options.get("alt"):
+            problems.append(f"{where}: {path} has no alt text")
+        if not caption:
+            problems.append(f"{where}: {path} has no caption")
+        raw = f"https://raw.githubusercontent.com/athob/py-ananke/main/docs/source{path}"
+        if options.get("target") != raw:
+            problems.append(f"{where}: the target of {path} is {options.get('target')!r}, and not {raw}")
+    assert not problems, problems
+
+
+def test_the_docstrings_give_the_address_of_a_figure_only_as_the_target_of_the_figure():
+    problems = [f"{path.relative_to(ROOT)}:{node.lineno} {node.name}: {line.strip()}"
+                for path, node in documentable_nodes()
+                for line in (ast.get_docstring(node, clean=False) or "").splitlines()
+                if "raw.githubusercontent.com" in line and not re.fullmatch(r" *:target: \S+", line)]
+    assert not problems, problems
+
+
 def test_no_heading_of_the_documentation_is_followed_by_a_rule():
     # docutils refuses a section that begins with a transition ("Document or section may not begin with a transition"),
     # and the docs job fails on the warning. The documentation is made of the README and of the notebook.
