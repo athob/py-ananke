@@ -132,11 +132,28 @@ def extract_notes_from_docstring(docstring: Optional[str]) -> str:
 
 
 class LinearNDInterpolatorNNExtrapolator:
+    """
+    Interpolator of values given at points, linear over the convex hull of the points and of the nearest neighbor outside it.
+
+    It is called like ``scipy.interpolate.LinearNDInterpolator``. The package does not use it: the extinction is interpolated
+    along lines of sight (see ``LinearNDInterpolatorLOSExtrapolator``).
+    """
     def __init__(self, points: NDArray, values: NDArray, **kwargs: Any) -> None:
         """
         Use ND-linear interpolation over the convex hull of points, and nearest neighbor outside (for
         extrapolation)
 
+        Parameters
+        ----------
+        points : array_like, shape (N, ndim)
+            Coordinates of the data points.
+        values : array_like, shape (N,)
+            Data values at the points.
+        **kwargs
+            Passed to both ``scipy.interpolate.LinearNDInterpolator`` and ``scipy.interpolate.NearestNDInterpolator``.
+
+        Notes
+        -----
         Idea taken from https://stackoverflow.com/questions/20516762/extrapolate-with-linearndinterpolator
         Adapted from https://stackoverflow.com/a/75327466
         """
@@ -153,6 +170,21 @@ class LinearNDInterpolatorNNExtrapolator:
         self.nearest_neighbor_interpolator(self._calibrating_outer)
 
     def __call__(self, *args: Any) -> Union[float, NDArray]:
+        """
+        Interpolate at query points: linearly inside the convex hull of the data points, and with the value of the
+        nearest data point outside of it.
+
+        Parameters
+        ----------
+        *args
+            The query points, as ``scipy.interpolate.LinearNDInterpolator`` takes them: one array of points, or one array
+            per coordinate.
+
+        Returns
+        -------
+        values : float or np.ndarray
+            The interpolated values, one per query point.
+        """
         t = self.linear_interpolator(*args)
         t[np.isnan(t)] = self.nearest_neighbor_interpolator(*args)[np.isnan(t)]  # TODO reduce unnecessary interpolation use?
         # if t.size == 1:
@@ -181,6 +213,14 @@ def clipped_arccos(x: Union[float,NDArray]) -> Union[float,NDArray]:
 
 
 class LinearNDInterpolatorLOSExtrapolator:
+    """
+    Interpolator of values given at points, linear over the convex hull of the points and extrapolated outside it along
+    the lines of sight that start from a center.
+
+    The extinction driver uses it for the column density of the particles, whose positions are relative to the observer,
+    which is the center: a query outside the hull takes the value where its line of sight exits the hull. It is called like
+    ``scipy.interpolate.LinearNDInterpolator``, and ``__init__`` describes how it is made.
+    """
     # margin added to the prefilter overlap tests: lines of sight exactly through a hull vertex lie exactly on the
     # circumcone (or circumcircle) of each adjacent face, which rounding could otherwise exclude altogether
     _PREFILTER_MARGIN: float = 1e-9
@@ -347,29 +387,65 @@ class LinearNDInterpolatorLOSExtrapolator:
 
     @cached_property
     def __hull_circumcone(self) -> Tuple[NDArray,NDArray]:
+        """
+        The axes and the half-angles of the cones, with their apex at the center, that circumscribe the faces of the hull
+        that do not touch the center (see ``_get_circumcone_axes_and_angles_of_simplices``), computed when first needed.
+        """
         return self._get_circumcone_axes_and_angles_of_simplices(self._hull_vertices)
     
     @property
     def _hull_circumcone_axes(self) -> NDArray:
+        """The unit vectors of the axes of the circumcones of the hull faces that do not touch the center, shape (F, 3)."""
         return self.__hull_circumcone[0]
     
     @property
     def _hull_circumcone_angles(self) -> NDArray:
+        """The half-angles, in radians, of the circumcones of the hull faces that do not touch the center, shape (F,)."""
         return self.__hull_circumcone[1]
 
     @cached_property
     def __hull_circumcircle(self) -> Tuple[NDArray,NDArray]:
+        """
+        The centers and the radii of the circles, in longitude and latitude, that circumscribe the faces of the hull that do
+        not touch the center (see ``_get_circumcircle_center_and_radii_of_simplices``), computed when first needed. Only
+        the interpolation in spherical coordinates uses them.
+        """
         return self._get_circumcircle_center_and_radii_of_simplices(self._hull_vertices[...,1:])
 
     @property
     def _hull_circumcircle_centers(self) -> NDArray:
+        """
+        The centers, in longitude and latitude, of the circumcircles of the hull faces that do not touch the center, shape
+        (F, 2).
+        """
         return self.__hull_circumcircle[0]
 
     @property
     def _hull_circumcircle_radii(self) -> NDArray:
+        """
+        The radii, in the units of the scaled longitude and latitude, of the circumcircles of the hull faces that do not touch
+        the center, shape (F,).
+        """
         return self.__hull_circumcircle[1]
 
     def __call__(self, *args: Any) -> NDArray:
+        """
+        Interpolate at query points: linearly inside the convex hull of the data points and, if the interpolator
+        extrapolates, with the value where the line of sight of the query exits the hull outside of it.
+
+        Parameters
+        ----------
+        *args
+            The query points, as ``scipy.interpolate.LinearNDInterpolator`` takes them: one array of points of shape
+            (..., 3), or one array per coordinate.
+
+        Returns
+        -------
+        values : np.ndarray
+            The interpolated values, shape (...). A query whose coordinates are not finite gives nan, and so does one
+            outside the hull if the interpolator does not extrapolate; a query whose line of sight does not reach the hull
+            gives the value of a miss.
+        """
         xi = self._query_points_from_args(args, self.linear_interpolator.points.shape[1])
         # work on a flat list of query points, giving their original shape back to the result at the end
         # (so that a query given as scalar coordinates returns a 0-d array, like scipy interpolators do)
@@ -736,12 +812,40 @@ class LinearNDInterpolatorLOSExtrapolator:
         return alpha_exit, reaches_hull, exit_face
 
     def _mask_hull_faces_likely_to_interest(self, data_vectors: NDArray) -> NDArray:
+        """
+        Flags, among the hull faces that do not touch the center, those that the lines of sight of the given queries are
+        likely to cross (see ``_likely_to_interest``).
+
+        Parameters
+        ----------
+        data_vectors : np.ndarray
+            The queries, shape (N, 3), in the coordinates of the interpolation.
+
+        Returns
+        -------
+        np.ndarray
+            One flag per hull face that does not touch the center, shape (F,).
+        """
         return self._likely_to_interest(data_vectors, *(self.__hull_circumcone if not self._spherical else self.__hull_circumcircle))
 
     def _likely_to_interest(self, data_vectors: NDArray, centers: NDArray, radii: NDArray) -> NDArray:
         """
         Flags the triangles whose circumcones (axes and half-angles, if cartesian) or circumcircles in longitude
         and latitude (centers and radii, if spherical) overlap with those enclosing the given points.
+
+        Parameters
+        ----------
+        data_vectors : np.ndarray
+            The points, shape (N, 3).
+        centers : np.ndarray
+            The axes of the circumcones, shape (F, 3), or the centers of the circumcircles, shape (F, 2).
+        radii : np.ndarray
+            The half-angles of the circumcones in radians, or the radii of the circumcircles, shape (F,).
+
+        Returns
+        -------
+        np.ndarray
+            One flag per triangle, shape (F,).
         """
         if not self._spherical:
             data_cone_axis, data_cone_angle = self._determine_cone_containing_points(data_vectors)
@@ -901,6 +1005,22 @@ class LinearNDInterpolatorLOSExtrapolator:
     
     @staticmethod
     def _get_circumcone_axes_and_angles_of_simplices(simplices: NDArray) -> Tuple[NDArray,NDArray]:
+        """
+        Finds the cones with their apex at the origin that circumscribe triangles: each one has the three vertices of
+        its triangle on its surface.
+
+        Parameters
+        ----------
+        simplices : np.ndarray
+            The vertices of the triangles, shape (F, 3, 3).
+
+        Returns
+        -------
+        np.ndarray
+            The unit vectors of the axes of the cones, oriented towards the triangles, shape (F, 3).
+        np.ndarray
+            The half-angles of the cones in radians, shape (F,).
+        """
         # convert simplices vectors to unit vectors (uvec1, uvec2, uvec3)
         unit_temp = simplices / np.linalg.norm(simplices, axis=2)[..., np.newaxis]
         # determine potential cone axis as cross product of uvec2-uvec1 and uvec3-uvec2
@@ -947,6 +1067,21 @@ class LinearNDInterpolatorLOSExtrapolator:
 
     @staticmethod
     def _get_circumcircle_center_and_radii_of_simplices(triangles: NDArray) -> Tuple[NDArray,NDArray]:
+        """
+        Finds the circles that circumscribe triangles of a plane.
+
+        Parameters
+        ----------
+        triangles : np.ndarray
+            The vertices of the triangles, shape (F, 3, 2).
+
+        Returns
+        -------
+        np.ndarray
+            The centers of the circles, shape (F, 2).
+        np.ndarray
+            The radii of the circles, shape (F,).
+        """
         # https://en.wikipedia.org/wiki/Circumcircle#Circumcenter_vector
         # determine triangle opposite vertices lengths squared (a^2,b^2,c^2)
         triangle_sides_squared = np.sum(np.diff(triangles[:,[1,2,0,1]], axis=1)**2, axis=2)
@@ -960,6 +1095,22 @@ class LinearNDInterpolatorLOSExtrapolator:
     
     @staticmethod
     def _determine_smallest_circle_enclosing_points(points: NDArray) -> Tuple[NDArray,float]:
+        """
+        Determines a circle that contains the given points of a plane: the smallest one, which OpenCV finds, with its radius
+        taken as the distance from its center to the farthest point, so that rounding leaves no point out of it.
+
+        Parameters
+        ----------
+        points : np.ndarray
+            The points, shape (N, 2).
+
+        Returns
+        -------
+        np.ndarray
+            The center of the circle, shape (2,).
+        float
+            The radius of the circle.
+        """
         # OpenCV works in float32, whose rounding is relative to the numbers that it is given, while the padding that it puts
         # on the radius, so that the circle contains its points, is a fixed 1e-4: for the large coordinates of a map of large
         # distances the circle did not contain its own points. It is given the points around their mean, where the numbers are
@@ -1056,6 +1207,13 @@ class _LinearLOSProfiles:
 
 
 class LinearLOSGridInterpolatorExtrapolator:
+    """
+    Interpolator of values given along lines of sight (sightlines) from a center, as in dust maps made of sky pixels and
+    distance bins, with extrapolation beyond the data along the sightlines.
+
+    The extinction driver uses it for the column density of a map of the Milky Way (``Marshall2006``). It is called like
+    ``scipy.interpolate.LinearNDInterpolator``, with queries relative to the center, and ``__init__`` describes how it is made.
+    """
     # number of queries processed at once, bounding the size of the intermediate arrays
     _QUERY_CHUNK_SIZE: int = 2**17
     # margin below which a barycentric weight counts as 0
@@ -1170,6 +1328,23 @@ class LinearLOSGridInterpolatorExtrapolator:
         self._strip_width = spacing
 
     def __call__(self, *args: Any) -> NDArray:
+        """
+        Interpolate at query points, relative to the center, from the profiles of the three sightlines of the triangle that
+        contains the direction of each, weighed by its barycentric coordinates there.
+
+        Parameters
+        ----------
+        *args
+            The query points, as ``scipy.interpolate.LinearNDInterpolator`` takes them: one array of points of shape
+            (..., 3), or one array per coordinate.
+
+        Returns
+        -------
+        values : np.ndarray
+            The interpolated values, shape (...). A query at the center gives the value at the center, one whose
+            coordinates are not finite gives nan, and one whose direction is outside every triangle gives the value of
+            a miss.
+        """
         xi = LinearNDInterpolatorLOSExtrapolator._query_points_from_args(args, 3)
         query_shape = xi.shape[:-1]
         xi = xi.reshape(-1, 3).astype(float)
@@ -1194,6 +1369,18 @@ class LinearLOSGridInterpolatorExtrapolator:
     def _rotate_longitudes(longitudes: NDArray, offset: float) -> NDArray:
         """
         Subtracts an offset from longitudes in degrees, wrapping the result back into [-180, 180).
+
+        Parameters
+        ----------
+        longitudes : np.ndarray
+            Longitudes in degrees.
+        offset : float
+            Longitude offset in degrees.
+
+        Returns
+        -------
+        np.ndarray
+            The longitudes with the offset subtracted, within [-180, 180) degrees, with the shape that was given.
         """
         return (longitudes - offset + 180.) % 360. - 180.
 
