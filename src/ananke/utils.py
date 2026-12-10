@@ -46,13 +46,51 @@ PDOrVaexDF = Union[pd.DataFrame, vaex.DataFrame]
 
 
 def _remove_header(composed: str) -> str:
-    # the docstring that docstring_parser composes starts with the header of its section, that is taken off: a docstring with
-    # nothing in it (no parameter that is asked for, no notes) is composed as an empty string, that has no header
+    """
+    Take the header of its section off a docstring that ``docstring_parser`` composed.
+
+    Parameters
+    ----------
+    composed : str
+        The composed docstring, which starts with the header of its section: its title and a line of dashes. A docstring that
+        has nothing in it (no parameter that was asked for, no notes) is composed as an empty string, which has no header.
+
+    Returns
+    -------
+    text : str
+        What follows the header, or an empty string where there is none.
+    """
     split = re.split("\n-*\n", composed, maxsplit=1)
     return split[1] if len(split) > 1 else ''
 
 
 def extract_parameters_from_docstring(docstring: Optional[str], parameters: Optional[List[str]] = None, ignore: Optional[List[str]] = None) -> str:
+    """
+    Take the description of some of the parameters out of a docstring in the numpy style.
+
+    This is how the documentation of ``Ananke`` is made of that of Galaxia: the text that is taken fills a placeholder of a
+    docstring (see ``format_docstring``), under a header of its own.
+
+    Parameters
+    ----------
+    docstring : str or None
+        The docstring to read. Where it is None, as when Python runs with ``-OO`` and removes the docstrings, there is nothing
+        to take.
+    parameters : list of str, optional
+        The parameters to take, by the name that stands on their line of the docstring (``'a, b'`` for two that are documented
+        together, as one entry). A name that is not a parameter of the docstring asks for nothing. Default to None, which takes
+        all of them.
+    ignore : list of str, optional
+        The parameters to leave out, named in the same way, even those that ``parameters`` asks for. Default to None, which
+        leaves none out.
+
+    Returns
+    -------
+    text : str
+        The parameters that were kept, with the lines of their descriptions and in the order of the docstring whatever the
+        order of ``parameters``, one after the other with a blank line between them and without the header of their section.
+        An empty string where none was kept.
+    """
     if docstring is None:  # (Python removes the docstrings when it runs with -OO: there is nothing to extract)
         return ''
     input_DS = DS_parser.parse(docstring)
@@ -66,6 +104,24 @@ def extract_parameters_from_docstring(docstring: Optional[str], parameters: Opti
 
 
 def extract_notes_from_docstring(docstring: Optional[str]) -> str:
+    """
+    Take the notes out of a docstring in the numpy style.
+
+    This is how the documentation of ``Ananke`` is made of that of Galaxia, like ``extract_parameters_from_docstring``: the text
+    that is taken fills a placeholder of a docstring (see ``format_docstring``), under a header of its own.
+
+    Parameters
+    ----------
+    docstring : str or None
+        The docstring to read. Where it is None, as when Python runs with ``-OO`` and removes the docstrings, there is nothing
+        to take.
+
+    Returns
+    -------
+    text : str
+        The notes, with all their paragraphs and without the header of their section. An empty string where the docstring has
+        no notes.
+    """
     if docstring is None:  # (Python removes the docstrings when it runs with -OO: there is nothing to extract)
         return ''
     input_DS = DS_parser.parse(docstring)
