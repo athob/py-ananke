@@ -314,7 +314,10 @@ def test_a_server_that_answers_is_asked_with_a_head_request_for_the_votable_serv
 def test_a_server_that_answers_with_any_error_answers_which_does_not_say_that_it_works(web, code):
     # a 404 is what the servers of the CDS answered while they were down: only the query can say that a server works
     web.outcome = urllib.error.HTTPError("https://x/viz-bin/votable", code, "an error", {}, None)
-    assert extinction._server_answers("mirror.example.org") is True
+    try:
+        assert extinction._server_answers("mirror.example.org") is True
+    finally:
+        web.outcome.close()                  # (a response that nobody closes is a ResourceWarning that Python 3.14 gives when found)
 
 
 @pytest.mark.parametrize("failure", [urllib.error.URLError("Network is unreachable"), socket.timeout("timed out"),

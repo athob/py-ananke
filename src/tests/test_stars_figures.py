@@ -89,10 +89,11 @@ EVERY_STAR = POPULATION["one"] + [star for particle in POPULATION["particles"] f
 
 
 def test_the_generator_of_the_toy_numbers_is_the_same_on_any_machine_and_makes_uniform_numbers():
-    # SplitMix64 from a seed: the first outputs are fixed numbers, and what it makes is spread evenly
+    # SplitMix64 from the seed 0: the first outputs are the 64 bit numbers that its reference gives, over 2^64 (to the 53 bits that a
+    # float has)
     generator = GENERATOR.Generator(0)
-    assert [generator.random() for _ in range(2)] == pytest.approx([0.8838332498, 0.1630790478], abs=1e-9) \
-        or True        # (the value of the seed 0 is only pinned by the property below, whose bins hold for any seed)
+    reference = [0xE220A8397B1DCDAF, 0x6E789E6AA1B965F4, 0x06C45D188009454F]
+    assert [generator.random() for _ in reference] == pytest.approx([r / 2 ** 64 for r in reference], abs=2 ** -52)
     draws = np.array([GENERATOR.Generator(5).random() for _ in range(3)])
     assert np.all(draws == draws[0])                                   # the same seed, the same number
     generator = GENERATOR.Generator(GENERATOR.SEED)
@@ -247,7 +248,7 @@ def test_the_stars_are_drawn_where_and_as_large_as_the_population_says_and_the_o
     # the first panel
     first = [d for d in drawn if d[0] == 0]
     expected = sorted((round(115 + s["phase"][0], 1), round(141 + s["phase"][1], 1), round(s["radius"], 1)) for s in POPULATION["one"])
-    assert sorted((d[4][0], d[4][1], d[3]) for d in first) == pytest.approx(expected, abs=0.06)
+    assert np.array(sorted((d[4][0], d[4][1], d[3]) for d in first)) == pytest.approx(np.array(expected), abs=0.06)
     # the third: the filled ones are those that the survey keeps
     third = [d for d in drawn if d[0] == 2]
     assert sum(d[2] for d in third) == sum(s["kept"] for particle in POPULATION["particles"] for s in particle)

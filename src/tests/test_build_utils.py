@@ -18,6 +18,7 @@ Tests of the tools that build the package (src/_build_utils.py) that are not abo
 test_check_submodules.py): what is said to the user, the files that the package ships, and the lookup of the commit of a
 submodule that GitHub is asked for. The package data and what setuptools ships of it are in test_repository.py.
 """
+import contextlib
 import io
 import json
 import pathlib
@@ -157,19 +158,23 @@ def test_a_response_with_requests_left_is_used():
     assert lookup(TREE, headers={'X-RateLimit-Remaining': '59'})[0] == 'c' * 40
 
 
+@contextlib.contextmanager
 def http_error(code, reason):
-    return urllib.error.HTTPError('https://api.github.com', code, reason, {}, None)
+    """The error that GitHub answers, closed when the test is over: a response that nobody closes is a ResourceWarning that
+    Python 3.14 gives when the garbage collector finds it, in whatever test happens to be running then."""
+    with contextlib.closing(urllib.error.HTTPError('https://api.github.com', code, reason, {}, None)) as error:
+        yield error
 
 
 def test_a_refusal_for_the_rate_limit_is_an_error_that_says_to_try_later():
-    with mock.patch.object(urllib.request, 'urlopen', side_effect=http_error(403, 'API Rate Limit exceeded')):
+    with http_error(403, 'API Rate Limit exceeded') as refusal, mock.patch.object(urllib.request, 'urlopen', side_effect=refusal):
         with pytest.raises(RuntimeError, match='Try again later'):
             build.get_submodule_commit('athob', 'py-ananke', 'abc123', 'py-Galaxia-ananke')
 
 
 @pytest.mark.parametrize('code, reason', [(403, 'Forbidden'), (404, 'Not Found'), (500, 'Server Error')])
 def test_any_other_http_error_is_raised_as_it_is(code, reason):
-    with mock.patch.object(urllib.request, 'urlopen', side_effect=http_error(code, reason)):
+    with http_error(code, reason) as refusal, mock.patch.object(urllib.request, 'urlopen', side_effect=refusal):
         with pytest.raises(urllib.error.HTTPError) as error:
             build.get_submodule_commit('athob', 'py-ananke', 'abc123', 'py-Galaxia-ananke')
     assert error.value.code == code

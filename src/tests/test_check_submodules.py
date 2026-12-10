@@ -20,6 +20,7 @@ next to <owner>/py-EnBiD-ananke.git and <owner>/py-Galaxia-ananke.git. The .gitm
 GitHub says about the commits that a version pins is replaced, since nothing here may use the network.
 """
 import configparser
+import contextlib
 import gc
 import http.client
 import json
@@ -332,6 +333,7 @@ def test_the_error_of_a_clone_gives_the_last_lines_of_what_git_said_and_no_more(
 def test_the_pipe_of_the_clone_is_closed_when_it_is_over(world, monkeypatch):
     world.github_says(monkeypatch)
     root = world.sources('sdist', git_repository=False)
+    gc.collect()      # (what an earlier test left to be collected is not what this one is about)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter('always')
         build.clone_and_checkout_submodules(root, NAMES)
@@ -392,9 +394,12 @@ def test_a_github_that_cannot_be_reached_is_a_compile_error_that_says_what_to_ch
 
 @pytest.mark.parametrize('code, reason', [(403, 'Forbidden'), (404, 'Not Found'), (500, 'Internal Server Error')])
 def test_a_refusal_of_github_is_a_compile_error_that_says_what_it_answered_and_for_what(world, monkeypatch, code, reason):
-    root = lookup_that_raises(world, monkeypatch, urllib.error.HTTPError('https://api.github.com', code, reason, {}, None))
-    with pytest.raises(CompileError) as raised:
-        build.clone_and_checkout_submodules(root, NAMES)
+    # (the error is closed when the test is over: a response that nobody closes is a ResourceWarning that Python 3.14 gives when the
+    # garbage collector finds it, in whatever test happens to be running then)
+    with contextlib.closing(urllib.error.HTTPError('https://api.github.com', code, reason, {}, None)) as refusal:
+        root = lookup_that_raises(world, monkeypatch, refusal)
+        with pytest.raises(CompileError) as raised:
+            build.clone_and_checkout_submodules(root, NAMES)
     assert str(raised.value) == (f"GitHub answered {code} ({reason}) when asked for the commit of {NAME} that the revision "
                                  f"{REVISION} of this package pins\n"
                                  f"Error finding the commit of {NAME} to clone, aborting...\n")
