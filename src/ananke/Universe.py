@@ -59,6 +59,24 @@ class Universe:
         self.__parameters: Dict[str, Any] = kwargs
     
     def __prepare_rshell(self, rshell: ArrayLike) -> NDArray:
+        """
+        Check the shape of the range of distances and fill what is missing in it with its default.
+
+        Parameters
+        ----------
+        rshell : array-like, shape (2,)
+            Range of distances given, with nan for what is missing.
+
+        Returns
+        -------
+        rshell : ndarray, shape (2,)
+            The range of distances, with the default for the limits that were missing.
+
+        Raises
+        ------
+        ValueError
+            If ``rshell`` does not have shape (2,).
+        """
         rshell = np.array(rshell)
         if rshell.shape != self._default_rshell.shape:
             raise ValueError(f"The range of distances rshell must be an array-like of shape {self._default_rshell.shape}, "
@@ -68,18 +86,22 @@ class Universe:
 
     @property
     def ananke(self) -> Ananke:
+        """The Ananke object that utilizes this Universe object."""
         return self.__ananke
 
     @property
     def rshell(self) -> NDArray:
+        """The range of distances from the observer position of the particles that are considered, of shape (2,), in kpc."""
         return self.__rshell
     
     @property
     def to_galaxia_kwargs(self) -> Dict[str, float]:
+        """The limits of the range of distances, under the keywords of Galaxia: r_min and r_max."""
         return dict(zip(self._rshell, self.rshell))
         
     @property
     def parameters(self) -> Dict[str, Any]:
+        """The additional keyword arguments that the Universe object was given."""
         return self.__parameters
 
 

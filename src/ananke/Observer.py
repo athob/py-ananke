@@ -69,6 +69,28 @@ class Observer:  # TODO SkyCoord for center point: SkyCoord(u=-rSun[0], v=-rSun[
 
     @classmethod
     def __prepare_against_default(cls, vector: Optional[ArrayLike], default: NDArray, name: str) -> NDArray:
+        """
+        Check the shape of a coordinate vector of the observer and fill its missing coordinates with their default.
+
+        Parameters
+        ----------
+        vector : array-like or None
+            Coordinates given. A coordinate that is nan is missing, and so are all of them if None.
+        default : ndarray
+            Default value of each coordinate; its shape is the one that ``vector`` must have.
+        name : str
+            Name of the vector, for the error message.
+
+        Returns
+        -------
+        vector : ndarray
+            A copy of the coordinates, with the default where they were missing.
+
+        Raises
+        ------
+        ValueError
+            If ``vector`` does not have the shape of ``default``.
+        """
         vector = np.array(len(default)*[np.nan] if vector is None else vector)
         if vector.shape != default.shape:
             raise ValueError(f"The {name} of the observer must be an array-like of shape {default.shape}, "
@@ -77,33 +99,65 @@ class Observer:  # TODO SkyCoord for center point: SkyCoord(u=-rSun[0], v=-rSun[
         return vector
     
     def __prepare_position(self, pos: Optional[ArrayLike]) -> NDArray:
+        """
+        Complete the position of the observer with the default one.
+
+        Parameters
+        ----------
+        pos : array-like, shape (3,), or None
+            Position given, with nan or None for what is missing.
+
+        Returns
+        -------
+        position : ndarray, shape (3,)
+            The position, with the default for the coordinates that were missing.
+        """
         return self.__prepare_against_default(pos, self._default_position, 'position')
 
     def __prepare_velocity(self, vel: Optional[ArrayLike]) -> NDArray:
+        """
+        Complete the velocity of the observer with the default one.
+
+        Parameters
+        ----------
+        vel : array-like, shape (3,), or None
+            Velocity given, with nan or None for what is missing.
+
+        Returns
+        -------
+        velocity : ndarray, shape (3,)
+            The velocity, with the default for the coordinates that were missing.
+        """
         return self.__prepare_against_default(vel, self._default_velocity, 'velocity')
 
     @property
     def ananke(self) -> Ananke:
+        """The Ananke object that utilizes this Observer object."""
         return self.__ananke
 
     @property
     def position(self) -> NDArray:
+        """The position of the observer, of shape (3,), in kpc."""
         return self.__position
     
     @property
     def velocity(self) -> NDArray:
+        """The velocity of the observer, of shape (3,), in km/s."""
         return self.__velocity
     
     @property
     def phase_space(self) -> NDArray:
+        """The position then the velocity of the observer, as an array of shape (6,)."""
         return np.hstack([self.position, self.velocity])
     
     @property
     def to_galaxia_kwargs(self) -> Dict[str, float]:
+        """The coordinates of the observer, under the keywords of Galaxia: rSun0, rSun1, rSun2, vSun0, vSun1 and vSun2."""
         return dict(zip(self._pha, self.phase_space))
         
     @property
     def parameters(self) -> Dict[str, Any]:
+        """The additional keyword arguments that the Observer object was given."""
         return self.__parameters
 
 
