@@ -18,7 +18,12 @@ Tests of ErrorModelDriver, the proxy to the error model of an Ananke object, tha
 properties of the stars of a catalogue and draws the errors that are added to them. They run its code with an Ananke object
 made for the tests (see fakes.py), and its pipeline on pandas frames, where Galaxia gives it the frames of vaex.
 """
+import ast
+import importlib
+import pathlib
+import re
 import warnings
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -360,3 +365,57 @@ def test_the_magnitudes_do_not_have_a_clean_copy_made_in_any_frame():
 
 if __name__ == '__main__':
     pass
+
+
+# -- the README ----------------------------------------------------------------------------------------------
+
+def errors_of_the_readme():
+    readme = (pathlib.Path(__file__).resolve().parents[2] / "README.md").read_text(encoding="utf-8")
+    return readme.split("### Errors")[1].split("\n## ")[0]
+
+
+def test_the_examples_of_the_errors_in_the_readme_are_what_the_driver_accepts_and_does():
+    section = errors_of_the_readme()
+    code = re.search(r"```python\n(.*?)```", section, flags=re.S).group(1)
+    called = []
+    namespace = {"an": SimpleNamespace(Ananke=lambda *args, **keywords: called.append((args, keywords))), "particles": {},
+                 "survey_settings": {}}
+    exec(code, namespace)                                                            # (the examples, as a user would run them)
+    (_, own_model), (_, no_errors) = called
+    ananke = FakeAnanke(mags=("gaia__dr2_g", "gaia__dr2_gbp"), astrometrics=("pi",))
+    # the standard deviations that the example gives are what the driver reads, and the errors are not ignored
+    driver = ErrorModelDriver(ananke, **own_model["err_params"])
+    assert not driver.ignore
+    assert driver._expand_and_apply_error_model(catalogue(3), driver.error_model) == {"gaia__dr2_g": 0.01}
+    # and `ignore` is what the second example asks for
+    assert ErrorModelDriver(ananke, **no_errors["err_params"]).ignore
+    # a function, a dictionary of arrays and a list of them are accepted, the last one counting for a property
+    model = [constant_model(gaia__dr2_g=0.1, pi=0.2), {"gaia__dr2_g": np.array([0.3, 0.3, 0.3])}]
+    merged = ErrorModelDriver(ananke, error_model=model)
+    assert merged._expand_and_apply_error_model(catalogue(3), merged.error_model)["gaia__dr2_g"].tolist() == [0.3, 0.3, 0.3]
+    # a model may cover only some of the properties, but not one that the catalogue does not have
+    ErrorModelDriver(ananke, error_model={"pi": 0.1})
+    with pytest.raises(ValueError, match="wrong set of keys"):
+        ErrorModelDriver(ananke, error_model={"not_a_property": 0.1})
+    # the keys of the parameters are documented, by the method that the README gives
+    docstring = ErrorModelDriver.__init__.__doc__
+    assert "error_model :" in docstring and "ignore :" in docstring
+    assert callable(importlib.import_module("..ananke.Ananke", __package__).Ananke.display_errormodel_docs)
+    assert "`Ananke.display_errormodel_docs()`" in section
+
+
+def test_the_readme_gives_the_properties_and_the_ranges_of_the_default_model_that_the_code_has():
+    section = errors_of_the_readme()
+    source = (pathlib.Path(__file__).resolve().parents[1] / "ananke" / "_default_error_model.py").read_text(encoding="utf-8")
+    temp = next(node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.FunctionDef) and node.name == "_temp")
+    # the names that the model gives are the capitalised constants of the function, which are the properties of the README
+    names = {node.targets[0].id: node.value.value for node in temp.body
+             if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)
+             and node.targets[0].id.isupper()}
+    properties = {names[key] for key in ("GMAG", "BPMAG", "RPMAG", "PI", "RA", "DEC", "PMRA", "PMDEC", "VR")}
+    assert properties == {"gaia__dr2_g", "gaia__dr2_gbp", "gaia__dr2_grp", "pi", "ra", "dec", "mura", "mudec", "vr"}
+    assert all(f"`{name}`" in section for name in properties)
+    # and its ranges are those of the code
+    for statement in ("(gmag>3.0) & (gmag<21.0)", "(grvs<14) & (3550<=teff) & (teff<=6900)"):
+        assert statement in source
+    assert "$3 < G < 21$" in section and "$G_\\text{RVS} < 14$" in section and "from 3550 to 6900 K" in section

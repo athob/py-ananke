@@ -251,6 +251,22 @@ ananke = an.Ananke(particles, 'my_galaxy', e_params=e_params, **survey_settings)
 
 Every key is documented by the class method `Ananke.display_extinction_docs()`.
 
+### Errors
+
+The error model gives the standard deviation $\sigma$ of the error of each magnitude and of each astrometric property, star by star, and the error step of the post-processing draws an error from it (see "Anatomy of a magnitude"). The Gaia DR2 photometric system has a default model, which is an approximation based on the release paper of Gaia DR2. It covers the three magnitudes `gaia__dr2_g`, `gaia__dr2_gbp` and `gaia__dr2_grp`, the parallax `pi`, the position `ra` and `dec`, the proper motions `mura` and `mudec` and the radial velocity `vr`, and gives nan outside of the range where it holds: stars with $3 < G < 21$ for the magnitudes and the astrometry, and, for the radial velocity, those with $G_\text{RVS} < 14$ and an effective temperature from 3550 to 6900 K. A photometric system that has no default model has errors of zero on its magnitudes, with a warning. You set the error model up with `err_params`:
+
+```python
+# your own standard deviations, as a dictionary of numbers or of arrays with one for each star,
+# or as a function of the stars that returns such a dictionary (or as a list of them, the last one counting for a property)
+err_params = {'error_model': {'gaia__dr2_g': 0.01}}
+ananke = an.Ananke(particles, 'my_galaxy', err_params=err_params, **survey_settings)
+
+# or no errors at all
+ananke = an.Ananke(particles, 'my_galaxy', err_params={'ignore': True}, **survey_settings)
+```
+
+A model may cover only some of the properties, but a property that the catalog does not have is refused. Every key is documented by the class method `Ananke.display_errormodel_docs()`. A fuller description of the error model is coming soon.
+
 ## Project genesis
 
 [![Gaia mock star survey from FIRE](https://bpb-us-e1.wpmucdn.com/sites.northwestern.edu/dist/6/84/files/2018/06/m12f-lsr1-threecolor-medfilt-crop-50-28irpjo.png)](https://fire.northwestern.edu/ananke/)

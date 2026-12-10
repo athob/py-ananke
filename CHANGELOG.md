@@ -265,6 +265,10 @@ here only as far as they reach py-ananke, under the version that pins them.
   makes), then the sum with the figure, where they listed the columns apart from the steps that make them. The figure is drawn by `docs/make_magnitude_figures.py`
   from the three steps themselves, run on a toy star, and tests redraw it, check the names of the columns and of the steps
   against the code, and check what the README says of when the steps run and do not redo what is done.
+- A short "Errors" subsection closes "What's under the hood" of the README, after the extinction: what the error model gives, the
+  default model of Gaia DR2 with the properties and the ranges that it covers, how to give your own model or to switch it off
+  with `err_params`, and that a fuller description is coming. Tests run its examples against the driver and check the
+  properties and the ranges against the code of the default model.
 
 ### Changed
 
