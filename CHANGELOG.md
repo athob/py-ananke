@@ -244,6 +244,10 @@ here only as far as they reach py-ananke, under the version that pins them.
   addresses in the description of `structures`, it now points to the Notes. The docstring as it is printed
   (`Ananke.display_kernels_docs()`, `help`) shows the captions and the links, and not the pictures. Tests check that
   every figure of a docstring is in its Notes, has an alt text and a caption, and is a file of the documentation.
+- The figures of the extinction are in the API reference too, in the Notes of the docstring of the constructor of
+  `ExtinctionDriver`: the chain from a column density to a magnitude, the mesh of the particles, the mesh of the lines of
+  sight of a dust map and the universal law, each under a paragraph on the parameters that it shows. The entries of
+  `q_dust`, `total_to_selective`, `mw_model`, `spherical_interpolation` and `no_extrapolation` point to the Notes.
 
 ### Changed
 

@@ -64,16 +64,19 @@ class ExtinctionDriver:
                 
             q_dust : float
                 Ratio of total neutral hydrogen column density to color excess
-                or reddening N_H/E(B-V). Default to {Q_DUST}
+                or reddening N_H/E(B-V). Default to {Q_DUST}.
+                The Notes show where it is in the chain from a column density to a magnitude.
 
             total_to_selective : float
                 Optical total-to-selective extinction ratio between extinction and
-                reddenning A_V/E(B-V). Default to {TOTAL_TO_SELECTIVE}
+                reddenning A_V/E(B-V). Default to {TOTAL_TO_SELECTIVE}.
+                The Notes show where it is in the chain from a column density to a magnitude.
 
             mw_model : str
                 Optional, can be used to request a specific MW extinction model.
                 The only available model is "Marshall2006", future updates may
                 expand model availability.
+                The Notes show how the column density of a star is made from the lines of sight of its map.
 
             vizier_server : str
                 Optional, used with an mw_model: the name of the VizieR mirror
@@ -95,6 +98,7 @@ class ExtinctionDriver:
                 in cartesian coordinates. Only applies to column densities
                 given with the particles: the map of an mw_model is always
                 interpolated along its own sightlines.
+                The Notes show the mesh that is interpolated.
             
             no_extrapolation : bool
                 Optional, forces the interpolator to not apply an extrapolation
@@ -102,6 +106,7 @@ class ExtinctionDriver:
                 of the Delaunay interpolator, or for an mw_model, beyond the
                 last distance of its sightlines and outside of its footprint.
                 Default is to extrapolate.
+                The Notes show where it applies, for the particles and for a map.
             
             extinction_coeff : function [df --> dict(band: coefficient)]
                 Use to specify a function that returns extinction coefficients per
@@ -119,6 +124,75 @@ class ExtinctionDriver:
                 with one for each star) can be given instead, as well as a
                 list of functions and dictionaries, whose results are merged,
                 the last one for a band being used.
+
+            Notes
+            -----
+            The figures show what the parameters do to the column density of a star and to its extinction. The column density
+            of a star, whether it comes from the particles or from a dust map, becomes its reddening E(B-V) when it is
+            divided by ``q_dust``, and then its reference extinction ``A_0`` when that is multiplied by
+            ``total_to_selective``. The extinction of each band is ``A_0`` multiplied by the coefficient of the band, which
+            ``extinction_coeff`` gives, and it is added to the magnitude of the band.
+
+            .. figure:: /_static/extinction_chain.svg
+               :alt: From a column density to a magnitude, with the parameter that sets each step
+               :target: https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/extinction_chain.svg
+               :width: 100%
+
+               From a column density to a magnitude: what each step makes, and below it the parameter that sets it, with
+               its default. The column density comes from your particles or from a dust map.
+
+            Where the particles carry a column density (the key ``log10_NH``), that of a star is interpolated from those of
+            the particles. The particles of the shell of distances of the run, widened by 10% on each side, are the corners
+            of a mesh of cells that fills the space between them (their Delaunay triangulation, made of triangles in two
+            dimensions and of tetrahedra in three), together with the observer, who has no dust. The column density of a star
+            is the average of the corners of its cell, each weighted by how close the star is to it. A star beyond the
+            particles takes the value where its line of sight leaves the mesh, or nan with ``no_extrapolation``. With
+            ``spherical_interpolation`` the mesh is made in distance, longitude and latitude from the observer, and not in
+            cartesian coordinates.
+
+            .. figure:: /_static/extinction_particles.svg
+               :alt: The mesh of triangles of the particles and the observer, in two cases of the observer's place
+               :target: https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/extinction_particles.svg
+               :width: 100%
+
+               The mesh of the column densities of the particles, in two dimensions, with the observer among the particles
+               (a survey of the inside of a galaxy) and far from them (a survey of a galaxy nearby). The corners are the
+               observer, with no dust, and the particles. The star inside of the shaded triangle has the weighted average
+               of its three corners, and the star beyond the particles has the value where its line of sight leaves the
+               mesh.
+
+            With ``mw_model`` the column densities come from a dust map, which gives them along lines of sight. The lines of
+            sight are points on the sky, in longitude and latitude, whose Delaunay triangulation makes triangles of three of
+            them. Along each line of sight the column density goes linearly from 0 at the observer through the bins of the
+            map, and holds the value of its last bin beyond it. The column density of a star in a triangle is the average, at
+            its distance, of those of the three lines of sight of its triangle, each weighted by how close the direction of
+            the star is to it. A star in no triangle, outside of the map, has no dust. With ``no_extrapolation`` its column
+            density is nan, as it is for a star beyond the last bin of the nearest of the three lines of sight of its
+            triangle.
+
+            .. figure:: /_static/extinction_sightlines.svg
+               :alt: The triangles of the lines of sight of a dust map, and the column density along three of them
+               :target: https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/extinction_sightlines.svg
+               :width: 100%
+
+               The mesh of the lines of sight of a toy map. On the left, the sky: the star inside of a triangle has the
+               weighted average of its three corners. On the right, the column density along the three lines of sight, and
+               along the star, which is their average: the lines of sight stop at different distances, and the star keeps
+               the last value beyond them, up to a nan beyond the nearest last bin with ``no_extrapolation`` (the open
+               circle). The star outside of the map has no dust.
+
+            Where the photometric system of a band has no function of its own for the coefficients, and ``extinction_coeff``
+            does not give them, the extinction of the band is that of the universal law of extinction of Wang and Chen (2019)
+            at the effective wavelength of the band. The optical law and the near-infrared law join at 1 micron, and the law
+            has nothing to say outside of 0.3 to 3.33 micron: a band beyond it has an extinction of nan, with a warning.
+
+            .. figure:: /_static/extinction_universal_law.svg
+               :alt: The universal law of extinction against wavelength, from 0.3 to 3.33 micron
+               :target: https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/extinction_universal_law.svg
+               :width: 100%
+
+               The universal law of extinction: the optical law and the near-infrared law join at 1 micron, and the law is
+               nan outside of 0.3 to 3.33 micron.
         """
         self.__ananke: Ananke = ananke
         self.__parameters: Dict[str, Any] = kwargs

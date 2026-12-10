@@ -450,6 +450,25 @@ def test_a_figure_of_a_docstring_is_in_its_notes_and_is_a_figure_of_the_document
     assert not problems, problems
 
 
+def test_the_figures_of_the_extinction_are_all_in_the_notes_of_the_extinction_driver():
+    shown = [path for where, section, path, options, caption in figures_of_the_docstrings()
+             if where.startswith("src/ananke/ExtinctionDriver.py") and section == "Notes"]
+    figures = (ROOT / "docs" / "source" / "_static").glob("extinction_*.svg")
+    assert sorted(shown) == sorted(f"/_static/{path.name}" for path in figures)
+
+
+def test_the_docstring_of_the_extinction_driver_is_filled_in_with_the_two_defaults_and_nothing_else():
+    # (utils.format_docstring fills it in when the package is imported: a brace in the figures would break the import)
+    source = (ROOT / "src" / "ananke" / "ExtinctionDriver.py").read_text(encoding="utf-8")
+    init = next(member for node in ast.parse(source).body if isinstance(node, ast.ClassDef) and node.name == "ExtinctionDriver"
+                for member in node.body if isinstance(member, ast.FunctionDef) and member.name == "__init__")
+    docstring = ast.get_docstring(init, clean=False)
+    assert sorted(re.findall(r"[{}]", docstring)) == ["{", "{", "}", "}"]
+    assert set(re.findall(r"\{(\w+)\}", docstring)) == {"Q_DUST", "TOTAL_TO_SELECTIVE"}
+    filled = docstring.format(Q_DUST=2.5e22, TOTAL_TO_SELECTIVE=3.1)
+    assert filled.count(".. figure:: /_static/extinction_") == 4 and "{" not in filled
+
+
 def test_the_docstrings_give_the_address_of_a_figure_only_as_the_target_of_the_figure():
     problems = [f"{path.relative_to(ROOT)}:{node.lineno} {node.name}: {line.strip()}"
                 for path, node in documentable_nodes()
