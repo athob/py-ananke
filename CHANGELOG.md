@@ -248,6 +248,14 @@ here only as far as they reach py-ananke, under the version that pins them.
   `ExtinctionDriver`: the chain from a column density to a magnitude, the mesh of the particles, the mesh of the lines of
   sight of a dust map and the universal law, each under a paragraph on the parameters that it shows. The entries of
   `q_dust`, `total_to_selective`, `mw_model`, `spherical_interpolation` and `no_extrapolation` point to the Notes.
+- The kernels are explained with a figure of how the kernel of a particle is made, from the two balls that EnBiD's
+  density of the positions and of the velocities give, scaled by one factor so that the volume of the kernel in phase
+  space holds the present-day mass of the particle at the density of both. It is in a new "Kernels" section of "What's
+  under the hood" of the README, with the equations, how to give your own kernels or your own estimator, and in the
+  Notes of the constructor of `KernelsDriver`, which now say first what a kernel is. The symbols are written as
+  formulas (`$k_x$`), which the documentation renders. The figure is drawn by `docs/make_kernel_figures.py` from the
+  estimator of the package, run with the densities of a toy particle, and tests redraw it, so that it cannot drift
+  from the code.
 
 ### Changed
 
@@ -568,6 +576,11 @@ here only as far as they reach py-ananke, under the version that pins them.
   says how its `kernels_estimator` is called and what it gives, where it said TODO. `ErrorModelDriver` says that a
   photometric system that has no default error model gets standard deviations of zero, with a warning, where it said
   not-a-number, and documents its `ignore` keyword.
+- The first step of the pipeline in the README said that EnBiD estimates the density of the particle in phase space and
+  that it gives the kernel from it: EnBiD runs three times, on the positions, on the velocities and on both, and what
+  the particle is given is two sizes, one in position and one in velocity.
+- `Ananke` says in its docstring that `ngb` defaults to 64, and that it is also the number of neighbors that Galaxia is
+  given, which supports 8, 32, 64 and 128.
 
 ## [0.6.0] - 2026-08-10
 

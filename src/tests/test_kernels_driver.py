@@ -21,10 +21,14 @@ estimator that records what it is asked and gives kernels that tell which call m
 densities of the tests, and what it makes of them is checked against what a kernel is: the 6-dimensional volume that it makes,
 with the density, contains the mass of the particle.
 """
+import ast
 import contextlib
 import importlib
+import inspect
 import io
 import pathlib
+import re
+from types import SimpleNamespace
 
 import enbid_ananke
 import numpy as np
@@ -428,3 +432,35 @@ def test_the_documentation_of_enbid_is_printed():
 
 if __name__ == '__main__':
     pass
+
+
+# -- the README ----------------------------------------------------------------------------------------------
+
+def test_the_examples_of_the_kernels_in_the_readme_are_what_the_driver_accepts_and_makes():
+    root = pathlib.Path(__file__).resolve().parents[2]
+    section = (root / "README.md").read_text().split("### Kernels")[1].split("\n### ")[0]
+    code = re.search(r"```python\n(.*?)```", section, flags=re.S).group(1).replace("import ananke as an\n", "")
+    called = []
+    namespace = {"an": SimpleNamespace(Ananke=lambda *args, **keywords: called.append((args, keywords))),
+                 "particles": {}, "particles_without_kernels": {}, "sizes_in_position": np.full(12, 0.5),
+                 "sizes_in_velocity": np.full(12, 5.0), "survey_settings": {"sampling_factor": 1}}
+    exec(code, namespace)                                                            # (the examples, as a user would run them)
+    (_, own_kernels), (_, own_estimator) = called
+    assert own_kernels == {"sampling_factor": 1} and set(own_estimator) == {"k_params", "sampling_factor"}
+    # the kernels that the particles are given are an array of shape (N, 2): the two sizes of each particle, used as they are
+    given = namespace["particles"]["kernels"]
+    assert given.shape == (12, 2) and given.tolist() == [[0.5, 5.0]] * 12
+    driver, estimator = make_driver(make_ananke(kernels=given))
+    assert driver.kernels is given and estimator.calls == []
+    # the estimator of the example is what the driver calls, and it gives an array of shape (M, 2)
+    kernels = KernelsDriver(make_ananke(), **own_estimator["k_params"]).kernels
+    assert kernels.shape == (12, 2) and kernels.tolist() == [[0.1, 10.0]] * 12
+    # the README says that 64 neighbors are the default of the run, and that the run has the keyword k_factor
+    source = (root / "src" / "ananke" / "Ananke.py").read_text()
+    assert "ngb: int = 64" in source and "64 by default" in section
+    assert "k_factor : float" in source
+    # and the docstring of `ngb` says the same, and which numbers of neighbors Galaxia supports
+    entry = next(" ".join(node.body[0].value.value.split()) for node in ast.walk(ast.parse(source))
+                 if isinstance(node, ast.FunctionDef) and node.name == "__init__" and ast.get_docstring(node))
+    assert "ngb : int Number of neighbours to use in kernel density estimation. Default to 64." in entry
+    assert "neighbours that Galaxia is given, which supports 8, 32, 64 and 128." in entry

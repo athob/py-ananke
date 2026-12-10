@@ -473,6 +473,35 @@ def test_the_docstring_of_the_extinction_driver_is_filled_in_with_the_two_defaul
     assert filled.count(".. figure:: /_static/extinction_") == 4 and "{" not in filled
 
 
+def test_the_figures_of_the_kernels_and_of_the_age_windows_are_all_in_the_notes_of_the_kernels_driver():
+    shown = [path for where, section, path, options, caption in figures_of_the_docstrings()
+             if where.startswith("src/ananke/KernelsDriver.py") and section == "Notes"]
+    static = ROOT / "docs" / "source" / "_static"
+    figures = [path for family in ("age_windows_*.svg", "kernels_*.svg") for path in static.glob(family)]
+    assert sorted(shown) == sorted(f"/_static/{path.name}" for path in figures)
+
+
+def dollars(text):
+    """How many dollar signs of math are in a text: those of the formulas in the line (one pair for each) and of the displays
+    (``$$``, one pair for each too), and not those of the examples of code."""
+    prose = re.sub(r"```.*?```", "", text, flags=re.S)
+    displays = prose.count("$$")
+    return displays, prose.replace("$$", "").count("$")
+
+
+def test_the_formulas_of_the_readme_and_of_the_docstrings_are_closed():
+    # the documentation renders what is between two dollars as a formula: a dollar that is left alone turns the text between it
+    # and the next one into a formula, and the page shows it wrong
+    displays, inline = dollars(read("README.md"))
+    assert displays % 2 == 0 and inline % 2 == 0, "a formula of the README is not closed"
+    unclosed = []
+    for path, node in documentable_nodes():
+        displays, inline = dollars(ast.get_docstring(node, clean=False) or "")
+        if displays % 2 or inline % 2:
+            unclosed.append(f"{path.relative_to(ROOT)}:{node.lineno} {node.name}")
+    assert not unclosed, unclosed
+
+
 def test_the_docstrings_give_the_address_of_a_figure_only_as_the_target_of_the_figure():
     problems = [f"{path.relative_to(ROOT)}:{node.lineno} {node.name}: {line.strip()}"
                 for path, node in documentable_nodes()
@@ -942,10 +971,11 @@ def test_the_readme_explains_the_extinction_with_the_four_figures_that_the_docum
 FIGURES = sorted((ROOT / "docs" / "source" / "_static").glob("*.svg"))
 
 
-def test_the_figures_of_the_documentation_are_the_schematic_and_those_of_the_age_windows_and_of_the_extinction():
+def test_the_figures_of_the_documentation_are_the_schematic_and_those_of_the_age_windows_of_the_extinction_and_of_the_kernels():
     assert [path.name for path in FIGURES] == ["age_windows_edges.svg", "age_windows_nodes.svg", "age_windows_uneven.svg",
                                                "extinction_chain.svg", "extinction_particles.svg",
-                                               "extinction_sightlines.svg", "extinction_universal_law.svg", "pipeline.svg"]
+                                               "extinction_sightlines.svg", "extinction_universal_law.svg", "kernels_estimation.svg",
+                                               "pipeline.svg"]
 
 
 @pytest.mark.parametrize("figure", FIGURES, ids=lambda path: path.name)

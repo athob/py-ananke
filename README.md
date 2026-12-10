@@ -71,7 +71,7 @@ A simulated galaxy has no individual stars: each star particle stands for thousa
 
 *The four steps of a run, from the star particles and the survey settings to the catalog. [`py-EnBiD-ananke`](https://github.com/athob/py-EnBiD-ananke) and [`py-Galaxia-ananke`](https://github.com/athob/py-Galaxia-ananke) wrap the C++ programs of the first two steps; the last two are Python, in `py-ananke`.*
 
-1. **Kernels.** For each particle, [EnBiD](http://ascl.net/1109.012) estimates the phase-space density from its nearest neighbors (64 by default). That gives a kernel size, the scale over which the stars of the particle will be spread. You can also give your own estimator.
+1. **Kernels.** For each particle, [EnBiD](http://ascl.net/1109.012) estimates the density around it from its nearest neighbors (64 by default), in positions, in velocities and in phase space. That gives two kernel sizes, one in position and one in velocity, the scales over which the stars of the particle will be spread. You can also give your own estimator, or your own kernels.
 2. **Stars.** [Galaxia](http://ascl.net/1101.007) uses the kernels to place stars around each particle, draws their masses from an initial mass function, and reads their photometry from isochrones at the age and metallicity of the particle. It observes them from the position and velocity of the observer that you give, within the shell of distances you set, and keeps the stars that are inside your color-magnitude limits.
 3. **Extinction.** From the hydrogen column density between the observer and each particle, which you provide or which a dust map of the Milky Way gives ([Marshall et al. 2006](https://scixplorer.org/abs/2006A&A...453..635M)), `py-ananke` works out a reddening and an extinction in every band.
 4. **Errors.** An instrument error model draws errors on the astrometry and the photometry of each star, and records their standard errors. A default model exists for Gaia DR2, and you can supply your own for any other survey.
@@ -81,6 +81,42 @@ What comes out is a table with a row per star: its astrometry, its intrinsic and
 The two C++ programs, EnBiD and a modified version of Galaxia called [Galaxia-ananke](https://github.com/athob/Galaxia-ananke), come wrapped in two packages of their own, [`py-EnBiD-ananke`](https://github.com/athob/py-EnBiD-ananke) and [`py-Galaxia-ananke`](https://github.com/athob/py-Galaxia-ananke), which are git submodules of this repository. That keeps the C++ out of `py-ananke`, which is pure Python and takes care of the inputs and the outputs.
 
 Galaxia-ananke includes isochrones for several photometric systems, made with the [CMD web interface](http://stev.oapd.inaf.it/cgi-bin/cmd) (the Padova isochrones): HST, Gaia, Euclid, Rubin, JWST and Roman, among others.
+
+### Kernels
+
+A kernel is made of two sizes: $k_x$, in kpc, in the space of the positions, and $k_v$, in km/s, in the space of the velocities. They are the scales over which [Galaxia](http://ascl.net/1101.007) spreads the stars of the particle, so they set where the stars are. By default [EnBiD](http://ascl.net/1109.012) makes them in three runs, with the present-day masses $m$ of the particles (not their initial masses) and, for each particle, its `ngb` nearest neighbors (64 by default). The first run, on the positions, gives the density $\rho_x$ in the space of the positions, and the second, on the velocities, the density $\rho_v$ in the space of the velocities: each gives the radius of the ball that holds the mass $m$ of the particle at that density, $r_x$ in kpc and $r_v$ in km/s. The third run, on the positions and the velocities together, gives the density $\rho_{xv}$ in phase space, and settles the size of the kernel: the two radii are multiplied by one same factor $f$, which is the one that makes the kernel hold the mass of the particle at that density.
+
+$$
+\frac{4}{3}\pi r_x^3 = \frac{m}{\rho_x}, \qquad
+\frac{4}{3}\pi r_v^3 = \frac{m}{\rho_v}, \qquad
+k_x = f\,r_x, \qquad
+k_v = f\,r_v, \qquad
+\frac{\pi^3}{6}\,k_x^3 k_v^3 = \frac{m}{\rho_{xv}}
+$$
+
+The last equation is what fixes $f$. Its left side is the volume of the kernel, that of the ellipsoid with $k_x$ for its three semi-axes of position and $k_v$ for its three of velocity, in $\text{kpc}^3\,(\text{km/s})^3$, as the density in phase space $\rho_{xv}$ is a mass per such volume.
+
+![How the kernel of a particle is made: the density of its positions and the density of its velocities give two balls, and the density of both rescales them into the kernel](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/kernels_estimation.svg)
+
+*How the kernel of a particle is made, with the numbers of a toy particle: the density of the positions gives a ball of radius $r_x$, that of the velocities a ball of radius $r_v$, and the density of both together, in phase space, scales the two radii by one factor into the sizes $k_x$ and $k_v$ of the kernel. EnBiD is not run to draw it: the figure gives the estimator of the package the densities of the toy particle.*
+
+The kernels are made when they are first needed, which is when the survey runs, and not when the `Ananke` object is made. EnBiD runs once for each structure of `k_params` and for the field, and once for each window of their age windows (see below), so that more groups take more time. `ngb` and the keys of `k_params` that EnBiD takes, which `Ananke.display_EnBiD_docs()` lists, change what it estimates, and the keyword `k_factor` of `run` multiplies every kernel by one same number, 1 by default. To bring your own kernels, put them in the `particles`, which skips the estimation altogether, or give your own estimator, which takes the place of EnBiD:
+
+```python
+import numpy as np
+import ananke as an
+
+# your own kernels: for each particle, a size in kpc and a size in km/s
+particles['kernels'] = np.column_stack([sizes_in_position, sizes_in_velocity])
+ananke = an.Ananke(particles, 'my_galaxy', **survey_settings)  # the other settings of the run
+
+# or your own estimator, which is called with the positions (M, 3), the velocities (M, 3) and the masses (M,) of the
+# particles of each group, and the ngb of the run, and gives an array of shape (M, 2) with the same two sizes
+def kernels_estimator(positions, velocities, masses, ngb, **kwargs):
+    return np.tile([0.1, 10.0], (len(masses), 1))  # 0.1 kpc and 10 km/s for every particle
+
+ananke = an.Ananke(particles_without_kernels, 'my_galaxy', k_params={'kernels_estimator': kernels_estimator}, **survey_settings)
+```
 
 ### Age windows
 

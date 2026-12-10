@@ -229,9 +229,30 @@ class KernelsDriver:
 
             Notes
             -----
-            The figures show the windows that an 'age_window' makes from its bins, and what some of its keys do. In each, a
-            solid line is the weight of a window, which sums to 1 with the weights of the other windows at every age, and a
-            dashed line is its profile before the weights of an age are made to sum to 1.
+            The kernel of a particle is made of two sizes, $k_x$ in position and $k_v$ in velocity, in the units of the
+            positions and of the velocities of the particles. Where the particles of the Ananke object have a key 'kernels',
+            an array of shape (N, 2), those are the kernels and no estimator runs. Otherwise the estimator runs when the
+            kernels are first needed, which is when the survey is made, and not when this object is. The default estimator
+            runs EnBiD three times, on the positions, on the velocities and on both, with the present-day masses $m$ of the
+            particles (not their initial masses). The first two give $r_x$ and $r_v$, the radii of the balls that hold the
+            mass $m$ of the particle at the density of its positions and at that of its velocities. The third gives the
+            density in phase space $ρ_{xv}$, and the two radii are multiplied by one same factor $f$, so that the volume of
+            the kernel, $π^3 k_x^3 k_v^3 / 6$ (that of the ellipsoid with $k_x$ for its three semi-axes of position and $k_v$
+            for its three of velocity), holds the mass of the particle at that density: $π^3 k_x^3 k_v^3 / 6 = m / ρ_{xv}$.
+
+            .. figure:: /_static/kernels_estimation.svg
+               :alt: How the kernel of a particle is made from three densities, with the numbers of a toy particle
+               :target: https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/kernels_estimation.svg
+               :width: 100%
+               :class: dark-light
+
+               How the kernel of a particle is made, with the numbers of a toy particle: the density of the positions
+               gives a ball of radius $r_x$, that of the velocities a ball of radius $r_v$, and the density of both
+               scales the two radii by one factor into the sizes $k_x$ and $k_v$ of the kernel.
+
+            The figures below show the windows that an 'age_window' makes from its bins, and what some of its keys do. In
+            each, a solid line is the weight of a window, which sums to 1 with the weights of the other windows at every age,
+            and a dashed line is its profile before the weights of an age are made to sum to 1.
 
             With 'edges' the bins lie between consecutive edges, and the node of a bin, where its window peaks, is at its
             middle. 'kind' gives the shape of the windows. Whatever the kind, the edges are where two windows hand over to
