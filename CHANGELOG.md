@@ -524,6 +524,10 @@ here only as far as they reach py-ananke, under the version that pins them.
   there were none to fill or to read. A function that has no docstring is now left as it is, and what
   is taken from the docstring of Galaxia is nothing where there is none. A dependency can still fail
   there: `pyvo`, which `astroquery` imports, does.
+- When git cannot initialise the submodules of sources that are a git repository, the installation
+  stops with an error about git (the command, the directory and its exit status, with what git says
+  above) and no longer with an error about a source file of a submodule that is not there. The
+  submodules are cloned only when the sources are not a git repository.
 
 ## [0.6.0] - 2026-08-10
 

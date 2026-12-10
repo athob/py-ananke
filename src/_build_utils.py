@@ -247,10 +247,10 @@ def check_submodules(root_dir: Union[str, pathlib.Path]) -> Tuple[ModuleType, Mo
     """
     Make sure that the sources of the submodules, py-EnBiD-ananke and py-Galaxia-ananke, are there, and read their metadata.
 
-    The submodules are initialized and updated with git. If that fails with the status 128 (as it does outside of a git
-    repository, as in an unpacked sdist), they are cloned instead, at the commits that this version of the package pins. The
-    source of each one is then imported from its file, as the modules ``EnBiD_src`` and ``Galaxia_src``, and so is its
-    metadata.
+    The submodules are initialized and updated with git. Where the sources are not a git repository, which git says with
+    the status 128 (as in an unpacked sdist), they are cloned instead, at the commits that this version of the package
+    pins (see ``clone_and_checkout_submodules``). The source of each one is then imported from its file, as the modules
+    ``EnBiD_src`` and ``Galaxia_src``, and so is its metadata.
 
     When ``setup.py`` is run with ``egg_info`` and a last argument that names pip, as pip does, the wheels that pip has
     cached for the submodules (``*_ananke``) are removed once the submodules are read, so that pip builds them again.
@@ -268,7 +268,7 @@ def check_submodules(root_dir: Union[str, pathlib.Path]) -> Tuple[ModuleType, Mo
     Raises
     ------
     OSError
-        If git is not installed.
+        If git is not installed, or fails in another way.
     """
     root_dir = pathlib.Path(root_dir)
     # if not pathlib.os.listdir(PYENBID) or not pathlib.os.listdir(PYGALAXIA):
@@ -277,10 +277,15 @@ def check_submodules(root_dir: Union[str, pathlib.Path]) -> Tuple[ModuleType, Mo
         _temp = subprocess.call(['git', 'submodule', 'update', '--init', '--recursive'], cwd=root_dir)
     except FileNotFoundError:
         raise OSError("Your system does not have git installed. Please install git before proceeding")
-    if _temp == 128:
+    # 128 is what git says of sources that are not a git repository, as when an sdist is unpacked, but also of other fatal
+    # errors: only the first are cloned
+    if _temp == 128 and not (root_dir / '.git').exists():
         say("\n\tFailed to git submodule init submodules, attempting to clone...")
         clone_and_checkout_submodules(root_dir, [PYENBID, PYGALAXIA])
         say("\n\tClone was successful")
+    elif _temp:
+        raise OSError(f"git submodule update --init --recursive failed in {root_dir} (exit status {_temp}), "
+                      "see what git says above")
         # raise OSError(f"The repository from which you are attempting to install this package is not a git repository.\nPlease follow the online instructions for proper installation ({__url__}/#installation).")
     #
     EnBiD_src_root = root_dir / PYENBID / SRC_DIR

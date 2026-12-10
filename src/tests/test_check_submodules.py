@@ -197,14 +197,28 @@ def test_submodules_that_are_already_there_are_left_as_they_are(world, allow_loc
         assert git('rev-parse', 'HEAD', cwd=root / name) == world.first[name]
 
 
-@pytest.mark.xfail(raises=AssertionError, reason="when git cannot initialise the submodules, for any reason but that the "
-                   "directory is not a repository, nothing is said about git: the error is about the source file of a "
-                   "submodule, which is not there")
 def test_a_submodule_that_git_cannot_initialise_is_an_error_about_git(world):
     # here git refuses the repository on the same machine, as it would one that cannot be reached
     root = world.sources()
-    with pytest.raises(OSError, match='git submodule'):
+    with pytest.raises(OSError, match=r'git submodule update --init --recursive failed in .* \(exit status [1-9]'):
         build.check_submodules(root)
+
+
+def test_a_git_repository_that_git_cannot_read_is_an_error_about_git_and_is_not_cloned_over(world):
+    root = world.sources('broken', git_repository=False)
+    (root / '.git').mkdir()                                  # it is there, and git does not take it for a repository
+    with mock.patch.object(build, 'clone_and_checkout_submodules') as clone:
+        with pytest.raises(OSError, match='git submodule update --init --recursive failed.*exit status 128'):
+            build.check_submodules(root)
+    clone.assert_not_called()
+
+
+def test_only_the_status_128_of_git_leads_to_a_clone_of_sources_that_are_not_a_git_repository(world):
+    root = world.sources('sdist', git_repository=False)
+    with fake_commands({'git': ('fatal: something else', 1)}), mock.patch.object(build, 'clone_and_checkout_submodules') as clone:
+        with pytest.raises(OSError, match=r'git submodule update --init --recursive failed in .* \(exit status 1\)'):
+            build.check_submodules(root)
+    clone.assert_not_called()
 
 
 def test_git_that_is_not_installed_is_an_error_that_says_so(world):
