@@ -29,6 +29,22 @@ def _temp(df: Any) -> Dict[str, NDArray]:
     """
     Default error model function for the Gaia DR2 photometric system.
 
+    Parameters
+    ----------
+    df : pandas.DataFrame or vaex.DataFrame
+        The stars, with their magnitudes ``gaia__dr2_g`` and ``gaia__dr2_grp`` and their effective temperature ``teff``.
+
+    Returns
+    -------
+    errors : dict
+        The standard deviations of the magnitudes ``gaia__dr2_g``, ``gaia__dr2_gbp`` and ``gaia__dr2_grp`` (in magnitudes), of
+        the parallax ``pi`` (in mas), of the position ``ra`` and ``dec`` (in degrees), of the proper motions ``mura`` and
+        ``mudec`` (in mas/yr) and of the radial velocity ``vr`` (in km/s), with one for each star, by the name of the
+        property. The model covers the stars with 3 < G < 21 for the magnitudes and the astrometry, and those whose magnitude
+        G_RVS (which the model derives from G and G_RP) is below 14 and whose effective temperature is from 3550 to 6900 K
+        for the radial velocity, to which a systematic floor of 0.11 km/s is added in quadrature. The values for the other
+        stars are nan.
+
     Notes
     -----
     Approximate error model is based on the Gaia DR2 release paper

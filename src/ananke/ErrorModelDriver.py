@@ -67,17 +67,36 @@ class ErrorModelDriver:
                 galaxia_catalogue_mag_and_astrometrics of the Ananke object).
                 By default, the class will query the chosen photometric system
                 to check if it has a default model to use. If it doesn't find one
-                it will simply fill errors with nan values. A dictionary of the
-                standard deviations per property (numbers, or arrays with one for
-                each star) can be given instead, as well as a list of functions
-                and dictionaries, whose results are merged, the last one for a
-                property being used.
+                it will fill the standard deviations with zeros, with a warning.
+                A dictionary of the standard deviations per property (numbers, or
+                arrays with one for each star) can be given instead, as well as a
+                list of functions and dictionaries, whose results are merged, the
+                last one for a property being used.
+
+            ignore : bool
+                Optional, if True the post-processing pipeline that follows a run
+                does not apply the error model. Default to False.
         """
         self.__ananke: Ananke = ananke
         self.__parameters: Dict[str, Any] = kwargs
         self._test_error_model()
     
     def __getattr__(self, item: str) -> Any:
+        """
+        Give the attribute of the Ananke object that the driver serves, if its name starts with ``particle`` and the Ananke
+        object has it (so that the driver reads the particles as the Ananke object has them), and else the attribute of the
+        driver, which raises an ``AttributeError`` if it has none.
+
+        Parameters
+        ----------
+        item : str
+            The name of the attribute, which the driver does not have by itself.
+
+        Returns
+        -------
+        value : Any
+            The value of the attribute.
+        """
         if (item in self.ananke.__dir__() and item.startswith('particle')):
             return getattr(self.ananke, item)
         else:
@@ -85,20 +104,50 @@ class ErrorModelDriver:
 
     @property
     def ananke(self) -> Ananke:
+        """The Ananke object that this driver serves."""
         return self.__ananke
 
     @property
     def galaxia_output(self) -> Galaxia.Output:
+        """The output of Galaxia of the Ananke object, whose catalogue the errors are applied to."""
         return self.ananke._galaxia_output
 
     @staticmethod
     def _expand_and_apply_error_model(df: utils.PDOrVaexDF, error_model: Any) -> Dict[str, Union[float, NDArray]]:
+        """
+        Give the standard deviation of the error of each property that the error model covers.
+
+        Parameters
+        ----------
+        df : pandas.DataFrame or vaex.DataFrame
+            The stars, which the functions of the error model read.
+        error_model : callable or dict or list
+            What gives the standard deviations, by the name of the property: a function of ``df``, or a dictionary of numbers
+            or arrays with one value per star, or a list of them, whose results are merged, the last one for a property being
+            used.
+
+        Returns
+        -------
+        sigmas : dict
+            The standard deviation of each property, a number or one value per star, by the name of the property.
+        """
         # (a dictionary, that can be iterated, is one model, as a function is, and not a list of them)
         if not isinstance(error_model, Iterable) or isinstance(error_model, Mapping):
             error_model = [error_model]
         return {key: error for error_dict in [(err_model(df) if callable(err_model) else err_model) for err_model in error_model] for key,error in error_dict.items()}  # TODO adapt to dataframe type of output?
 
     def _test_error_model(self) -> None:
+        """
+        Check that the error model can be applied, and covers only the magnitudes and the astrometric properties of the
+        catalogue of Galaxia, on a catalogue with a single star whose values are all nan.
+
+        Raises
+        ------
+        KeyError
+            If a function of the error model reads a column that the catalogue does not have.
+        ValueError
+            If the error model does not give exactly the properties that are asked of it.
+        """
         dummy_df = utils.RecordingDataFrame([], columns = self.ananke.galaxia_catalogue_keys + self._extra_output_keys)  # TODO make use of dummy_df.record_of_all_used_keys
         dummy_df.loc[0] = np.nan
         try:
@@ -109,10 +158,12 @@ class ErrorModelDriver:
     
     @property
     def _sigma_keys(self) -> Set[str]:
+        """The names of the columns of the standard deviation of each magnitude: its name followed by ``_Sig``."""
         return set(map(self._sigma_template, self.ananke.galaxia_catalogue_mag_names))
 
     @property
     def _error_keys(self) -> Set[str]:
+        """The names of the columns of the error drawn for each magnitude: its name followed by ``_Err``."""
         return set(map(self._error_template, self.ananke.galaxia_catalogue_mag_names))
 
     @classmethod
@@ -122,6 +173,30 @@ class ErrorModelDriver:
                                                    Dict[str, float]]], _dmod: str,
                            _intrinsic_mag_template: Callable[[str],str],
                            _extinction_template: Callable[[str],str]) -> None:
+        """
+        Apply the error model to a partition of the catalogue, in place: for each property that the model covers, add the
+        column of its standard deviation (``_Sig``), the column of an error drawn from a gaussian of that standard deviation
+        (``_Err``), and, for a property that is not a magnitude, a copy of its values without the error (``_Clean``), and add
+        the drawn error to the property.
+
+        A column that the partition already has is not made again, and neither is the error added to a property that already
+        has it, as when a run that stopped is run again.
+
+        Parameters
+        ----------
+        df : pandas.DataFrame or vaex.DataFrame
+            The partition of the catalogue.
+        error_keys : set of str
+            The names of the columns of the drawn errors of the magnitudes. Nothing is done if the partition has them all.
+        error_model : list of callable or dict
+            What gives the standard deviations (see ``_expand_and_apply_error_model``).
+        _dmod : str
+            The name of the column of the distance modulus.
+        _intrinsic_mag_template : callable
+            What gives the name of the column of the intrinsic magnitude of a band from the name of its magnitude.
+        _extinction_template : callable
+            What gives the name of the column of the extinction of a band from the name of its magnitude.
+        """
         if error_keys.difference(df.columns):
             for prop_name, error in cls._expand_and_apply_error_model(df, error_model).items():
                 # pre-generate the keys to use for the standard error and its actual gaussian drawn error of property prop_name
@@ -163,6 +238,11 @@ class ErrorModelDriver:
 
     @property
     def errors(self) -> Any:  # TODO figure out output typing
+        """
+        The error drawn for each magnitude, as the columns of the output of Galaxia. Reading it applies the error model to
+        the catalogue, in parallel, adds the errors to the properties, and has the output convert its coordinates from ICRS to
+        galactic.
+        """
         galaxia_output = self.galaxia_output
         error_keys = self._error_keys
         galaxia_output.apply_post_process_pipeline_and_flush(self.__pp_pipeline, error_keys, self.error_model,
@@ -175,24 +255,46 @@ class ErrorModelDriver:
 
     @property
     def _error_prop_names(self) -> Set[str]:
+        """The names of the properties that the error model covers, found by applying it to a catalogue of a single star."""
         dummy_df = utils.RecordingDataFrame([], columns = self.ananke.galaxia_catalogue_keys + self._extra_output_keys)  # TODO make use of dummy_df.record_of_all_used_keys
         dummy_df.loc[0] = np.nan
         return set(self._expand_and_apply_error_model(dummy_df, self.error_model).keys())
 
     @property
     def parameters(self) -> Dict[str, Any]:
+        """The keywords that the driver was given."""
         return self.__parameters
     
     @property
     def ignore(self) -> bool:
+        """Whether the post-processing pipeline of a run leaves out the error model."""
         return self.parameters.get('ignore', False)
     
     @property
     def error_model(self) -> List[Union[Callable[[utils.PDOrVaexDF], Dict[str, NDArray]], Dict[str, float]]]:  # TODO design
+        """
+        What gives the standard deviations of the properties: the ones that the driver was given, or else, for each
+        photometric system, its default model, or errors of zero with a warning if it has none.
+        """
         return self.parameters.get('error_model', [getattr(psys, 'default_error_model', self.__missing_default_error_model_for_photosystem(psys)) for psys in self.ananke.galaxia_photosystems])
     
     @staticmethod
     def __missing_default_error_model_for_photosystem(photosystem: PhotoSystem) -> Callable[[utils.PDOrVaexDF], Dict[str, NDArray]]:
+        """
+        Make the error model for a photometric system that has no default one: it warns, and gives a standard deviation of
+        zero for each magnitude of the system.
+
+        Parameters
+        ----------
+        photosystem : galaxia_ananke.photometry.PhotoSystem.PhotoSystem
+            The photometric system.
+
+        Returns
+        -------
+        function : callable
+            The function, which gives the zeros by the name of the magnitude, with one for each star of the dataframe that it
+            is given.
+        """
         def __return_zero_error_and_warn(df: utils.PDOrVaexDF) -> Dict[str, NDArray]:
             warn(f"Method default_error_model isn't defined for photometric system {photosystem.key}", UserWarning, stacklevel=2)
             return {mag: np.zeros(df.shape[0]) for mag in photosystem.to_export_keys}
