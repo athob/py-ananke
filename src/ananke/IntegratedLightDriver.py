@@ -47,6 +47,37 @@ __all__ = ['IntegratedLightDriver']
 
 
 def make_truncated_kroupa_imf(m_min: float = 0.01, m_max: float = 120) -> Tuple[Callable[[ArrayLike], NDArray], float, float, float]:
+    """
+    Make a Kroupa initial mass function, truncated to a range of masses and normalized over it.
+
+    The function of the number of stars per unit mass is a broken power law, continuous at its breaks: it goes as the mass to
+    the power -0.3 below 0.08 solar masses, -1.3 between 0.08 and 0.5, and -2.3 above 0.5. It is 0 outside of the range of
+    masses, and its integral over that range is 1.
+
+    Parameters
+    ----------
+    m_min : float
+        Lower bound of the range of masses, in solar masses, below 0.08. Default to 0.01.
+    m_max : float
+        Upper bound of the range of masses, in solar masses, above 0.5. Default to 120.
+
+    Returns
+    -------
+    imf : callable
+        The normalized function. It takes a mass or an array of masses, in solar masses, and gives a number or an array of the
+        function at them.
+    average_mass : float
+        The average mass of a star over the range, in solar masses.
+    m_min : float
+        Lower bound of the range, as given.
+    m_max : float
+        Upper bound of the range, as given.
+
+    Raises
+    ------
+    ValueError
+        If ``m_min`` is not below 0.08 or ``m_max`` is not above 0.5.
+    """
     # Check given mass range
     if m_min >= 0.08 or m_max <= 0.5:
         raise ValueError("Mass range should have a lower bound below 0.08, and a upper bound above 0.5")
@@ -124,42 +155,64 @@ class IntegratedLightDriver:
 
     @classproperty
     def _default_imf(cls) -> Callable[[ArrayLike], NDArray]:
+        """
+        The default initial mass function: the Kroupa one, truncated between 0.01 and 120 solar masses and normalized over
+        that range.
+        """
         return cls._default_imf_utils[0]
 
     @classproperty
     def _default_imf_average(cls) -> float:
+        """The average mass of a star of the default initial mass function, in solar masses."""
         return cls._default_imf_utils[1]
 
     @classproperty
     def _default_imf_m_min(cls) -> float:
+        """The lower bound of the range of masses of the default initial mass function, in solar masses."""
         return cls._default_imf_utils[2]
 
     @classproperty
     def _default_imf_m_max(cls) -> float:
+        """The upper bound of the range of masses of the default initial mass function, in solar masses."""
         return cls._default_imf_utils[3]
 
     @property
     def ananke(self) -> Ananke:
+        """The Ananke object that utilizes this IntegratedLightDriver object."""
         return self.__ananke
 
     @property
     def galaxia_output(self) -> Galaxia.Output:
+        """The output of Galaxia that the Ananke object made by running."""
         return self.ananke._galaxia_output
 
     @property
     def parameters(self) -> Dict[str, Any]:
+        """The additional keyword arguments that the driver was given."""
         return self.__parameters
 
     @cached_property
     def particle_mass_factors(self) -> NDArray:
+        """
+        The number of stars that each particle stands for with the default initial mass function: its current mass over the
+        average mass of a star.
+        """
         return self.ananke.particle_masses / self._default_imf_average  # TODO remember to replace with particles initial mass 
 
     @cached_property
     def particle_total_star_numbers(self) -> NDArray:
+        """
+        The number of stars that the survey is expected to draw for each particle, as an array of integers: its mass
+        factor times the sampling factor of the survey, rounded.
+        """
         return np.round(self.galaxia_output.survey.sampling_factor*self.particle_mass_factors).astype(int)
 
     @cached_property
     def particle_nearest_isochrone_tracks(self) -> List[List[table.QTable]]:
+        """
+        For each photometric system, the isochrone track that is nearest to the age and metallicity of each particle, as a
+        list of tables.
+        """
         return [
             photo_sys.get_nearest_isochrone_track_for_age_and_metallicity(self.ananke.particle_ages,
                                                                           self.ananke.particle_metallicities)
@@ -168,11 +221,21 @@ class IntegratedLightDriver:
 
     @cached_property
     def particle_nearest_isochrone_mass_ranges(self) -> List[List[Tuple[float,float]]]:
+        """
+        For each photometric system, the range of initial masses of the isochrone track of each particle, from its first to
+        its last point, in solar masses, as a list of pairs.
+        """
         isochrone_tracks: List[List[table.QTable]] = self.particle_nearest_isochrone_tracks
         return [[tuple(qtable[self._mini][[0,-1]].value) for qtable in qtables ] for qtables in isochrone_tracks]
 
     @cached_property
     def particle_output_mass_ranges(self) -> List[Tuple[float,float]]:
+        """
+        For each particle, the range of initial masses, in solar masses, of the stars of its isochrone track that are bright
+        enough for the magnitude limits of the survey, as seen from the nearest distance at which the particle can be
+        observed, with a margin of 0.6 magnitude. Experimental: where the track is bright enough up to its last point, the
+        upper bound of the range is not a mass.
+        """
         magnitude_name = self.galaxia_output.parameter_magnitude_name
         magnitude_highs = 0.6+np.minimum(
             self.galaxia_output.parameter_abs_mag_hi,
@@ -186,6 +249,11 @@ class IntegratedLightDriver:
 
     @cached_property
     def particle_dimensionless_flux_interpolators_of_nearest_isochrone_tracks(self) -> pd.DataFrame:  # TODO could typing hint to DataFrame[interpolate.interp1d] ? pandera?
+        """
+        For each particle (row) and each filter of the photometric systems (column), the function that interpolates the
+        dimensionless flux of the star along the isochrone track of the particle, by initial mass in solar masses, as a data
+        frame of interpolators.
+        """
         isochrone_tracks: List[List[table.QTable]] = self.particle_nearest_isochrone_tracks
         unique_tracks_index_and_inverse: List[Tuple[NDArray,NDArray]] = [
             np.unique(list(map(id, qtables)), return_inverse=True, return_index=True)[1:]
@@ -223,6 +291,11 @@ class IntegratedLightDriver:
 
     @cached_property
     def particle_residual_distribution_functions(self) -> List[Callable[[ArrayLike], NDArray]]:
+        """
+        For each particle, the function of the initial mass that gives the part of its initial mass function that the survey
+        did not draw: the function minus the estimate of the distribution of the stars that were drawn for it, over its
+        number of stars, and not below 0. It is the function itself for a particle that no star was drawn for.
+        """
         actual_magnames: List[str] = list(self.ananke.galaxia_catalogue_mag_names)
         sub_vaex: vaex.DataFrame = self.galaxia_output[~self.galaxia_output['|'.join(map(lambda c: f"({c}!={c})", actual_magnames))]][[self.galaxia_output._parentid, self.galaxia_output._minit]]
         sub_vaex_groupby_parentid: vaex.GroupBy = sub_vaex.groupby(self.galaxia_output._parentid)
@@ -247,6 +320,10 @@ class IntegratedLightDriver:
 
     @cached_property
     def particle_residual_photometry(self) -> table.QTable:
+        """
+        For each particle and each filter, the flux of the stars that the survey did not draw (see
+        particle_residual_distribution_functions), as a table with the unit of the zeropoints of the photometric systems.
+        """
         dimensionless_flux_interpolators: pd.DataFrame = self.particle_dimensionless_flux_interpolators_of_nearest_isochrone_tracks
         residual_imfs: List[Callable[[ArrayLike], NDArray]] = self.particle_residual_distribution_functions
         particle_mass_factor: NDArray = self.particle_mass_factors
@@ -263,6 +340,10 @@ class IntegratedLightDriver:
 
     @cached_property
     def particle_integrated_photometry(self) -> table.QTable:
+        """
+        For each particle and each filter, the flux of all the stars of its initial mass function, drawn or not, as a table
+        with the unit of the zeropoints of the photometric systems.
+        """
         isochrone_tracks: List[List[table.QTable]] = self.particle_nearest_isochrone_tracks
         unique_tracks_index_and_inverse: List[Tuple[NDArray,NDArray]] = [
             np.unique(list(map(id, qtables)), return_inverse=True, return_index=True)[1:]
@@ -310,6 +391,23 @@ class IntegratedLightDriver:
     @classmethod
     def integrate_qtable(cls, qtable: table.QTable, photo_sys: PhotoSystem,
                               imf: Callable[[ArrayLike], NDArray]) -> table.QTable:
+        """
+        Integrate the flux of an isochrone track over an initial mass function, for each filter of a photometric system.
+
+        Parameters
+        ----------
+        qtable : astropy.table.QTable
+            The isochrone track.
+        photo_sys : PhotoSystem
+            The photometric system, which gives the filters and their zeropoints.
+        imf : callable
+            The function of the initial mass, in solar masses, that weighs the flux of the stars of the track.
+
+        Returns
+        -------
+        integrated_photometry : astropy.table.QTable
+            A table of one row, with a column for each filter, of the integrated flux in the unit of the zeropoints.
+        """
         flux_interpolators = cls.make_dimensionless_flux_interpolators_from_qtable(qtable, photo_sys)
         return table.QTable({mag_name: zeropoint*[cls.integrate_flux_interpolator(flux_interpolator, imf)]
                              for (mag_name,flux_interpolator),zeropoint in zip(flux_interpolators.items(), photo_sys.zeropoints)})
@@ -318,6 +416,22 @@ class IntegratedLightDriver:
     def make_dimensionless_flux_interpolators_from_qtable(
         cls, qtable: table.QTable, photo_sys: PhotoSystem
         ) -> Dict[str,interpolate.interp1d]:
+        """
+        Make, for each filter of a photometric system, the function that interpolates the flux along an isochrone track.
+
+        Parameters
+        ----------
+        qtable : astropy.table.QTable
+            The isochrone track.
+        photo_sys : PhotoSystem
+            The photometric system, which gives the filters.
+
+        Returns
+        -------
+        flux_interpolators : dict
+            The interpolators of the dimensionless flux (the physical value of the magnitude) by initial mass in solar masses,
+            under the keys that the filters are exported with.
+        """
         return {photo_sys.mag_names_to_export_keys_mapping[mag_name]: 
                 interpolate.interp1d(qtable[cls._mini].to(units.Msun).value,
                                      magnitude.physical[np.newaxis])
@@ -326,6 +440,21 @@ class IntegratedLightDriver:
     @staticmethod
     def integrate_flux_interpolator(flux_interpolator: interpolate.interp1d,
                                     imf: Callable[[ArrayLike], NDArray]) -> float:
+        """
+        Integrate the flux of a track over an initial mass function, between the first and the last mass of the track.
+
+        Parameters
+        ----------
+        flux_interpolator : scipy.interpolate.interp1d
+            The flux by initial mass, as made by ``make_dimensionless_flux_interpolators_from_qtable``.
+        imf : callable
+            The function of the initial mass that weighs the flux.
+
+        Returns
+        -------
+        flux : float
+            The integral of the product of ``imf`` and the flux, in the units of the interpolator.
+        """
         return integrate.quad(lambda m: np.squeeze(imf(m)*flux_interpolator(m)),
                               flux_interpolator.x[0],
                               flux_interpolator.x[-1])[0]
@@ -334,6 +463,33 @@ class IntegratedLightDriver:
     def estimate_number_distribution_function(masses: NDArray, mass_range: Tuple[float, float],
                                               number_imf: Callable[[ArrayLike], NDArray],
                                               imf_range: Tuple[float, float], n_windows: int = 20) -> interpolate.interp1d:
+        """
+        Estimate the distribution in mass of a number of stars of which only the masses of some are known.
+
+        The distribution is first a step function, with a step for each of ``n_windows`` windows that hold as many of the
+        masses. It is then lowered where it would go above ``number_imf`` at the center of its step, with what it loses given
+        to the next step. It is finally made piecewise linear, with the same integral, and extended to the range of the
+        initial mass function by zeros.
+
+        Parameters
+        ----------
+        masses : ndarray
+            The masses of the stars that are known, in solar masses.
+        mass_range : tuple of float
+            The range of masses that the stars could be drawn from; it is widened where it does not hold all the masses.
+        number_imf : callable
+            The number of stars of the whole population by unit mass: the bound that the estimate is kept under.
+        imf_range : tuple of float
+            The range of masses of the initial mass function, that the estimate is extended to with zeros.
+        n_windows : int
+            Number of windows that hold as many masses. It should be even: with an odd number the windows do not cover all the
+            masses, and the estimate holds fewer stars than it is given. Default to 20.
+
+        Returns
+        -------
+        distribution : scipy.interpolate.interp1d
+            The distribution by mass, in the unit of ``number_imf``.
+        """
         # clean up mass range
         mass_range_arr = np.sort(mass_range)
         masses = np.sort(masses)
