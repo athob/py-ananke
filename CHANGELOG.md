@@ -203,6 +203,8 @@ here only as far as they reach py-ananke, under the version that pins them.
 - Every function of the package and of the tools that build it has type hints, and a test checks it.
 - The package ships a `py.typed` marker ([PEP 561](https://peps.python.org/pep-0561/)), and the `Typing :: Typed` classifier
   says so: the type checkers of the people who use it read its type hints. A test checks that setuptools ships it.
+- Docstrings, in numpy style, for everything in the package and in the tools that build it, and tests that every function,
+  class and method has one, with its parameters and its result documented.
 - A floor for the coverage of the tests, of 98% by lines and branches (`fail_under` in
   `pyproject.toml`), which the report of CI on Python 3.12 enforces: when the coverage rises
   it is raised, and a change that lowers it needs a test, not a lower floor.
@@ -538,6 +540,13 @@ here only as far as they reach py-ananke, under the version that pins them.
 - A GitHub that cannot be asked for the commit of a submodule to clone (no network, a proxy, a
   certificate, a timeout, a refusal, an answer that is not GitHub's) is now an error of the build
   that says what GitHub answered or what to check, and no longer a bare error of `urllib`.
+- Statements of the docstrings that the code did not bear out, or that said TODO, are corrected. `Ananke` says that
+  `caching` defaults to False, where it said True; that `append_hash` is whether the names of the files of the input end
+  with the first 7 characters of the hash of the data, which they do whether or not caching is active, and not only when it
+  is, and that it defaults to True (in the constructor and in `run`, with the words of py-Galaxia-ananke). `KernelsDriver`
+  says how its `kernels_estimator` is called and what it gives, where it said TODO. `ErrorModelDriver` says that a
+  photometric system that has no default error model gets standard deviations of zero, with a warning, where it said
+  not-a-number, and documents its `ignore` keyword.
 
 ## [0.6.0] - 2026-08-10
 
