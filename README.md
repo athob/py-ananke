@@ -61,7 +61,7 @@ The [troubleshooting notes of `py-Galaxia-ananke`](https://github.com/athob/py-G
 
 ### Usage
 
-The [example notebook](jupyter/example_notebook.ipynb) walks through a complete run on a dummy set of random particles. Opening it needs Jupyter, which `py-ananke` does not install, because the package itself does not use it: follow the [Project Jupyter instructions](https://jupyter.org/install) to install JupyterLab or Jupyter Notebook. The [documentation](https://py-ananke.readthedocs.io) has the reference of the API.
+The [example notebook](https://github.com/athob/py-ananke/blob/main/jupyter/example_notebook.ipynb) walks through a complete run on a dummy set of random particles. Opening it needs Jupyter, which `py-ananke` does not install, because the package itself does not use it: follow the [Project Jupyter instructions](https://jupyter.org/install) to install JupyterLab or Jupyter Notebook. The [documentation](https://py-ananke.readthedocs.io) has the reference of the API.
 
 ## What's under the hood
 
@@ -289,7 +289,7 @@ You can readily access the code in the [main GitHub repository](https://github.c
 
 ## License
 
-`py-ananke` is licensed under the [GNU Affero General Public License v3.0 or later](LICENSE): see also [COPYRIGHT](https://github.com/athob/py-ananke/blob/main/COPYRIGHT). The two siblings that it installs have licenses of their own: [`py-Galaxia-ananke`](https://github.com/athob/py-Galaxia-ananke) is under the same AGPL v3.0 or later, and [`py-EnBiD-ananke`](https://github.com/athob/py-EnBiD-ananke) is under the GNU General Public License v2.0 or later.
+`py-ananke` is licensed under the [GNU Affero General Public License v3.0 or later](https://github.com/athob/py-ananke/blob/main/LICENSE): see also [COPYRIGHT](https://github.com/athob/py-ananke/blob/main/COPYRIGHT). The two siblings that it installs have licenses of their own: [`py-Galaxia-ananke`](https://github.com/athob/py-Galaxia-ananke) is under the same AGPL v3.0 or later, and [`py-EnBiD-ananke`](https://github.com/athob/py-EnBiD-ananke) is under the GNU General Public License v2.0 or later.
 
 ## Acknowledgements
 

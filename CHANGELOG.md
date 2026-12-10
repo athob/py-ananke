@@ -358,6 +358,11 @@ here only as far as they reach py-ananke, under the version that pins them.
   window ignores it. A callable `kind` is given a coordinate that is 0 along the flat part
   of the window and ±0.5 at the edges of the bin, which was ±0.5 at the middles between
   nodes, and it should be 1/2 there. The structures and the field are given as before.
+- The home page of the documentation is the README, included. It was a title and a table of contents, and the README, the
+  example notebook and the LICENSE file were pages of their own, made at build time from the links of the README, with the
+  `markdown` and `lxml` packages (no longer needed): the table of contents (the example notebook and the API reference) is now
+  under the README, whose links to the notebook and to the LICENSE file are addresses on GitHub. The title of the
+  documentation no longer says "documentation", which the header of its theme prints.
 - A particle whose age is exactly an edge of a piecewise constant window is in the bin above
   the edge, as `numpy.digitize` has it, where it went to the nearest node, and to the lower
   one when both were as near.

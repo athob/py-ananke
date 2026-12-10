@@ -7,10 +7,8 @@ package_name = 'ananke'
 
 import os
 import sys
-sys.path.insert(0, os.path.abspath('.'))
 sys.path.insert(0, os.path.abspath('../..'))
 
-import index_toc
 from src import __metadata__ as md
 
 # -- Project information -----------------------------------------------------
@@ -42,9 +40,9 @@ exclude_patterns = ['.ipynb_checkpoints/*']
 
 napoleon_use_param = False
 
-# Two pages can have a section of the same name: the README has a License section and the page of the LICENSE file has that
-# title, and apidoc writes a "Submodules" section in the page of each of its packages. A label made of the name of the page and
-# the title of the section keeps them apart.
+# Two pages can have a section of the same name: apidoc writes a "Submodules" section in the page of each of its packages, and
+# a page of the documentation can share a section title with the README that is its home page. A label made of the name of the
+# page and the title of the section keeps them apart.
 autosectionlabel_prefix_document = True
 
 myst_enable_extensions = [
@@ -70,6 +68,9 @@ nb_execution_timeout = 100
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
 
 html_theme = 'pydata_sphinx_theme'
+
+# The theme prints it in the header, and Sphinx's own is '{project} {release} documentation': without the last word it is shorter.
+html_title = f'{project} {release}'
 
 html_theme_options = {
     "icon_links": [

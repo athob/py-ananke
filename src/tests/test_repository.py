@@ -788,14 +788,28 @@ def test_the_readme_says_what_the_installation_needs():
     assert "pip install ananke" in readme                    # from PyPI first
     assert "--no-cache-dir" in readme
 
-def test_the_links_of_the_readme_can_become_pages_of_the_documentation():
-    # the documentation is built from the README (docs/source/index_toc.py): every link without a scheme becomes
-    # a page of it, so it has to point to a file, and it cannot be an anchor of the README itself
+def test_the_links_of_the_readme_resolve_from_the_home_page_of_the_documentation():
+    # the home page of the documentation includes the README (docs/source/index.md): a link without a scheme is read from
+    # docs/source and not from the root of the repository, and an anchor of the README is not one of the page that
+    # includes it, so that the build warns of both, and fails
     for link in re.findall(r"\]\(([^)\s]+)\)", read("README.md")):
-        if ":" in link:
-            continue
-        assert not link.startswith("#"), f"the README has an anchor, {link}, which the documentation build cannot follow"
-        assert (ROOT / link).exists(), f"the README links {link}, which does not exist"
+        assert ":" in link, f"the README has the link {link}, without a scheme, which the home page of the documentation cannot follow"
+
+def test_the_documentation_is_built_from_the_readme_and_not_from_a_copy_of_it():
+    # a text is said in one place: the home page includes the README. An include that fails only warns, and the page would
+    # be published empty: this is what notices.
+    docs = ROOT / "docs" / "source"
+    index = (docs / "index.md").read_text(encoding="utf-8")
+    included = re.search(r"^```\{include\} (\S+)", index, flags=re.MULTILINE)
+    assert included, "docs/source/index.md does not include anything"
+    assert (docs / included.group(1)).resolve() == (ROOT / "README.md").resolve(), (
+        f"docs/source/index.md includes {included.group(1)}, and not the README")
+    # there is one master document, and no page that is, or copies parts of, the README
+    for name in ("index.rst", "index_toc.py", "installation.rst", "intro.rst", "README.md"):
+        assert not (docs / name).exists(), f"docs/source/{name} would say again what the README says"
+    # what the table of contents lists is there
+    for name in re.findall(r"^([\w./-]+\.(?:rst|md|ipynb))$", index, flags=re.MULTILINE):
+        assert (docs / name).is_file(), f"{name} is in the table of contents of the documentation, and is not there"
 
 def test_the_readme_explains_the_age_windows_with_the_three_figures_that_the_documentation_has_of_them():
     readme = read("README.md")
