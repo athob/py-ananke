@@ -212,16 +212,10 @@ def clone_and_checkout_submodules(root_dir: pathlib.Path, submodule_names: List[
 
     Raises
     ------
-    RuntimeError
-        If the rate limit of the GitHub API is exceeded when the commit of a submodule is asked. The other errors of
-        ``get_submodule_commit`` are not caught either.
     distutils.errors.CompileError
-        If the commit cannot be checked out after the clone (the message names it, and says what git said above).
-
-    Notes
-    -----
-    The exit status of the clone is not read: what a clone that failed leaves out is found by the caller, when it reads the
-    submodules.
+        If the rate limit of the GitHub API is exceeded when the commit of a submodule is asked (the other errors of
+        ``get_submodule_commit`` are not caught), if the clone fails (the message gives the last lines of what git said), or
+        if the commit cannot be checked out (the message names it).
     """
     parsed_url = urllib.parse.urlparse(__url__)
     url_path = pathlib.Path(parsed_url.path)
@@ -229,18 +223,24 @@ def clone_and_checkout_submodules(root_dir: pathlib.Path, submodule_names: List[
     gitmodules.read(root_dir / '.gitmodules')
     for submodule_name in submodule_names:
         galaxia_url = parsed_url._replace(path=str((url_path / gitmodules[f'submodule "{submodule_name}"']['url']).resolve())).geturl()
-        galaxia_commit = get_submodule_commit(
-            *(url_path.parts[-2:] + (_version.get_versions()['full-revisionid'], submodule_name))
-            )
         try:
-            process = subprocess.Popen(['git', 'clone', galaxia_url], cwd=root_dir,
-                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
-            stdout = cast(IO[str], process.stdout)  # (the pipe that was asked for just above)
-            for line in iter(stdout.readline, ""):
-                say(line)
-            process.wait()
-        except RuntimeError as e:
-            raise CompileError(str(e) + f"\nError cloning {submodule_name}, aborting...\n")
+            galaxia_commit = get_submodule_commit(
+                *(url_path.parts[-2:] + (_version.get_versions()['full-revisionid'], submodule_name))
+                )
+        except RuntimeError as e:  # the rate limit of GitHub
+            raise CompileError(str(e) + f"\nError finding the commit of {submodule_name} to clone, aborting...\n")
+        output = []
+        process = subprocess.Popen(['git', 'clone', galaxia_url], cwd=root_dir,
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+        stdout = cast(IO[str], process.stdout)  # (the pipe that was asked for just above)
+        for line in iter(stdout.readline, ""):
+            say(line)
+            output.append(line.rstrip('\n'))
+        stdout.close()
+        status = process.wait()
+        if status:
+            raise CompileError('\n'.join([f"Error cloning {submodule_name} from {galaxia_url} (git exit status {status})"]
+                                         + output[-20:] + ["aborting...\n"]))
         status = subprocess.call(['git', 'checkout', galaxia_commit], cwd=root_dir / submodule_name)
         if status:
             raise CompileError(f"Error checking out the commit {galaxia_commit} of {submodule_name} "

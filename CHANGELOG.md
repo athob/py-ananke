@@ -531,6 +531,10 @@ here only as far as they reach py-ananke, under the version that pins them.
 - A commit of a submodule that cannot be checked out after the clone is now an error that names
   the commit, and no longer a build from the latest commit of the default branch of the submodule
   without a word.
+- A clone of a submodule that fails is now an error that gives the last lines of what git said,
+  and no longer goes on to a checkout that fails on a directory that is not there. The error of
+  the rate limit of GitHub, which the installation meant to report as an error of the build, now
+  is one. The pipe from which the output of the clone is read is closed when it is over.
 
 ## [0.6.0] - 2026-08-10
 
