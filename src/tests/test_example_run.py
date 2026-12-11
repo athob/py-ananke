@@ -13,6 +13,7 @@
 # - LICENSE <https://github.com/athob/py-ananke/blob/main/LICENSE>
 # - COPYRIGHT <https://github.com/athob/py-ananke/blob/main/COPYRIGHT>
 #
+import os
 import pathlib
 
 import numpy as np
@@ -37,6 +38,22 @@ cmd_box = {
 name = 'sim'
 
 
+def hdf5_files_held_open(directory):
+    """The HDF5 files of DIRECTORY that this process holds open, where the system says (Linux, through /proc): none elsewhere."""
+    descriptors = pathlib.Path('/proc/self/fd')
+    if not descriptors.is_dir():
+        return []
+    held = []
+    for descriptor in descriptors.iterdir():
+        try:
+            target = pathlib.Path(os.readlink(descriptor))
+        except OSError:  # a descriptor that was closed since the listing
+            continue
+        if target.suffix == '.h5' and target.is_relative_to(directory.resolve()):
+            held.append(target.name)
+    return sorted(held)
+
+
 def make_observer():
     # drawn in the test, and not when the module is read, so that the seed of the test sets it
     observer = np.nan*np.ones(3)
@@ -57,7 +74,13 @@ def test_example_run():
     # Galaxia takes the working directory at the time that it is imported as the default directory of its files, and the other
     # tests import it when they are collected, from where pytest runs: the directory of this test is given, as it works there
     survey = ananke.run(i_o_dir=pathlib.Path.cwd())
-    print(survey)
+    try:
+        print(survey)
+    finally:
+        # the output holds the HDF5 files of the catalogue open until it is closed: left to the garbage collector, they are closed
+        # whenever it finds them, with a ResourceWarning in whichever test is running then
+        survey.close()
+    assert not hdf5_files_held_open(pathlib.Path.cwd()), "closing the output leaves its files open"
 
 
 if __name__ == '__main__':
