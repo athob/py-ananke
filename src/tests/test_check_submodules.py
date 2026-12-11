@@ -301,6 +301,40 @@ def test_sources_that_are_not_a_git_repository_end_up_with_the_submodules_at_the
     assert (enbid.__version__, galaxia.__version__) == (VERSIONS[build.PYENBID], VERSIONS[build.PYGALAXIA])
 
 
+def test_the_second_run_of_the_installation_in_the_same_unpacked_sources_finds_the_submodules_that_the_first_cloned(world, monkeypatch):
+    # python -m build, and pip, run setup.py more than once in the sources that an sdist unpacks into: once to ask for the
+    # requirements of the build and again to build, and the second run finds the clones of the first
+    world.github_says(monkeypatch)
+    root = world.sources('sdist', git_repository=False)
+    build.check_submodules(root)
+    enbid, galaxia = build.check_submodules(root)
+    for name in NAMES:
+        assert git('rev-parse', 'HEAD', cwd=root / name) == world.first[name]
+    assert (enbid.__version__, galaxia.__version__) == (VERSIONS[build.PYENBID], VERSIONS[build.PYGALAXIA])
+
+
+def test_a_submodule_cloned_by_an_earlier_run_is_not_cloned_again_and_is_put_at_the_pinned_commit(world, monkeypatch):
+    world.github_says(monkeypatch)
+    root = world.sources('sdist', git_repository=False)
+    build.clone_and_checkout_submodules(root, NAMES)
+    git('checkout', world.second[NAMES[0]], cwd=root / NAMES[0])                      # left at another commit
+    said = []
+    with mock.patch.object(build, 'say', said.append):
+        build.clone_and_checkout_submodules(root, NAMES)
+    assert not any('Cloning into' in line for line in said)
+    for name in NAMES:
+        assert git('rev-parse', 'HEAD', cwd=root / name) == world.first[name]
+
+
+def test_a_folder_that_is_not_a_clone_is_still_an_error_when_it_is_in_the_way_of_the_clone(world, monkeypatch):
+    world.github_says(monkeypatch)
+    root = world.sources('sdist', git_repository=False)
+    (root / NAMES[0]).mkdir()
+    (root / NAMES[0] / 'something').write_text('that git did not put there')
+    with pytest.raises(CompileError, match=f"Error cloning {NAMES[0]} .*\\n.*already exists and is not an empty directory"):
+        build.clone_and_checkout_submodules(root, NAMES)
+
+
 def test_a_commit_that_cannot_be_checked_out_is_an_error(world, monkeypatch):
     world.github_says(monkeypatch, commit='0' * 40)
     root = world.sources('sdist', git_repository=False)

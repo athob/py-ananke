@@ -216,7 +216,8 @@ def clone_and_checkout_submodules(root_dir: pathlib.Path, submodule_names: List[
 
     This is for sources that are not a git repository, as an unpacked sdist is. The address of each submodule is read in
     ``.gitmodules``, and its commit is the one that the revision of this package pins, which is asked of GitHub. What git
-    prints is said as it comes.
+    prints is said as it comes. A submodule that an earlier run cloned in these sources is not cloned again, since building
+    runs ``setup.py`` more than once in the sources that an sdist unpacks into: it is only checked out at the pinned commit.
 
     Parameters
     ----------
@@ -252,18 +253,21 @@ def clone_and_checkout_submodules(root_dir: pathlib.Path, submodule_names: List[
         except json.JSONDecodeError as e:  # something that is not GitHub answers
             raise commit_lookup_error(f"The answer to the request for the commit of {submodule_name} is not what GitHub sends "
                                       f"({e}): a proxy or a portal may have answered in its place", submodule_name)
-        output = []
-        process = subprocess.Popen(['git', 'clone', galaxia_url], cwd=root_dir,
-                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
-        stdout = cast(IO[str], process.stdout)  # (the pipe that was asked for just above)
-        for line in iter(stdout.readline, ""):
-            say(line)
-            output.append(line.rstrip('\n'))
-        stdout.close()
-        status = process.wait()
-        if status:
-            raise CompileError('\n'.join([f"Error cloning {submodule_name} from {galaxia_url} (git exit status {status})"]
-                                         + output[-20:] + ["aborting...\n"]))
+        if (root_dir / submodule_name / '.git').exists():
+            say(f"\n\t{submodule_name} is already cloned, by an earlier run in these sources: only its commit is checked out\n")
+        else:
+            output = []
+            process = subprocess.Popen(['git', 'clone', galaxia_url], cwd=root_dir,
+                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+            stdout = cast(IO[str], process.stdout)  # (the pipe that was asked for just above)
+            for line in iter(stdout.readline, ""):
+                say(line)
+                output.append(line.rstrip('\n'))
+            stdout.close()
+            status = process.wait()
+            if status:
+                raise CompileError('\n'.join([f"Error cloning {submodule_name} from {galaxia_url} (git exit status {status})"]
+                                             + output[-20:] + ["aborting...\n"]))
         status = subprocess.call(['git', 'checkout', galaxia_commit], cwd=root_dir / submodule_name)
         if status:
             raise CompileError(f"Error checking out the commit {galaxia_commit} of {submodule_name} "

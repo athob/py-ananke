@@ -632,6 +632,10 @@ repository (tests, CI and CD, locked tools, documentation) that the release was 
 - A GitHub that cannot be asked for the commit of a submodule to clone (no network, a proxy, a
   certificate, a timeout, a refusal, an answer that is not GitHub's) is now an error of the build
   that says what GitHub answered or what to check, and no longer a bare error of `urllib`.
+- Building the wheel from the unpacked sdist (`python -m build`, and pip building from the sdist) runs `setup.py` more than once in the same
+  sources, and the later runs no longer clone again the submodules that the first one cloned: a submodule that is already
+  cloned is only checked out at the commit that the revision pins. The second clone failed on the folder that was there,
+  which the installation did not report before the clone errors above, and the build now stops at it without this.
 - The documentation build warned of duplicate section labels, for the License section of the README and the title of the page of
   the LICENSE file: the labels are now made of the name of the page and the title of the section.
 - The documentation build gave a warning for the example notebook, whose title was followed by a horizontal rule.
