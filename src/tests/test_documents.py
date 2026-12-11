@@ -19,12 +19,16 @@ links go. The tests that read a sibling read the sources that this repository pi
 and are skipped where those are empty (a clone without its submodules). Standard library only.
 """
 import ast
+import importlib.util
 import pathlib
 import re
 
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+_spec = importlib.util.spec_from_file_location("release_meta", ROOT / ".github" / "scripts" / "release_meta.py")
+release_meta = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(release_meta)
 SIBLINGS = {"py-EnBiD-ananke": "EnBiD", "py-Galaxia-ananke": "Galaxia"}
 
 
@@ -212,3 +216,41 @@ def test_the_security_policy_names_the_two_submodules_that_the_repository_has():
     assert names == set(SIBLINGS)
     for name in names:
         assert name in " ".join(read("SECURITY.md").split())
+
+
+# -- the versioning ----------------------------------------------------------------------
+
+def header_of_the_changelog():
+    return " ".join(read("CHANGELOG.md").split("\n## [Unreleased]", 1)[0].split())
+
+def versioning_of_the_contributing_guide():
+    return " ".join(section(read("CONTRIBUTING.md"), "## Versioning").split())
+
+def test_no_document_says_any_more_that_the_package_is_in_initial_development_or_that_its_major_number_is_0():
+    stale = ("initial development", "as far as `0.x` allows", "While the major number is 0", "major number is still",
+             "anything may change between minor versions")
+    texts = {name: " ".join(read(name).split()) for name in ("README.md", "CONTRIBUTING.md", "RELEASING.md", "SECURITY.md",
+                                                           "CODE_OF_CONDUCT.md")}
+    texts["the header of CHANGELOG.md"] = header_of_the_changelog()
+    found = [(name, phrase) for name, text in texts.items() for phrase in stale if phrase in text]
+    assert not found, found
+
+def test_the_changelog_and_the_contributing_guide_say_the_same_about_the_versions_from_1_0_0_on():
+    for name, text in (("CHANGELOG.md", header_of_the_changelog()), ("CONTRIBUTING.md", versioning_of_the_contributing_guide())):
+        assert "[Semantic Versioning](https://semver.org/)" in text, name
+        assert "since `1.0.0`" in text, name
+        assert "new major version" in text, name
+        assert re.search(r"Before (it|`1\.0\.0`) the major number was `0`", text), name
+        assert "minor version could change the interface" in text, name
+
+def test_the_tags_that_the_contributing_guide_gives_as_examples_are_tags_that_the_workflow_accepts():
+    guide = versioning_of_the_contributing_guide()
+    tags = re.findall(r"`(v[0-9][^`]*)`", guide)
+    assert tags[0] == "v1.0.0", "the guide no longer gives the tag of a release first"
+    kinds = {tag: release_meta.classify(tag)[0] for tag in tags}
+    assert kinds == {"v1.0.0": "release", "v1.0.0a1": "prerelease", "v1.0.0b1": "prerelease", "v1.0.0rc0": "prerelease",
+                     "v1.0.0.dev1": "dev"}
+
+def test_the_security_policy_supports_the_latest_release_only():
+    policy = " ".join(section(read("SECURITY.md"), "## Supported versions").split())
+    assert policy == "Security fixes go into the latest release only."

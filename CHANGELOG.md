@@ -3,10 +3,11 @@
 All notable changes to py-ananke are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
-the project follows [Semantic Versioning](https://semver.org/) as far as `0.x` allows:
-anything may change between minor versions (the sections say so when the interface did).
-A section is written for every release when it is made; those below were written
-afterwards, from the release notes and the history. The date of a version is the day it
+the project follows [Semantic Versioning](https://semver.org/): since `1.0.0`, a change
+that breaks the interface is a new major version. Before it the major number was `0`, and
+a minor version could change the interface (the sections say so when one did). A section
+is written for every release when it is made; those of the versions before `1.0.0` were
+written afterwards, from the release notes and the history. The date of a version is the day it
 was published: its upload to PyPI, which began with 0.4.0 (a release candidate, 0.4.0rc0,
 went up on 2025-06-20), or, for 0.2.0 and 0.3.0, its GitHub release (in UTC). PyPI also
 lists a `0.1`, uploaded in 2017 and yanked: it belongs to another project, which held the
@@ -84,7 +85,8 @@ here only as far as they reach py-ananke, under the version that pins them.
   BibTeX entry is the one of the metadata, apart from the way the authors are written; the package
   does not install or import Jupyter; the links to files of the repository lead to files; and the
   contact links of the issue forms and the address of the security policy and of the code of
-  conduct are the ones they should be.
+  conduct are the ones they should be; and the versioning statements of the changelog and of
+  the contributing guide agree, with the tags they give as examples accepted by the CD workflow.
 - The classifiers of the package list the Python versions it supports, 3.9 to 3.12, so that
   PyPI shows them.
 - Tests of the repository itself, in `src/tests/test_repository.py`, that keep the project
@@ -297,6 +299,11 @@ here only as far as they reach py-ananke, under the version that pins them.
 
 ### Changed
 
+- The versioning statements say that the interface is stable since `1.0.0`: a change that
+  breaks it is a new major version, where the changelog and the contributing guide said that
+  the major number was still `0` and a minor version could change it. The security policy
+  says that security fixes go into the latest release only, and no longer that the package is in
+  initial development.
 - The two siblings are pinned at `py-EnBiD-ananke` 1.0.0 and `py-Galaxia-ananke` 1.0.0rc0.
   What reaches whoever uses py-ananke, as the changelog of py-Galaxia-ananke tells it:
   **Breaking:** the list of the partition ids of a survey, which the output files held in

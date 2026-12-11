@@ -319,8 +319,8 @@ done
   publishing is the one it describes. `src/tests/test_documents.py` does it for the README, the
   security policy and the issue forms: the versions of make and g++, the license of each sibling,
   the BibTeX entry and what the package installs agree with the code and with the two siblings
-  (their tests are skipped where the submodule folders are empty), and every link to a file of
-  the repository leads to a file. If you change one of those, it tells you what else needs
+  (their tests are skipped where the submodule folders are empty), the versioning statements
+  agree with each other, and every link to a file of the repository leads to a file. If you change one of those, it tells you what else needs
   to follow.
 - **A change a user would notice gets a line in `CHANGELOG.md`**, under
   `[Unreleased]`, in the matching group (Added, Changed, Deprecated, Removed,
@@ -338,13 +338,14 @@ when it is run by hand, for instance to build an update for arXiv.
 ## Versioning
 
 The package version is not written down anywhere in the source: versioneer
-derives it from the git tags, which start with `v` (`v0.6.0`). Version numbers
-follow [Semantic Versioning](https://semver.org/). While the major number is 0, up to
-`1.0.0`, a minor version may change the interface, as 0.5.0 and 0.6.0 did; from `1.0.0`
-on, a change that breaks it (a function, a class, a method or a property of the documentation,
-its arguments or its results) is a new major version, and the changelog says so. Pre-releases
-are written the Python way ([PEP 440](https://peps.python.org/pep-0440/)): `v1.0.0a1`,
-`v1.0.0b1`, `v1.0.0rc0`, `v1.0.0.dev1`.
+derives it from the git tags, which start with `v` (`v1.0.0`). Version numbers
+follow [Semantic Versioning](https://semver.org/), and the interface is stable since `1.0.0`:
+a change that breaks it (a function, a class, a method or a property of the documentation,
+its arguments or its results) is a new major version, and the changelog says so. Before
+`1.0.0` the major number was `0`, where a minor version could change the interface (as 0.5.0
+and 0.6.0 did). Pre-releases are written the Python way
+([PEP 440](https://peps.python.org/pep-0440/)): `v1.0.0a1`, `v1.0.0b1`, `v1.0.0rc0`,
+`v1.0.0.dev1`.
 
 ## Releasing (maintainer)
 
