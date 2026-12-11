@@ -74,6 +74,10 @@ here only as far as they reach py-ananke, under the version that pins them.
 - A releasing guide, `RELEASING.md`, which also says what the pinned submodules have to
   satisfy for a release to install (each on a tag, and on PyPI), and how the name `ananke`
   came to this package on PyPI.
+- Tests of that guide, in `src/tests/test_releasing.py`: the tags that it lists are classified
+  as the kind it says, and the tags it says are refused are refused; its jobs are the jobs of the
+  CD workflow, in their order; each kind is published where it says; and the publishing uses the
+  environment and the trusted publishing that it describes, without a stored token.
 - The classifiers of the package list the Python versions it supports, 3.9 to 3.12, so that
   PyPI shows them.
 - Tests of the repository itself, in `src/tests/test_repository.py`, that keep the project

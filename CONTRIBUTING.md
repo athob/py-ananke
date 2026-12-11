@@ -70,8 +70,8 @@ pytest src
 ```
 
 The tests that need nothing but pytest, because they check the repository itself, the release
-scripts and the changelog, run alone with
-`pytest src/tests/test_repository.py src/tests/test_release_meta.py src/tests/test_check_pins.py`.
+scripts, the changelog and the releasing guide, run alone with
+`pytest src/tests/test_repository.py src/tests/test_release_meta.py src/tests/test_check_pins.py src/tests/test_releasing.py`.
 The one that runs the whole pipeline, `test_example_run.py`, needs the siblings and their
 backends installed.
 
@@ -309,7 +309,10 @@ done
   install is locked with hashes, that the supported Pythons agree between `setup.py`, the
   classifiers, CI and the README, that the submodules are declared the way the installer reads
   them, that this guide and the documents point to files that exist, and that the changelog has
-  its format. If you change one of those, it tells you what else needs to follow.
+  its format. `src/tests/test_releasing.py` does the same for `RELEASING.md`: the tags it lists
+  are classified the way it says, its jobs are those of the CD workflow in that order, and the
+  publishing is the one it describes. If you change one of those, it tells you what else needs
+  to follow.
 - **A change a user would notice gets a line in `CHANGELOG.md`**, under
   `[Unreleased]`, in the matching group (Added, Changed, Deprecated, Removed,
   Fixed or Security). The release moves those lines under the new version.
