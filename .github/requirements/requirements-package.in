@@ -1,0 +1,4 @@
+# What the package job builds and checks the distributions with (ci.yml), on the runner, whose Python is 3.12:
+# the sdist and the wheel are built as the CD workflow builds them, and twine reads what PyPI would be given.
+build
+twine

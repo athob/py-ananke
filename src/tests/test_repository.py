@@ -788,6 +788,34 @@ def test_the_docs_job_of_ci_installs_the_docs_lock_and_runs_on_the_python_it_is_
                      flags=re.MULTILINE), "the docs job of CI does not install the docs lock with its hashes"
     assert re.search(r"\bsphinx-build\b", job), "the docs job of CI does not build the documentation"
 
+def test_the_package_job_of_ci_installs_the_package_lock_and_runs_on_the_python_it_is_compiled_for():
+    job = jobs_of("ci.yml")["package"]
+    lock_python = re.search(r"--python-version\s+(\d+\.\d+)\b", header_of(REQUIREMENTS / "requirements-package.txt")).group(1)
+    ci_python = re.search(r'python-version:\s*"(\d+\.\d+)"', job).group(1)
+    assert ci_python == lock_python, (
+        f"the package job of CI runs Python {ci_python}, the package lock is compiled for {lock_python}")
+    assert re.search(r"^\s*(?:run:\s*)?pip install --require-hashes -r \.github/requirements/requirements-package\.txt\s*$", job,
+                     flags=re.MULTILINE), "the package job of CI does not install the package lock with its hashes"
+
+def test_the_package_job_of_ci_builds_the_way_the_build_of_cd_does():
+    # the point of the job is to find, before a tag is pushed, what the build of the tag would meet: the same Python, the same
+    # history for versioneer, the same command; and no submodules, which the build fetches itself
+    job, build = jobs_of("ci.yml")["package"], jobs_of("cd.yml")["build"]
+    assert re.search(r"^\s*fetch-depth:\s*0\s*$", job, flags=re.MULTILINE), "versioneer needs the tags: the history is not whole"
+    assert not re.search(r"^\s*submodules:", job, flags=re.MULTILINE), "the build fetches the siblings itself, as it does in CD"
+    assert re.search(r'python-version:\s*"(\d+\.\d+)"', job).group(1) == re.search(r'python-version:\s*"(\d+\.\d+)"', build).group(1)
+    assert re.search(r"^\s*run:\s*python3? -m build\s*$", job, flags=re.MULTILINE), "the job does not build with python -m build"
+    assert job.index("pip install --require-hashes") < job.index("-m build"), "the tools have to be installed before the build"
+
+def test_the_package_job_of_ci_checks_the_description_strictly_after_the_build():
+    job = jobs_of("ci.yml")["package"]
+    assert re.search(r"^\s*run:\s*twine check --strict dist/\*\s*$", job, flags=re.MULTILINE), \
+        "the package job does not run twine check --strict on what it built"
+    assert job.index("-m build") < job.index("twine check"), "twine can only check what is built"
+
+def test_the_package_requirements_ask_for_the_tools_of_the_build_and_of_the_check():
+    assert {"build", "twine"} <= requirement_names(REQUIREMENTS / "requirements-package.in")
+
 def test_read_the_docs_builds_with_the_python_and_the_lock_of_the_docs_job_of_ci():
     # one build in two places: the same Python, and the tools of the same lock (the docs job says so)
     rtd = read(".readthedocs.yaml")

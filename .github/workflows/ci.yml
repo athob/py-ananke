@@ -180,13 +180,43 @@ jobs:
       # a warning fails the build (--keep-going prints them all)
       run: sphinx-build -W --keep-going -b dirhtml docs/source docs/_build
 
+  package:
+    name: Build and check the distributions
+    # What a release publishes is built here on every push, the way the CD workflow builds it, so that
+    # a distribution PyPI would refuse, or that lacks what it needs, is found before the tag is pushed.
+    # A pull request from a branch of this repository is already covered by the
+    # push to that branch: only those from forks need to run here.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+        # As in the CD workflow: versioneer reads the git tags to name the version. No submodules:
+        # the build fetches the siblings itself, as it does there.
+        fetch-depth: 0
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.12"
+    - name: Install the build and the check tools
+      # The locked ones of .github/requirements/requirements-package.txt, which is compiled
+      # for the Python above.
+      run: pip install --require-hashes -r .github/requirements/requirements-package.txt
+    - name: Build a binary wheel and a source tarball
+      run: python -m build
+    - name: Check the description of the package
+      # what PyPI renders on the page of the project: strict makes a warning fail
+      run: twine check --strict dist/*
+
   promote:
     name: Promote develop to stable
     # Only for a push to develop, and only once the lints and the tests have passed.
     # This is a fast-forward by construction: git refuses to push SHA to stable
     # unless stable is an ancestor of SHA, so stable is always exactly a commit
     # that passed CI, and no merge commit (or git identity) is ever needed.
-    needs: [lint, workflows, install, types, docs]
+    needs: [lint, workflows, install, types, docs, package]
     if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     permissions:

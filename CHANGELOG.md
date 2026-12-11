@@ -50,6 +50,10 @@ here only as far as they reach py-ananke, under the version that pins them.
   and tests of it.
 - A script, `.github/scripts/check_pins.py`, that the CD workflow runs on the build before it
   publishes anything: it checks the siblings that the build pins, and tests of it.
+- A job in CI, `package`, that builds the sdist and the wheel the way the CD workflow does and
+  runs `twine check --strict` on them, so that a distribution that PyPI would refuse is found
+  before a tag is pushed. Its tools, `build` and `twine`, are locked in
+  `.github/requirements/requirements-package.txt`.
 - CodeQL code scanning of the Python source, on `develop`, on its pull requests and every
   week, which reports to Security > Code scanning and which `stable` does not wait for.
 - OpenSSF Scorecard, which grades the supply-chain habits of the repository every week from

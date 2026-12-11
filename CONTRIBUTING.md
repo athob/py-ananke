@@ -128,6 +128,10 @@ takes about seven minutes. Its jobs:
   the same way, with the same Python and the same lock (`.readthedocs.yaml`), and a warning
   fails its build too. To build it by hand: `pip install .`, then `pip install --require-hashes -r .github/requirements/requirements-docs.txt`,
   then `sphinx-build -W --keep-going -b dirhtml docs/source docs/_build`.
+- **package**: builds the sdist and the wheel the way the CD workflow does (`python -m build`, on
+  Python 3.12, with the tools of the lock `.github/requirements/requirements-package.txt`), and
+  runs `twine check --strict` on them, which reads the description that PyPI would render. Like
+  the others, it has to pass for `stable` to move.
 - **promote**: on a push to `develop`, once all the jobs above have passed, moves `stable`
   forward to that commit.
 
@@ -145,7 +149,7 @@ Other workflows run on their own:
 - **Paper Draft** ([`.github/workflows/draft-pdf.yml`](.github/workflows/draft-pdf.yml)) builds the
   PDF of the JOSS paper when something under `joss/` changes, or by hand (see below).
 
-The tools the workflows install (ruff, pytest, and what the CD workflow builds with) are
+The tools the workflows install (ruff, pytest, and what the CD workflow and the package job build with) are
 locked with hashes in
 [`.github/requirements/`](.github/requirements): each `requirements-X.in` says what is
 wanted, and `requirements-X.txt` pins every package, transitive ones included, to a version
