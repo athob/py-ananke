@@ -19,6 +19,30 @@ here only as far as they reach py-ananke, under the version that pins them.
 
 ## [Unreleased]
 
+The first stable release: its interface is stable from here on, Semantic Versioning applies,
+and a change that breaks it will be a new major version.
+
+What a user gets: Python 3.9 to 3.14; type hints that type checkers read (`py.typed`) and
+docstrings for everything in the package, with figures; kernels estimated by an estimator of
+your own, or separately for structures of the particles, with age windows; an extinction that
+interpolates the column densities along spherical coordinates and along the sightlines of the
+dust map, and that gets the map of Marshall et al. from whichever VizieR server answers;
+extinction coefficients and an error model that can be given as a dictionary; installation
+errors that say what failed; a README that explains what is under the hood, and is the home
+page of the documentation; and the two siblings, py-EnBiD-ananke and py-Galaxia-ananke,
+pinned at the versions that this release was made with (what reaches a user of py-ananke is
+told under Changed).
+
+What breaks for a user of 0.6.0, under Changed and under Removed: the survey keywords `r_min`,
+`r_max`, `rSun0` and the others, and the keys `pos` and `vel` of the observer, which `Ananke` no
+longer accepts; the partition ids of a survey, which are a dataset of their own, `partition_id`;
+a survey parameter that does not exist, which is refused; `append_hash`, which defaults to
+`True`; the isochrones that were replaced, and with them the catalogs of `GAIA__DR2` and of
+other photometric systems; `LinearNDInterpolatorExtrapolator`, which is named
+`LinearNDInterpolatorNNExtrapolator`; and `galaxia_isochrones`, which is removed. `fsample` is
+deprecated in favour of `sampling_factor`. The details follow, and so does the work on the
+repository (tests, CI and CD, locked tools, documentation) that the release was prepared with.
+
 ### Added
 
 - Project files: a security policy, a code of conduct, issue forms and a pull request
@@ -86,7 +110,9 @@ here only as far as they reach py-ananke, under the version that pins them.
   does not install or import Jupyter; the links to files of the repository lead to files; and the
   contact links of the issue forms and the address of the security policy and of the code of
   conduct are the ones they should be; and the versioning statements of the changelog and of
-  the contributing guide agree, with the tags they give as examples accepted by the CD workflow.
+  the contributing guide agree, with the tags they give as examples accepted by the CD workflow;
+  and the summary of this release gives the Pythons that `python_requires` allows, names only
+  what the entries below tell, and goes into the notes of the release.
 - The classifiers of the package list the Python versions it supports, 3.9 to 3.12, so that
   PyPI shows them.
 - Tests of the repository itself, in `src/tests/test_repository.py`, that keep the project

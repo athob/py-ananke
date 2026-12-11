@@ -320,7 +320,8 @@ done
   security policy and the issue forms: the versions of make and g++, the license of each sibling,
   the BibTeX entry and what the package installs agree with the code and with the two siblings
   (their tests are skipped where the submodule folders are empty), the versioning statements
-  agree with each other, and every link to a file of the repository leads to a file. If you change one of those, it tells you what else needs
+  agree with each other, the summary at the top of `[Unreleased]` agrees with the entries below
+  it, and every link to a file of the repository leads to a file. If you change one of those, it tells you what else needs
   to follow.
 - **A change a user would notice gets a line in `CHANGELOG.md`**, under
   `[Unreleased]`, in the matching group (Added, Changed, Deprecated, Removed,

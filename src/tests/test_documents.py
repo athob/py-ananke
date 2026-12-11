@@ -254,3 +254,41 @@ def test_the_tags_that_the_contributing_guide_gives_as_examples_are_tags_that_th
 def test_the_security_policy_supports_the_latest_release_only():
     policy = " ".join(section(read("SECURITY.md"), "## Supported versions").split())
     assert policy == "Security fixes go into the latest release only."
+
+
+# -- the summary of the first stable release ---------------------------------------------
+
+def unreleased():
+    return release_meta.changelog_section(read("CHANGELOG.md"), "Unreleased")[1]
+
+def summary_of_the_release():
+    """What stands under `## [Unreleased]` before its first group of entries: the summary of the release."""
+    return unreleased().split("\n### ", 1)[0]
+
+def test_the_unreleased_section_opens_with_the_summary_of_the_first_stable_release():
+    summary = " ".join(summary_of_the_release().split())
+    assert summary.startswith("The first stable release: its interface is stable from here on, Semantic Versioning applies")
+    assert "a change that breaks it will be a new major version" in summary
+    assert "What a user gets:" in summary and "What breaks for a user of 0.6.0" in summary
+    assert unreleased().count("\n### Added\n") == 1
+
+def test_the_summary_gives_the_pythons_that_the_package_supports():
+    bounds = re.search(r"python_requires\s*=\s*['\"]>=3\.(\d+),\s*<3\.(\d+)", read("setup.py"))
+    assert bounds, "setup.py no longer gives python_requires the way this test reads it"
+    first, last = int(bounds.group(1)), int(bounds.group(2)) - 1
+    assert f"Python 3.{first} to 3.{last};" in " ".join(summary_of_the_release().split())
+
+def test_what_the_summary_says_breaks_is_told_under_changed_or_removed():
+    summary = " ".join(summary_of_the_release().split())
+    breaks = summary.split("What breaks for a user of 0.6.0", 1)[1]
+    names = set(re.findall(r"`([^`]+)`", breaks)) - {"True"}
+    assert len(names) >= 10, "the paragraph no longer names what breaks"
+    unreleased_text = unreleased()
+    told = unreleased_text.split("\n### Changed\n", 1)[1].split("\n### Fixed\n", 1)[0]
+    assert not [name for name in sorted(names) if name not in told], "the summary names what the entries below do not tell"
+
+def test_the_summary_goes_into_the_notes_of_the_release_when_the_section_is_renamed():
+    # RELEASING.md, step 2: `## [Unreleased]` becomes `## [1.0.0] - YYYY-MM-DD`; the notes of the release are its section
+    text = read("CHANGELOG.md").replace("## [Unreleased]", "## [1.0.0] - 2026-12-31", 1)
+    notes = release_meta.release_section("1.0.0", text)
+    assert notes.startswith("The first stable release") and "What breaks for a user of 0.6.0" in notes
