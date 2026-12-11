@@ -15,12 +15,13 @@
 #
 """
 Tests of the metadata of the package: the version and the date that versioneer gives (and the date of now when
-it gives none, which is what building from files without git information needs), and the years of the copyright
-that depend on it. The metadata is imported afresh, in a package of its own, with the answer of versioneer that
+it gives none, which is what building from files without git information needs), what is printed about the project,
+and the classifiers. The metadata is imported afresh, in a package of its own, with the answer of versioneer that
 each test sets.
 """
 import datetime
 import importlib
+import re
 
 import pytest
 
@@ -49,6 +50,10 @@ def make(monkeypatch):
     yield build
     for generator in generators:
         generator.close()
+
+
+def one_line(text):
+    return re.sub(r"\s+", " ", text)
 
 
 # -- the version and the date -------------------------------------------------------
@@ -80,3 +85,72 @@ def test_the_copyright_runs_from_the_year_of_the_project_to_the_year_of_the_date
 def test_the_copyright_of_a_package_without_a_date_ends_this_year(make):
     year = datetime.datetime.now(UTC).year
     assert make(version="0+unknown", date=None).__copyright_short__ == f"Copyright (C) 2022-{year}  Adrien Thob"
+
+
+# -- what is printed about the project ----------------------------------------------
+
+def test_the_copyright_text_names_the_project_its_version_and_its_license(make):
+    metadata = make(version="9.8.7")
+    text = one_line(metadata.__copyright__)
+    assert f"{metadata.__project__} v9.8.7" in text
+    assert "GNU Affero General Public License" in text
+    assert one_line(metadata.__copyright_short__) in text
+
+
+def test_the_credits_thank_the_contributors_the_supporters_and_the_community_together(make):
+    text = one_line(make().__credits__)
+    assert "Robyn Sanderson & Andrew Eden" in text
+    assert "Farnik Nikakhtar, Nondh Panithanpaisal, Nicolas Garavito-Camargo & Sanjib Sharma" in text
+    assert 'the extended Galaxy Dynamics @ UPenn group & the participants of the "anankethon" workshops' in text
+
+
+def test_the_citation_gives_the_doi_the_reference_and_the_bibtex_entry(make):
+    metadata = make()
+    text = one_line(metadata.__citing__)
+    assert f"please use DOI {metadata.__doi__} as a reference" in text      # the citation holds the DOI too: this is the sentence
+    assert one_line(metadata.__citation__) in text
+    assert metadata.__bibtex__.splitlines()[0] in metadata.__citing__
+    assert "{__citation__}" not in metadata.__citing__ and "{__bibtex__}" not in metadata.__citing__
+
+
+def test_the_readme_is_the_copyright_and_the_credits(make):
+    metadata = make()
+    assert metadata.__copyright__ in metadata.__readme__
+    assert metadata.__credits__ in metadata.__readme__
+
+
+@pytest.mark.parametrize("name, text", [
+    ("copyright", "__copyright__"),
+    ("credits", "__credits__"),
+    ("license", "__license_full__"),
+    ("readme", "__readme__"),
+])
+def test_the_printers_are_those_of_the_builtins_and_print_their_text(make, name, text):
+    # copyright(), credits(), license() and readme() print the texts, and are shown as the builtins of Python are
+    metadata = make()
+    printer = getattr(metadata, name)
+    assert type(printer).__name__ == "_Printer"
+    assert printer._Printer__name == name
+    assert printer._Printer__data == getattr(metadata, text)
+
+
+def test_everything_in_all_is_defined(make):
+    metadata = make()
+    assert [name for name in metadata.__all__ if not hasattr(metadata, name)] == []
+
+
+# -- the classifiers ----------------------------------------------------------------
+
+def test_the_license_of_the_classifiers_is_the_license_of_the_package(make):
+    metadata = make()
+    assert metadata.__license_classifier__ in metadata.__classifiers__
+    assert metadata.__license_classifier__ == f"License :: OSI Approved :: {metadata.__license__}"
+
+
+def test_the_status_is_among_the_classifiers(make):
+    metadata = make()
+    assert metadata.__status_classifier__ in metadata.__classifiers__
+
+
+if __name__ == '__main__':
+    pass
