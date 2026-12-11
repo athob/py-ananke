@@ -70,8 +70,13 @@ pytest src
 ```
 
 The tests that need nothing but pytest, because they check the repository itself, the release
-scripts, the changelog and the releasing guide, run alone with
-`pytest src/tests/test_repository.py src/tests/test_release_meta.py src/tests/test_check_pins.py src/tests/test_releasing.py`.
+scripts, the changelog, the releasing guide and the README, run alone with:
+
+```bash
+pytest src/tests/test_repository.py src/tests/test_release_meta.py src/tests/test_check_pins.py \
+       src/tests/test_releasing.py src/tests/test_documents.py
+```
+
 The one that runs the whole pipeline, `test_example_run.py`, needs the siblings and their
 backends installed.
 
@@ -311,7 +316,11 @@ done
   them, that this guide and the documents point to files that exist, and that the changelog has
   its format. `src/tests/test_releasing.py` does the same for `RELEASING.md`: the tags it lists
   are classified the way it says, its jobs are those of the CD workflow in that order, and the
-  publishing is the one it describes. If you change one of those, it tells you what else needs
+  publishing is the one it describes. `src/tests/test_documents.py` does it for the README, the
+  security policy and the issue forms: the versions of make and g++, the license of each sibling,
+  the BibTeX entry and what the package installs agree with the code and with the two siblings
+  (their tests are skipped where the submodule folders are empty), and every link to a file of
+  the repository leads to a file. If you change one of those, it tells you what else needs
   to follow.
 - **A change a user would notice gets a line in `CHANGELOG.md`**, under
   `[Unreleased]`, in the matching group (Added, Changed, Deprecated, Removed,

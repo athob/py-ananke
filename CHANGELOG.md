@@ -78,6 +78,13 @@ here only as far as they reach py-ananke, under the version that pins them.
   as the kind it says, and the tags it says are refused are refused; its jobs are the jobs of the
   CD workflow, in their order; each kind is published where it says; and the publishing uses the
   environment and the trusted publishing that it describes, without a stored token.
+- Tests of the README, the security policy and the issue forms, in `src/tests/test_documents.py`: the
+  versions of make and g++ and the disk space that the README asks for are those of the two siblings'
+  builds, as is `tar`, which EnBiD's installer runs; the license it gives each sibling is theirs; its
+  BibTeX entry is the one of the metadata, apart from the way the authors are written; the package
+  does not install or import Jupyter; the links to files of the repository lead to files; and the
+  contact links of the issue forms and the address of the security policy and of the code of
+  conduct are the ones they should be.
 - The classifiers of the package list the Python versions it supports, 3.9 to 3.12, so that
   PyPI shows them.
 - Tests of the repository itself, in `src/tests/test_repository.py`, that keep the project
