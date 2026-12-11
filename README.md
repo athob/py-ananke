@@ -7,6 +7,7 @@
 [![arXiv](https://img.shields.io/badge/arXiv-2312.02268-b31b1b.svg?style=flat)](https://arxiv.org/abs/2312.02268)
 [![DOI](https://zenodo.org/badge/498927304.svg)](https://zenodo.org/badge/latestdoi/498927304)
 [![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](https://github.com/athob/py-ananke/blob/main/LICENSE)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18021/badge)](https://www.bestpractices.dev/projects/18021)
 [![Slack](https://img.shields.io/badge/slack-chat-green.svg)](https://join.slack.com/t/ananke-users/shared_invite/zt-37wmyn7ki-kmroxUul2W_VdFlEt0qCig)
 
 `py-ananke` turns the star particles of a galaxy simulation into a catalog of individual synthetic stars, with the astrometry and photometry that a given survey would measure. It began as a packaging of the pipeline that [Sanderson et al. (2020)](https://scixplorer.org/abs/2020ApJS..246....6S) built for Gaia, and it now works with other instruments too, among them Euclid, Rubin, JWST, Roman and HST.

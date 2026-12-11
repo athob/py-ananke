@@ -945,6 +945,7 @@ def test_documents_point_only_to_workflows_that_exist():
 
 ZENODO_DOI = "10.5281/zenodo.13942954"   # all versions of this package
 JOSS_DOI = "10.21105/joss.06234"         # the py-ananke article
+OPENSSF_PROJECT = "18021"                # the OpenSSF Best Practices badge entry
 
 
 def test_the_dois_agree():
@@ -958,6 +959,18 @@ def test_the_dois_agree():
     assert set(re.findall(r"10\.21105/joss\.\d+", readme)) == {JOSS_DOI}, "the article DOI of the README"
     related = json.loads(read(".zenodo.json"))["related_identifiers"]
     assert any(item["identifier"] == JOSS_DOI for item in related)
+
+
+def test_the_openssf_badge_names_one_project_everywhere():
+    pattern = re.compile(r"bestpractices\.dev/projects/(\d+)")
+    readme = read("README.md")
+    # the image and the page it opens are the same entry, and the other documents agree with it
+    assert (f"(https://www.bestpractices.dev/projects/{OPENSSF_PROJECT}/badge)]"
+            f"(https://www.bestpractices.dev/projects/{OPENSSF_PROJECT})") in readme
+    assert set(pattern.findall(readme)) == {OPENSSF_PROJECT}
+    for name in ("CONTRIBUTING.md", "SECURITY.md", "RELEASING.md"):
+        assert set(pattern.findall(read(name))) <= {OPENSSF_PROJECT}, f"{name} names another badge entry"
+
 
 def test_the_license_is_said_the_same_way_everywhere():
     assert json.loads(read(".zenodo.json"))["license"] == "AGPL-3.0-or-later"

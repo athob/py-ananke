@@ -228,9 +228,10 @@ that are accepted rather than fixed, each for a reason:
 - **Vulnerabilities, the pytest advisory of the frozen test lock** that is listed above:
   Scorecard reads the locks itself, so it keeps listing it whatever Dependabot records.
 
-Two findings are open, not accepted: **CII-Best-Practices**, until the OpenSSF Best Practices
-entry exists, and **Branch-Protection**, until the protection of `main` is aligned across this
-repository and its two siblings.
+Two findings are open, not accepted: **CII-Best-Practices**, since the entry of the OpenSSF Best
+Practices ([project 18021](https://www.bestpractices.dev/projects/18021)) is in progress and
+Scorecard reads its level from the entry itself, and **Branch-Protection**, until the protection
+of `main` is aligned across this repository and its two siblings.
 
 An alert is identified by the place it is raised at, so a dismissed one comes back as a new
 alert when a change moves its line. Check the list of open alerts first, then dismiss the

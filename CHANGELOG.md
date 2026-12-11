@@ -87,6 +87,7 @@ repository (tests, CI and CD, locked tools, documentation) that the release was 
   week, which reports to Security > Code scanning and which `stable` does not wait for.
 - OpenSSF Scorecard, which grades the supply-chain habits of the repository every week from
   `main`, reports to Security > Code scanning and which `stable` does not wait for.
+- The OpenSSF Best Practices badge, shown in the README. The entry is in progress: the passing level is not reached yet.
 - The CD workflow can be run by hand: it builds the distributions and keeps them as an
   artifact, and publishes nothing.
 - The CD workflow creates the GitHub release of each release once it is on PyPI, with its
