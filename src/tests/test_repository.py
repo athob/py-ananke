@@ -813,6 +813,16 @@ def test_the_package_job_of_ci_checks_the_description_strictly_after_the_build()
         "the package job does not run twine check --strict on what it built"
     assert job.index("-m build") < job.index("twine check"), "twine can only check what is built"
 
+def test_the_package_job_of_ci_checks_what_the_distributions_hold_once_they_are_built():
+    job = jobs_of("ci.yml")["package"]
+    assert re.search(r"^\s*run:\s*python3? \.github/scripts/check_dist\.py dist\s*$", job, flags=re.MULTILINE), \
+        "the package job does not run check_dist.py on the folder that the build wrote"
+    assert (ROOT / ".github" / "scripts" / "check_dist.py").is_file()
+    assert job.index("-m build") < job.index("check_dist.py"), "check_dist.py can only check what is built"
+
+def test_contributing_says_how_to_run_the_check_of_the_distributions_by_hand():
+    assert "python .github/scripts/check_dist.py dist" in read("CONTRIBUTING.md")
+
 def test_the_package_requirements_ask_for_the_tools_of_the_build_and_of_the_check():
     assert {"build", "twine"} <= requirement_names(REQUIREMENTS / "requirements-package.in")
 

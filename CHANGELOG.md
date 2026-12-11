@@ -54,6 +54,10 @@ here only as far as they reach py-ananke, under the version that pins them.
   runs `twine check --strict` on them, so that a distribution that PyPI would refuse is found
   before a tag is pushed. Its tools, `build` and `twine`, are locked in
   `.github/requirements/requirements-package.txt`.
+- A script, `.github/scripts/check_dist.py`, that the `package` job of CI runs on the build:
+  it checks that the sdist and the wheel hold what an install needs and nothing it fetches
+  elsewhere (the siblings), that they carry the version, the commit and the date that
+  versioneer baked in, and that they were built from the same commit, and tests of it.
 - CodeQL code scanning of the Python source, on `develop`, on its pull requests and every
   week, which reports to Security > Code scanning and which `stable` does not wait for.
 - OpenSSF Scorecard, which grades the supply-chain habits of the repository every week from

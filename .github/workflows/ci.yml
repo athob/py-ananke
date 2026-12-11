@@ -209,6 +209,10 @@ jobs:
     - name: Check the description of the package
       # what PyPI renders on the page of the project: strict makes a warning fail
       run: twine check --strict dist/*
+    - name: Check what the distributions hold
+      # one sdist and one wheel, with what an install needs and nothing it fetches elsewhere, built from
+      # one commit that the version they carry names (see the script)
+      run: python .github/scripts/check_dist.py dist
 
   promote:
     name: Promote develop to stable

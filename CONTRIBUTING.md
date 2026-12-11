@@ -130,8 +130,13 @@ takes about seven minutes. Its jobs:
   then `sphinx-build -W --keep-going -b dirhtml docs/source docs/_build`.
 - **package**: builds the sdist and the wheel the way the CD workflow does (`python -m build`, on
   Python 3.12, with the tools of the lock `.github/requirements/requirements-package.txt`), and
-  runs `twine check --strict` on them, which reads the description that PyPI would render. Like
-  the others, it has to pass for `stable` to move.
+  runs `twine check --strict` on them, which reads the description that PyPI would render, then
+  [`.github/scripts/check_dist.py`](.github/scripts/check_dist.py), which reads what they hold:
+  one sdist and one wheel, the sdist with what an install from it needs (and without the
+  siblings, which the install fetches), the wheel pure Python with the package, its `py.typed`
+  marker and its license, each with the version versioneer baked in (a commit, a tree that was
+  not modified, a date), and both built from the same commit. Run it by hand on a build with
+  `python .github/scripts/check_dist.py dist`. Like the others, it has to pass for `stable` to move.
 - **promote**: on a push to `develop`, once all the jobs above have passed, moves `stable`
   forward to that commit.
 
