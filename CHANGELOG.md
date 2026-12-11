@@ -113,8 +113,6 @@ repository (tests, CI and CD, locked tools, documentation) that the release was 
   the contributing guide agree, with the tags they give as examples accepted by the CD workflow;
   and the summary of this release gives the Pythons that `python_requires` allows, names only
   what the entries below tell, and goes into the notes of the release.
-- The classifiers of the package list the Python versions it supports, 3.9 to 3.12, so that
-  PyPI shows them.
 - Tests of the repository itself, in `src/tests/test_repository.py`, that keep the project
   files, the workflows, the locks of the CI requirements and the workflows that install
   them, the configuration of Dependabot for them, the git submodules with what CI and CD do
@@ -366,13 +364,10 @@ repository (tests, CI and CD, locked tools, documentation) that the release was 
 - CI installs the tools it uses, ruff and pytest, from the hash-locked requirements: pip
   refuses anything that is not what the lock says. So does the CD workflow with the tools
   that build the package.
-- `python_requires` is `>=3.9,<3.13`, the Pythons that the tests of CI run on, where it was
-  `>=3.8` with no ceiling. The README says so too, where it said Python above 3.7.12 and
+- Python 3.9 to 3.14 is supported: `python_requires` is `>=3.9,<3.15`, the Pythons that the
+  tests of CI run on, where it was `>=3.8` with no ceiling; the classifiers name them, so
+  that PyPI shows them; and the README says so too, where it said Python above 3.7.12 and
   below 3.11.
-- Python 3.13 is supported: `python_requires` is `>=3.9,<3.14`, the classifiers name it, and
-  the tests of CI run on it too.
-- Python 3.14 is supported: `python_requires` is `>=3.9,<3.15`, the classifiers name it, and
-  the tests of CI run on it too.
 - The workflow that drafts the JOSS paper follows the example of the JOSS documentation: it
   uploads the PDF as it is (`archive: false`, which `upload-artifact` 7 allows) and uses the
   current versions of `checkout` and `upload-artifact`. It only runs when the paper or the

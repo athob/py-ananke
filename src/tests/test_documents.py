@@ -292,3 +292,12 @@ def test_the_summary_goes_into_the_notes_of_the_release_when_the_section_is_rena
     text = read("CHANGELOG.md").replace("## [Unreleased]", "## [1.0.0] - 2026-12-31", 1)
     notes = release_meta.release_section("1.0.0", text)
     assert notes.startswith("The first stable release") and "What breaks for a user of 0.6.0" in notes
+
+def test_the_unreleased_section_gives_one_python_range_and_it_is_the_one_of_setup_py():
+    # the entries of a release say what it is, not the steps that were taken to get there: a range that an earlier step
+    # had would be wrong for whoever reads the section as the notes of the release
+    bounds = re.search(r"python_requires\s*=\s*['\"]>=3\.(\d+),\s*<3\.(\d+)", read("setup.py"))
+    first, last = bounds.group(1), int(bounds.group(2)) - 1
+    text = " ".join(unreleased().split())
+    assert set(re.findall(r"Python 3\.\d+ to 3\.\d+", text)) == {f"Python 3.{first} to 3.{last}"}
+    assert set(re.findall(r"`python_requires` is `([^`]+)`", text)) == {f">=3.{first},<3.{last + 1}"}
