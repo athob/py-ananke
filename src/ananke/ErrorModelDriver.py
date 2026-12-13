@@ -75,11 +75,13 @@ class ErrorModelDriver:
 
             ignore : bool
                 Optional, if True the post-processing pipeline that follows a run
-                does not apply the error model. Default to False.
+                does not apply the error model, which is then not checked either.
+                Default to False.
         """
         self.__ananke: Ananke = ananke
         self.__parameters: Dict[str, Any] = kwargs
-        self._test_error_model()
+        if not self.ignore:
+            self._test_error_model()
     
     def __getattr__(self, item: str) -> Any:
         """

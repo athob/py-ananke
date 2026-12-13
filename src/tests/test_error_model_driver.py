@@ -77,6 +77,23 @@ def test_the_parameters_are_those_that_are_given_and_the_errors_are_not_ignored_
     assert ErrorModelDriver(FakeAnanke(), error_model=model, ignore=True).ignore is True
 
 
+def test_an_error_model_that_is_ignored_is_not_checked_and_a_system_without_one_does_not_warn():
+    calls = []
+
+    def model(df):
+        calls.append(len(df))
+        raise AssertionError("an ignored error model is not applied")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        driver = ErrorModelDriver(FakeAnanke(photosystems=[FakePhotoSystem("fake/missing", ["g"])]), ignore=True)
+        assert driver.ignore and ErrorModelDriver(FakeAnanke(), error_model=model, ignore=True).ignore
+    assert not calls
+    with pytest.raises(AssertionError):                                              # (while a model that is not ignored is)
+        ErrorModelDriver(FakeAnanke(), error_model=model)
+    assert len(calls) == 1
+
+
 def test_the_error_model_is_the_one_that_is_given():
     model = [constant_model(g=0.1), {"r": 0.2}]
     assert ErrorModelDriver(FakeAnanke(), error_model=model).error_model is model
@@ -387,8 +404,9 @@ def test_the_examples_of_the_errors_in_the_readme_are_what_the_driver_accepts_an
     driver = ErrorModelDriver(ananke, **own_model["err_params"])
     assert not driver.ignore
     assert driver._expand_and_apply_error_model(catalogue(3), driver.error_model) == {"gaia__dr2_g": 0.01}
-    # and `ignore` is what the second example asks for
-    with pytest.warns(UserWarning, match="default_error_model isn't defined for photometric system fake/system"):
+    # and `ignore` is what the second example asks for, which has no warning of a default model that it would not use
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
         assert ErrorModelDriver(ananke, **no_errors["err_params"]).ignore       # (the fake system has no default model to try)
     # a function, a dictionary of arrays and a list of them are accepted, the last one counting for a property
     model = [constant_model(gaia__dr2_g=0.1, pi=0.2), {"gaia__dr2_g": np.array([0.3, 0.3, 0.3])}]
