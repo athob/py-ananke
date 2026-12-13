@@ -480,8 +480,9 @@ repository (tests, CI and CD, locked tools, documentation) that the release was 
 - The CI badge of the README pointed at a workflow that no longer exists, and showed the
   branch that CI never runs on: it shows the `CI` workflow on `develop`.
 - `CITATION.cff` gave the date of the article as a date where the format expects text.
-- Two tests looked for the bare address `https://vizier.cds.unistra.fr` in a text, which CodeQL
-  reads as an incomplete check of a URL: they look for the words that go with it.
+- Three tests looked for a bare address (`https://vizier.cds.unistra.fr`, `raw.githubusercontent.com`)
+  in a text, which CodeQL reads as an incomplete check of a URL: they look for the words that go
+  with it, or use a regular expression.
 - The helpers of `ananke.utils` force quantities into numpy arrays, because astropy does
   not implement `tolist` for them, and a functionality of scipy's interpolation that scipy
   deprecated is no longer used, which is why scipy 1.8 or later is required.

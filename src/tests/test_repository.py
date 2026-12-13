@@ -560,7 +560,7 @@ def test_the_docstrings_give_the_address_of_a_figure_only_as_the_target_of_the_f
     problems = [f"{path.relative_to(ROOT)}:{node.lineno} {node.name}: {line.strip()}"
                 for path, node in documentable_nodes()
                 for line in (ast.get_docstring(node, clean=False) or "").splitlines()
-                if "raw.githubusercontent.com" in line and not re.fullmatch(r" *:target: \S+", line)]
+                if re.search(r"raw\.githubusercontent\.com", line) and not re.fullmatch(r" *:target: \S+", line)]
     assert not problems, problems
 
 
@@ -680,9 +680,10 @@ def test_contributing_names_each_job_that_installs_this_repository_itself():
 
 
 def test_no_test_looks_for_a_bare_url_in_a_text():
-    # CodeQL reads `"https://host" in text` (and startswith, endswith) as an incomplete check of a URL
-    # (py/incomplete-url-substring-sanitization, a high alert): the words that go with the address are looked for
-    bare = re.compile(r"(?i)https?://[^/\s]+/?")
+    # CodeQL reads `"https://host" in text` and `"host.com" in text` (and startswith, endswith) as an incomplete
+    # check of a URL (py/incomplete-url-substring-sanitization, a high alert): the words that go with the address
+    # are looked for, or a regular expression, which it does not read so
+    bare = re.compile(r"(?i)(https?://)?([a-z0-9-]+\.)+(com|org|edu|gov|uk|net|io|fr)/?")
     found = []
     for path in sorted((ROOT / "src" / "tests").glob("*.py")):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):

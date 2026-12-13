@@ -342,7 +342,7 @@ def test_the_figures_of_the_age_windows_are_all_in_the_notes_of_the_kernels_driv
     shown = re.findall(r"^\.\. figure:: /_static/(age_windows_\w+\.svg)$", notes, flags=re.MULTILINE)
     figures = (root / "docs/source/_static").glob("age_windows_*.svg")
     assert sorted(shown) == sorted(path.name for path in figures)
-    assert "figure::" not in parameters and "raw.githubusercontent.com" not in parameters
+    assert "figure::" not in parameters and not re.search(r"raw\.githubusercontent\.com", parameters)
     assert "The Notes show the windows that these keys make." in parameters
 
 
