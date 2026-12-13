@@ -97,7 +97,7 @@ Every magnitude of the catalog is the sum of four numbers, and the catalog keeps
 
 - $M$ is the absolute magnitude, which Galaxia reads from its isochrones, and the catalog keeps it in `gaia__dr2_g_Intrinsic`.
 - $\mu$ is the distance modulus of the star, which Galaxia makes with the star, in `dmod`.
-- $A$ is the extinction in the band, in `A_gaia__dr2_g`: the coefficient of the band times the extinction $A_0$, which the catalog keeps in `A_0`, next to the reddening `E(B-V)` and the column density `log10_NH` (see Extinction).
+- $A$ is the extinction in the band, in `A_gaia__dr2_g`: the coefficient of the band times the extinction $A_0$, which the catalog keeps in `A_0`, next to the reddening `E(B-V)` and the column density `col_NH` (see Extinction).
 - $\epsilon$ is the error that is drawn for the star, in `gaia__dr2_g_Err`, from a gaussian whose standard deviation $\sigma$ is in `gaia__dr2_g_Sig`.
 
 The column `gaia__dr2_g` is their sum, $m = M + \mu + A + \epsilon$. Galaxia writes it as $M$, and `run` then goes through three post-processing steps, in this order, which its progress messages name. `observed_magnitudes` keeps $M$ in `gaia__dr2_g_Intrinsic` and adds $\mu$. `extinctions` adds $A$, if the particles have a column density `log10_NH` or `e_params` has an `mw_model`: without either there is no dust, and no `A_` column. `error_modeling` adds $\epsilon$, unless `err_params` has `'ignore': True`. With `run(no_post_processing=True)` the magnitude stays the absolute one. A step does not redo what it finds already done, so that a step that stopped part of the way can be run again without a magnitude getting its distance modulus, its extinction or its error twice.

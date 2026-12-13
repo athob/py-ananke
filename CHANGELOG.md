@@ -506,6 +506,11 @@ repository (tests, CI and CD, locked tools, documentation) that the release was 
 - Three tests looked for a bare address (`https://vizier.cds.unistra.fr`, `raw.githubusercontent.com`)
   in a text, which CodeQL reads as an incomplete check of a URL: they look for the words that go
   with it, or use a regular expression.
+- The documentation of `Ananke.run`, a line of the README and the example notebook named the column density of
+  the catalog `log10_NH`, which is the key of the particles: the catalog has it as `col_NH`, in cm^-2 and not as a
+  logarithm. The notebook also lists the columns `{X}_Clean` and `partitionid` of the catalog and the keys
+  `partitionid` and `mass` of the particles, says which parameters of `run` are not implemented (it said that some
+  are) and has two typos fewer.
 - The helpers of `ananke.utils` force quantities into numpy arrays, because astropy does
   not implement `tolist` for them, and a functionality of scipy's interpolation that scipy
   deprecated is no longer used, which is why scipy 1.8 or later is required.

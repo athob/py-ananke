@@ -527,7 +527,7 @@ def test_the_docstring_of_the_extinction_driver_is_filled_in_with_what_it_is_giv
 # what the docstrings that utils.format_docstring fills in have for placeholders, and the names that these stand for: where
 # the docstring says one of them it is with its placeholder, so that it says what the code has if the code changes
 FILLED_IN = {("Ananke.py", "Ananke", "__init__"): ["pos3", "vel3", "padova/GAIA__DR2", "G,Gbp-Grp"],
-             ("Ananke.py", "Ananke", "run"): ["_Intrinsic", "A_", "_Sig", "_Err", "_Clean", "dmod", "log10_NH", "E(B-V)", "A_0"],
+             ("Ananke.py", "Ananke", "run"): ["_Intrinsic", "A_", "_Sig", "_Err", "_Clean", "dmod", "log10_NH", "col_NH", "E(B-V)", "A_0"],
              ("ExtinctionDriver.py", "ExtinctionDriver", "__init__"): ["log10_NH", "A_0"]}
 
 
@@ -612,6 +612,51 @@ def test_the_docstrings_give_the_address_of_a_figure_only_as_the_target_of_the_f
                 for line in (ast.get_docstring(node, clean=False) or "").splitlines()
                 if re.search(r"raw\.githubusercontent\.com", line) and not re.fullmatch(r" *:target: \S+", line)]
     assert not problems, problems
+
+
+def test_the_docstring_of_run_gives_the_column_density_that_the_extinction_adds_as_col_NH_and_not_as_a_logarithm():
+    tree = ast.parse(read("src/ananke/Ananke.py"))
+    run = next(member for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "Ananke"
+               for member in node.body if isinstance(member, ast.FunctionDef) and member.name == "run")
+    text = " ".join(ast.get_docstring(run, clean=True).split())
+    assert "via key ``{col_NH}``" in text and "key ``{log10_NH}`` is that of the particles" in text
+    assert "logarithmic scale via key" not in text
+    assert re.search(r"^        col_NH = ExtinctionDriver\._interp_col_dens,$", read("src/ananke/Ananke.py"), flags=re.M)
+
+
+def notebook_markdown(starting):
+    """The text of the markdown cell of the example notebook that starts with a given text."""
+    notebook = json.loads(read("jupyter/example_notebook.ipynb"))
+    (text,) = ["".join(cell["source"]) for cell in notebook["cells"]
+               if cell["cell_type"] == "markdown" and "".join(cell["source"]).startswith(starting)]
+    return text
+
+
+def test_the_notebook_lists_the_columns_of_the_catalog_as_the_code_makes_them():
+    # the catalog has the column density of the stars as `col_NH`, in cm^-2: `log10_NH` is the key of the particles, which the
+    # extinction step reads and does not write; and it has the copies without the error and the partition of each star
+    cell = notebook_markdown("The output is saved as")
+    keys = re.findall(r"^- keys? (.*?) for ", cell, flags=re.M)
+    extinction = read("src/ananke/ExtinctionDriver.py")
+    (column,) = re.findall(r'^    _interp_col_dens = "(\w+)"', extinction, flags=re.M)
+    assert f"`{column}`" in keys and "`log10_NH`" not in keys
+    assert re.search(r"^    _col_density = \"log10_NH\"", extinction, flags=re.M)         # (the key of the particles)
+    (clean,) = re.findall(r"^    _clean_formatter = '(.*)'", read("src/ananke/ErrorModelDriver.py"), flags=re.M)
+    assert f"`{clean.format('{X}')}`" in keys and "`partitionid`" in keys
+
+
+def test_the_notebook_lists_the_keys_of_the_particles_that_the_dummy_input_has_and_the_parameters_that_are_not_implemented():
+    cell = notebook_markdown("The input data must be formatted")
+    keys = re.findall(r"^- keys? `(\w+)`", cell, flags=re.M)
+    assert {"pos3", "vel3", "massinit", "age", "feh", "parentid", "id", "partitionid", "mass", "log10_NH", "dform", "alpha"} <= set(keys)
+    # the warning names the parameters that Galaxia says are not implemented, and none of those that the notebook lists
+    runs = notebook_markdown("As mentioned above")
+    listed = set(re.findall(r"^- `(\w+)`", runs, flags=re.M))
+    warning = re.search(r"<p>(.*?)</p>", runs, flags=re.S).group(1)
+    named = set(re.findall(r"<code>(\w+)</code>", warning))
+    assert {"max_gen_workers", "star_type", "geometry_opt", "survey_area", "pop_id", "warp_flare_on", "photo_error"} <= named
+    assert listed and not listed & named, listed & named
+    assert "currently not properly implemented" not in runs
 
 
 def test_no_heading_of_the_documentation_is_followed_by_a_rule():

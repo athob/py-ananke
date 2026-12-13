@@ -270,6 +270,9 @@ def test_the_readme_names_the_columns_of_the_band_as_the_code_makes_them_and_the
         assert f"`{column}`" in section, column
     # the keywords of the steps are those of the code
     assert "`log10_NH`" in section and EXTINCTION.ExtinctionDriver._col_density == "log10_NH"
+    # (the column density that the catalog keeps is not the one of the particles, and it is not a logarithm)
+    assert "the column density `col_NH`" in section and EXTINCTION.ExtinctionDriver._interp_col_dens == "col_NH"
+    assert "column density `log10_NH` (see Extinction)" not in section
     assert "`E(B-V)`" in section and EXTINCTION.ExtinctionDriver._reddening == "E(B-V)"
     assert "`run(no_post_processing=True)`" in section
     assert "no_post_processing" in inspect.signature(ANANKE.Ananke.run).parameters

@@ -601,10 +601,11 @@ class Ananke:
               ``{log10_NH}``) or the extinction driver has a 'mw_model', adds
               the extinction of each band to its magnitude, and stores it in the
               prefixed ``{A_}`` keys. It also adds 3 properties: the
-              line-of-sight hydrogen column density in {log10_NH_unit} and
-              decimal logarithmic scale via key ``{log10_NH}``, the reddening
-              index via key ``{E_B_V}``, and the reference extinction (which
-              extinction coefficients are based on) via key ``{A_0}``.
+              line-of-sight hydrogen column density in {col_NH_unit} via key
+              ``{col_NH}`` (not its logarithm: the key ``{log10_NH}`` is that of
+              the particles), the reddening index via key ``{E_B_V}``, and the
+              reference extinction (which extinction coefficients are based
+              on) via key ``{A_0}``.
             * The error model, unless it is told to ignore, draws for each
               property that it covers an error from a gaussian, and adds it to
               the property. The standard deviations are stored in the suffixed
@@ -656,7 +657,8 @@ class Ananke:
         _Err = ErrorModelDriver._error_template(""),
         _Clean = ErrorModelDriver._clean_template(""),
         log10 = "$log_{10}$",
-        log10_NH_unit = "$cm^{-2}$",
+        col_NH_unit = "$cm^{-2}$",
+        col_NH = ExtinctionDriver._interp_col_dens,
         log10_NH = _log10NH,
         E_B_V = ExtinctionDriver._reddening,
         A_0 = ExtinctionDriver._extinction_0)
