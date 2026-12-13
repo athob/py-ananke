@@ -460,9 +460,10 @@ def test_the_examples_of_the_kernels_in_the_readme_are_what_the_driver_accepts_a
     ananke = importlib.import_module("..ananke.Ananke", __package__).Ananke
     assert inspect.signature(ananke.__init__).parameters["ngb"].default == 64 and "64 by default" in section
     assert "k_factor : float" in source
-    # and the docstring of `ngb` says the same, and which numbers of neighbors Galaxia supports
+    # and the docstring of `ngb` says the same, and that Galaxia records it and does not use it
     entry = next(" ".join(node.body[0].value.value.split()) for node in ast.walk(ast.parse(source))
                  if isinstance(node, ast.FunctionDef) and node.name == "__init__" and ast.get_docstring(node))
     assert "ngb : int Number of neighbours to use in kernel density estimation. Default to {_def_ngb}." in entry
     assert ananke._def_ngb == 64
-    assert "neighbours that Galaxia is given, which supports 8, 32, 64 and 128." in entry
+    assert "It is also given to Galaxia, which records it as a fact of the kernels and does not use it." in entry
+    assert "supports" not in entry and "8, 32, 64" not in entry, "Galaxia accepts any positive number of neighbours"

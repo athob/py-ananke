@@ -50,6 +50,8 @@ Installing `py-ananke` also installs its two siblings, [`py-EnBiD-ananke`](https
 
 The build takes a few minutes.
 
+Running a survey needs the network too: Galaxia asks the SVO filter profile service, once for each photometric system, for what it records about the filters. Without the network the run still works, with a warning, and what comes from the service is `NaN` in the output files.
+
 ### Troubleshooting installation
 
 If importing the package fails after an installation that seemed to work, or if you install into a second environment, `pip` may have reused a wheel that it built and cached for another environment, where the C++ programs were built. Run the installation again with `--no-cache-dir`, so that they are built again:
@@ -188,7 +190,7 @@ This step is Galaxia's, and not `py-ananke`'s. For each particle, [Galaxia](http
 
 *What Galaxia does with a particle, as a sketch with toy numbers: the stars, larger when they are more massive, are spread over the kernel of the particle, and the survey keeps those that are in the shell of distances around the observer and bright enough.*
 
-How Galaxia does it, and what it does with the stars once they are made, is described in the [under the hood section of the `py-Galaxia-ananke` README](https://github.com/athob/py-Galaxia-ananke#whats-under-the-hood).
+How Galaxia does it is described in the [Stellar Population Synthesis](https://github.com/athob/py-Galaxia-ananke#stellar-population-synthesis) part of the under the hood section of the `py-Galaxia-ananke` README, and what it does with the stars once they are made in its [Output catalogue](https://github.com/athob/py-Galaxia-ananke#output-catalogue) part. The temperature, the luminosity, the gravity and the masses of a star (`teff`, `lum`, `grav`, `mact` and `mtip`) come from the isochrone of the first photometric system that you give: the other systems add magnitudes only.
 
 ### Extinction
 

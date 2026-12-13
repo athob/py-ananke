@@ -38,7 +38,8 @@ What breaks for a user of 0.6.0, under Changed and under Removed: the survey key
 longer accepts; the partition ids of a survey, which are a dataset of their own, `partition_id`;
 a survey parameter that does not exist, which is refused; `append_hash`, which defaults to
 `True`; the isochrones that were replaced, and with them the catalogs of `GAIA__DR2` and of
-other photometric systems; `LinearNDInterpolatorExtrapolator`, which is named
+other photometric systems; the HDF5 files of the output, which have a fourth group,
+`PhotoSystems`, and the names of the files of a survey, which change; `LinearNDInterpolatorExtrapolator`, which is named
 `LinearNDInterpolatorNNExtrapolator`; and `galaxia_isochrones`, which is removed. `fsample` is
 deprecated in favour of `sampling_factor`. The details follow, and so does the work on the
 repository (tests, CI and CD, locked tools, documentation) that the release was prepared with.
@@ -329,7 +330,7 @@ repository (tests, CI and CD, locked tools, documentation) that the release was 
   the major number was still `0` and a minor version could change it. The security policy
   says that security fixes go into the latest release only, and no longer that the package is in
   initial development.
-- The two siblings are pinned at `py-EnBiD-ananke` 1.0.0 and `py-Galaxia-ananke` 1.0.0rc0.
+- The two siblings are pinned at `py-EnBiD-ananke` 1.0.0 and `py-Galaxia-ananke` 1.0.0rc1.
   What reaches whoever uses py-ananke, as the changelog of py-Galaxia-ananke tells it:
   **Breaking:** the list of the partition ids of a survey, which the output files held in
   their metadata, is a dataset of its own, `partition_id`, in a new HDF5 group,
@@ -338,7 +339,15 @@ repository (tests, CI and CD, locked tools, documentation) that the release was 
   value of `caching`, so the names of the input and of the survey carry the first seven
   characters of their hash; and the isochrones of several photometric systems, `GAIA__DR2`
   among them, are replaced by those of a newer release of the CMD service, so that the
-  catalogs they give differ from those of 0.6.0.
+  catalogs they give differ from those of 0.6.0; every HDF5 file of the output has a fourth
+  root group, `PhotoSystems`, the legend of the photometric systems (one row for each
+  magnitude column of `StarCatalog`), and two more root attributes, `Photometric_system_legend`
+  and `Photometric_system_legend_source`, so that a reader that expects exactly three groups
+  breaks; the number of neighbours is no longer a parameter of the backend, so the file of the
+  kernels is named `<name>_d<dim>_den.ebf`, without it, and the hash of a survey, and the names
+  that carry it, change; and a run asks the SVO filter profile service for the filters, once
+  for each photometric system, which it did not before (without the network it still works,
+  with a warning).
 - `fsample` is deprecated in favour of `sampling_factor`, the sampling factor of the whole
   survey: py-Galaxia-ananke still accepts `fsample`, with a warning, and with one
   generation, the default, the two mean the same. The docstrings, the example test and
@@ -653,8 +662,8 @@ repository (tests, CI and CD, locked tools, documentation) that the release was 
 - The first step of the pipeline in the README said that EnBiD estimates the density of the particle in phase space and
   that it gives the kernel from it: EnBiD runs three times, on the positions, on the velocities and on both, and what
   the particle is given is two sizes, one in position and one in velocity.
-- `Ananke` says in its docstring that `ngb` defaults to 64, and that it is also the number of neighbors that Galaxia is
-  given, which supports 8, 32, 64 and 128.
+- `Ananke` says in its docstring that `ngb` defaults to 64, and that it is also given to Galaxia, which records it and
+  does not use it.
 - The docstrings that `utils.format_docstring` fills in give what they are filled in with by their placeholders, where
   they wrote some of it out: the key `_Err` in `Ananke.run`, and `A_0` and `log10_NH` in `ExtinctionDriver`. The values of
   the placeholders of `Ananke.run` are read from the drivers (the suffixes and prefixes of the columns, `E(B-V)`, `A_0`)

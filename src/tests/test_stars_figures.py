@@ -328,7 +328,8 @@ def test_the_readme_has_the_stars_between_the_age_windows_and_the_extinction_and
 def test_the_readme_sends_to_the_under_the_hood_section_of_the_readme_of_galaxia_for_the_details():
     section = stars_of_the_readme()
     links = re.findall(r"\]\((https://github\.com/athob/py-Galaxia-ananke[^)]*)\)", section)
-    assert links == ["https://github.com/athob/py-Galaxia-ananke#whats-under-the-hood"]
+    assert links == ["https://github.com/athob/py-Galaxia-ananke#stellar-population-synthesis",
+                     "https://github.com/athob/py-Galaxia-ananke#output-catalogue"]
     assert "This step is Galaxia's, and not `py-ananke`'s." in section
 
 
@@ -336,7 +337,9 @@ def test_what_the_readme_says_of_the_stars_is_what_the_figure_shows():
     section = " ".join(stars_of_the_readme().split())
     for statement in ("spreads stars over its kernel", "draws their masses from an initial mass function",
                       "reads their magnitudes from isochrones at the age and metallicity of the particle",
-                      "from the observer that you give", "the shell of distances", "color-magnitude limits"):
+                      "from the observer that you give", "the shell of distances", "color-magnitude limits",
+                      "come from the isochrone of the first photometric system that you give",
+                      "the other systems add magnitudes only"):
         assert statement in section, statement
     # and it is what the step of the list of the steps says of it, from which the part on the hood goes
     readme = (ROOT / "README.md").read_text()

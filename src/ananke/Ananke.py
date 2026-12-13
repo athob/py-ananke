@@ -87,8 +87,8 @@ class Ananke:
                 Name for the pipeline
 
             ngb : int
-                Number of neighbours to use in kernel density estimation. Default to {_def_ngb}. It is also the number of
-                neighbours that Galaxia is given, which supports 8, 32, 64 and 128.
+                Number of neighbours to use in kernel density estimation. Default to {_def_ngb}. It is also given to Galaxia,
+                which records it as a fact of the kernels and does not use it.
 
             caching : bool
                 Whether the work that is already done for the same input, in

@@ -32,7 +32,7 @@ def _temp(df: Any) -> Dict[str, NDArray]:
     Parameters
     ----------
     df : pandas.DataFrame or vaex.DataFrame
-        The stars, with their magnitudes ``gaia__dr2_g`` and ``gaia__dr2_grp`` and their effective temperature ``teff``.
+        The stars, with their magnitudes ``gaia__dr2_g`` and ``gaia__dr2_grp`` and their effective temperature ``teff``, in Kelvin.
 
     Returns
     -------

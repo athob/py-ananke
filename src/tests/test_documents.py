@@ -272,6 +272,13 @@ def test_the_unreleased_section_opens_with_the_summary_of_the_first_stable_relea
     assert "What a user gets:" in summary and "What breaks for a user of 0.6.0" in summary
     assert unreleased().count("\n### Added\n") == 1
 
+def test_the_readme_says_that_a_run_asks_the_svo_service_and_works_without_the_network():
+    requirements = read("README.md").split("\n### Requirements\n", 1)[1].split("\n### ", 1)[0]
+    requirements = " ".join(requirements.split())
+    assert "Galaxia asks the SVO filter profile service, once for each photometric system" in requirements
+    assert "Without the network the run still works, with a warning" in requirements
+    assert "network access, git and `tar`" in requirements, "the installation needs the network too"
+
 def test_the_summary_gives_the_pythons_that_the_package_supports():
     bounds = re.search(r"python_requires\s*=\s*['\"]>=3\.(\d+),\s*<3\.(\d+)", read("setup.py"))
     assert bounds, "setup.py no longer gives python_requires the way this test reads it"
