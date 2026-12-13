@@ -20,6 +20,7 @@ import tempfile
 import random
 import string
 import pathlib
+import re
 import types
 import itertools
 import contextlib
@@ -118,3 +119,27 @@ def fresh_package():
 
 if __name__ == '__main__':
     pass
+
+
+# -- the Pythons of the package: allowed, experimental and supported ------------------------
+
+def _read_text(path):
+    return (pathlib.Path(__file__).resolve().parents[2] / path).read_text(encoding="utf-8")
+
+
+def allowed_pythons():
+    """The first and the last minor version of Python 3 that python_requires in setup.py allows."""
+    bounds = re.search(r"python_requires\s*=\s*['\"]>=3\.(\d+),\s*<3\.(\d+)", _read_text("setup.py"))
+    return int(bounds.group(1)), int(bounds.group(2)) - 1
+
+
+def experimental_pythons():
+    """The minor versions of Python 3 that the matrix of the install job of ci.yml marks as experimental: allowed, not supported yet."""
+    return sorted(int(minor) for minor in re.findall(r'-\s*python-version:\s*"3\.(\d+)"\s*\n\s*experimental:\s*true\b',
+                                                   _read_text(".github/workflows/ci.yml")))
+
+
+def supported_pythons():
+    """The first and the last minor version of Python 3 that are supported: the ones that python_requires allows, but the experimental ones."""
+    first, last = allowed_pythons()
+    return first, last - len(experimental_pythons())

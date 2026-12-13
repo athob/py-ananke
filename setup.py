@@ -37,13 +37,13 @@ setup(name=NAME,
       classifiers=__classifiers__,
       license=__license__,
       copyright=__copyright__,
-      python_requires='>=3.9,<3.15',
+      python_requires='>=3.9,<3.16',
       packages=setuptools.find_namespace_packages(
           SRC_DIR, exclude=['tests']),
       package_dir={'': SRC_DIR},
       package_data=make_package_data(),
       include_package_data=True,
       install_requires=append_install_requires_with_submodules(
-          ["numpy>=1.22,<3", "scipy>=1.8,<2", "pandas>=2,<3", "docstring_parser>=0.16,<0.18", "astroquery>=0.4.2,<1", "opencv-python>=4.9,<6"]),
+          ["numpy>=1.22,<3", "scipy>=1.8,<2", "pandas>=2,<4", "docstring_parser>=0.16,<0.18", "astroquery>=0.4.2,<1", "opencv-python>=4.9,<6"]),
       cmdclass=make_cmdclass(),
       )

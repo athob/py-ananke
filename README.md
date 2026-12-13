@@ -50,6 +50,8 @@ Installing `py-ananke` also installs its two siblings, [`py-EnBiD-ananke`](https
 
 The build takes a few minutes.
 
+Python 3.15 is allowed but not supported yet ([issue 18](https://github.com/athob/py-ananke/issues/18) follows what it waits for). To install the package on it, `pip` builds `h5py` from source, which needs the HDF5 library with its headers (the package `libhdf5-dev` on Debian and Ubuntu) and a C compiler, and `dill` has to come from its git master, where `code.co_lnotab` is handled: `pip install git+https://github.com/uqfoundation/dill.git`.
+
 Running a survey needs the network too: Galaxia asks the SVO filter profile service, once for each photometric system, for what it records about the filters. Without the network the run still works, with a warning, and what comes from the service is `NaN` in the output files.
 
 ### Troubleshooting installation

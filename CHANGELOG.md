@@ -377,10 +377,18 @@ repository (tests, CI and CD, locked tools, documentation) that the release was 
 - CI installs the tools it uses, ruff and pytest, from the hash-locked requirements: pip
   refuses anything that is not what the lock says. So does the CD workflow with the tools
   that build the package.
-- Python 3.9 to 3.14 is supported: `python_requires` is `>=3.9,<3.15`, the Pythons that the
-  tests of CI run on, where it was `>=3.8` with no ceiling; the classifiers name them, so
+- Python 3.9 to 3.14 is supported: the Pythons that the tests of CI run on, where a failure
+  holds a release back (it was `>=3.8` with no ceiling); the classifiers name them, so
   that PyPI shows them; and the README says so too, where it said Python above 3.7.12 and
-  below 3.11.
+  below 3.11. `python_requires` is `>=3.9,<3.16`: Python 3.15 is allowed and not supported yet.
+- Python 3.15 is allowed and not supported yet: the classifiers, the README and the range of Pythons that are
+  supported stay at 3.9 to 3.14. It is experimental in CI (`experimental: true` in the matrix of the install job, the only job
+  that may fail without holding `stable` back), as two requirements have no release for it: `h5py` has no wheel for it and is
+  built from source, and `dill` reads `code.co_lnotab`, which 3.15 removed, and is installed from its git master, at a commit
+  that is known to work, where that is fixed. The README says how, the two steps of CI that do it say that they go when a
+  release has what is missing, and [issue 18](https://github.com/athob/py-ananke/issues/18) follows them, with [the issue of py-Galaxia-ananke](https://github.com/athob/py-Galaxia-ananke/issues/9):
+  3.15 is then supported. The package takes pandas 3 as well (`pandas>=2,<4`, it was `<3`): which one is installed is up to
+  vaex 4.20, which requires 3.1 or later on 3.15 and below 3 on the other Pythons.
 - The workflow that drafts the JOSS paper follows the example of the JOSS documentation: it
   uploads the PDF as it is (`archive: false`, which `upload-artifact` 7 allows) and uses the
   current versions of `checkout` and `upload-artifact`. It only runs when the paper or the

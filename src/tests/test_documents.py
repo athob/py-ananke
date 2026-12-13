@@ -25,6 +25,8 @@ import re
 
 import pytest
 
+from .utils import allowed_pythons, supported_pythons
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 _spec = importlib.util.spec_from_file_location("release_meta", ROOT / ".github" / "scripts" / "release_meta.py")
 release_meta = importlib.util.module_from_spec(_spec)
@@ -280,9 +282,7 @@ def test_the_readme_says_that_a_run_asks_the_svo_service_and_works_without_the_n
     assert "network access, git and `tar`" in requirements, "the installation needs the network too"
 
 def test_the_summary_gives_the_pythons_that_the_package_supports():
-    bounds = re.search(r"python_requires\s*=\s*['\"]>=3\.(\d+),\s*<3\.(\d+)", read("setup.py"))
-    assert bounds, "setup.py no longer gives python_requires the way this test reads it"
-    first, last = int(bounds.group(1)), int(bounds.group(2)) - 1
+    first, last = supported_pythons()
     assert f"Python 3.{first} to 3.{last};" in " ".join(summary_of_the_release().split())
 
 def test_what_the_summary_says_breaks_is_told_under_changed_or_removed():
@@ -303,8 +303,7 @@ def test_the_summary_goes_into_the_notes_of_the_release_when_the_section_is_rena
 def test_the_unreleased_section_gives_one_python_range_and_it_is_the_one_of_setup_py():
     # the entries of a release say what it is, not the steps that were taken to get there: a range that an earlier step
     # had would be wrong for whoever reads the section as the notes of the release
-    bounds = re.search(r"python_requires\s*=\s*['\"]>=3\.(\d+),\s*<3\.(\d+)", read("setup.py"))
-    first, last = bounds.group(1), int(bounds.group(2)) - 1
+    first, last = supported_pythons()
     text = " ".join(unreleased().split())
     assert set(re.findall(r"Python 3\.\d+ to 3\.\d+", text)) == {f"Python 3.{first} to 3.{last}"}
-    assert set(re.findall(r"`python_requires` is `([^`]+)`", text)) == {f">=3.{first},<3.{last + 1}"}
+    assert set(re.findall(r"`python_requires` is `([^`]+)`", text)) == {f">=3.{first},<3.{allowed_pythons()[1] + 1}"}

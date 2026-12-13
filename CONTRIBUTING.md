@@ -119,8 +119,9 @@ takes about seven minutes. Its jobs:
 - **workflows**: [actionlint](https://github.com/rhysd/actionlint) on the workflow
   files. You can run it locally too.
 - **install**: for each Python version from 3.9 to 3.14, fetches the two siblings (shallow:
-  the commits this repository pins), installs the package and runs `pytest src`; the run on
-  Python 3.12 also puts the coverage of the tests in the summary of the run.
+  the commits this repository pins), installs the package and runs `pytest src`; the same on
+  Python 3.15, which is allowed and not supported yet, and whose failure is shown without holding
+  `stable` back; the run on Python 3.12 also puts the coverage of the tests in the summary of the run.
 - **types**: checks the type hints of the package with [mypy](https://mypy.readthedocs.io/), on
   Python 3.12 (its settings are in `pyproject.toml`), and, in a second run with its own
   settings (`.github/mypy-build.ini`), the tools that build py-ananke, which `setup.py`
@@ -248,10 +249,14 @@ done
 
 ## Conventions
 
-- **Supported Pythons** are the ones in `python_requires` in `setup.py`
-  (currently 3.9 up to 3.14). CI covers all of them, and the classifiers in
-  `src/ananke/__metadata__.py` name them for PyPI: the tests check that the three agree.
-  The ceiling is the one of py-Galaxia-ananke, the lower of the two siblings'.
+- **Supported Pythons** are the ones that the classifiers in `src/ananke/__metadata__.py` name for PyPI
+  (currently 3.9 up to 3.14): CI covers all of them, and a failure holds `stable` back. `python_requires` in `setup.py`
+  allows them and the newer Pythons that have been left open: those are **experimental** (`experimental: true` in the matrix
+  of CI, currently 3.15), which are tested too, where a failure is shown and holds nothing back, and which the README says
+  are not supported yet. The ceiling is the one of py-Galaxia-ananke, the lower of the two siblings'.
+  To support an experimental Python once what it needs has a release, take its `experimental: true` and the steps that make
+  up for the releases out of CI, add its classifier, and say it in the README, the changelog and here: the tests check that
+  these agree. [Issue 18](https://github.com/athob/py-ananke/issues/18) follows what Python 3.15 waits for.
 - **Type hints** come from the `typing` module (`Optional[int]`, `Union[int, str]`), and not as
   `int | None`: Python 3.9 evaluates an annotation when its function is defined, and refuses that
   form, unless the module has `from __future__ import annotations`. mypy cannot warn about it, as

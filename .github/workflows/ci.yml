@@ -84,10 +84,13 @@ jobs:
     # push to that branch: only those from forks need to run here.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ${{ matrix.os || 'ubuntu-latest' }}
+    # An experimental Python is allowed by python_requires and not supported yet (the classifiers do not name it): it
+    # runs the tests, and its failure is shown without holding stable back. It is the only job that may fail.
+    continue-on-error: ${{ matrix.experimental || false }}
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
         include:
           # The Pythons past their end of life test with their own lock of the test tools,
           # which holds a version of each for every Python (see the .in next to it): the
@@ -97,6 +100,8 @@ jobs:
             os: ubuntu-22.04
           - python-version: "3.10"
             test-lock: requirements-frozen/requirements-test.txt
+          - python-version: "3.15"
+            experimental: true
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -113,9 +118,30 @@ jobs:
       id: pythonsetup
       with:
         python-version: ${{ matrix.python-version }}
+    - name: Install the HDF5 library, for h5py to build from source
+      # h5py has no wheel for Python 3.15 yet (3.16.0 is the latest, with none for cp315): remove this step
+      # when a release has them. https://github.com/athob/py-ananke/issues/18 follows it
+      if: matrix.python-version == '3.15'
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes libhdf5-dev
     - name: Install package
       run: |
         pip install .
+    - name: Use the dill that handles Python 3.15, for the tests
+      # dill 0.4.1, the latest release, reads code.co_lnotab, which Python 3.15 removed (uqfoundation/dill#753): its master has the
+      # fix and no release does. It is taken at a commit that is known to work (the tests of py-Galaxia-ananke pass with it), and its
+      # sources are put first in the path of the tests: remove this step when a release has the fix.
+      # https://github.com/athob/py-ananke/issues/18 follows it
+      if: matrix.python-version == '3.15'
+      env:
+        DILL_COMMIT: c24b1d418f7995ead447c9ea61774c354e6345f7
+      run: |
+        git init --quiet "$RUNNER_TEMP/dill"
+        git -C "$RUNNER_TEMP/dill" fetch --quiet --depth 1 https://github.com/uqfoundation/dill.git "$DILL_COMMIT"
+        git -C "$RUNNER_TEMP/dill" checkout --quiet FETCH_HEAD
+        echo "PYTHONPATH=$RUNNER_TEMP/dill" >> "$GITHUB_ENV"
+        PYTHONPATH="$RUNNER_TEMP/dill" python -c "import dill; print('dill', dill.__version__, 'from', dill.__file__)"
     - name: Test with pytest
       if: matrix.python-version != '3.12'
       run: |

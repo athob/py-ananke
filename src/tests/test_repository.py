@@ -29,6 +29,8 @@ import xml.etree.ElementTree
 
 import pytest
 
+from .utils import allowed_pythons, experimental_pythons, supported_pythons
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 
@@ -90,9 +92,54 @@ def test_cd_publishes_only_on_a_push():
         assert condition and "github.event_name == 'push'" in condition.group(1), \
             f"{name} has to run only on a push: a run by hand must not publish"
 
-def test_no_job_of_ci_is_allowed_to_fail():
-    # a job that may fail is red without holding stable back: if one is ever meant to, say so here
-    assert "continue-on-error" not in read(".github/workflows/ci.yml")
+def test_no_job_of_ci_is_allowed_to_fail_but_the_install_of_an_experimental_python():
+    # a job that may fail is red without holding stable back: if one is ever meant to, say so here. The only one is the job
+    # that installs and tests the package, for the Pythons that the matrix marks as experimental (allowed, not supported yet)
+    allowed_to_fail = re.findall(r"continue-on-error:.*", read(".github/workflows/ci.yml"))
+    assert allowed_to_fail == (["continue-on-error: ${{ matrix.experimental || false }}"] if experimental_pythons() else [])
+    assert not experimental_pythons() or "continue-on-error" in jobs_of("ci.yml")["install"]
+
+def test_the_steps_that_only_python_3_15_needs_say_when_to_remove_them_and_are_for_an_experimental_python():
+    # h5py (no wheel for cp315 yet) is built from source and dill (which reads what 3.15 removed) comes from its master: both are
+    # for as long as no release has it, and the steps say so, so that they are not left in the day it has
+    install = jobs_of("ci.yml")["install"]
+    steps = install.split("\n    - name: ")[1:]
+    needed = [step for step in steps if "if: matrix.python-version == '3.15'" in step]
+    assert [step.splitlines()[0] for step in needed] == ["Install the HDF5 library, for h5py to build from source",
+                                                         "Use the dill that handles Python 3.15, for the tests"]
+    for step in needed:
+        assert re.search(r"remove this step\s*(#\s*)?when a release has", step), step.splitlines()[0]
+    assert 15 in experimental_pythons(), "the steps are for a Python that is not supported: they go with the releases that they stand for"
+    # what is taken from a repository that has no release for it is taken at a commit, not at what its master is the day of the run
+    dill = needed[1]
+    assert re.search(r"^\s+DILL_COMMIT: [0-9a-f]{40}$", dill, flags=re.MULTILINE)
+    assert '"$DILL_COMMIT"' in dill and "git clone" not in dill
+    assert steps.index(needed[0]) < steps.index(next(s for s in steps if s.startswith("Install package")))
+
+def test_the_readme_says_that_an_experimental_python_is_not_supported_yet_and_how_to_install_on_it():
+    # the paragraph, the experimental Python and the two steps of CI go together: the day a release has what is missing, all go.
+    # What the Python waits for is in the issue of this repository that the paragraph links, and that the steps of CI link too
+    readme = " ".join(read("README.md").split())
+    for minor in experimental_pythons():
+        assert f"Python 3.{minor} is allowed but not supported yet" in readme, minor
+    assert ("is allowed but not supported yet" in readme) == bool(experimental_pythons())
+    if 15 in experimental_pythons():
+        for needed in ("`pip` builds `h5py` from source", "`libhdf5-dev`", "a C compiler", "`dill` has to come from its git master",
+                       "`code.co_lnotab`", "`pip install git+https://github.com/uqfoundation/dill.git`"):
+            assert needed in readme, needed
+        issue = re.search(r"\[issue \d+\]\((https://github\.com/athob/py-ananke/issues/\d+)\)", readme)
+        assert issue, "the README does not link the issue that follows what Python 3.15 waits for"
+        install = jobs_of("ci.yml")["install"]
+        for step in (step for step in install.split("\n    - name: ")[1:] if "if: matrix.python-version == '3.15'" in step):
+            assert issue.group(1) in step, step.splitlines()[0]
+        assert issue.group(1) in prose("CONTRIBUTING.md")
+
+def test_contributing_says_which_pythons_are_experimental():
+    contributing = prose("CONTRIBUTING.md")
+    for minor in experimental_pythons():
+        assert f"the same on Python 3.{minor}, which is allowed and not supported yet" in contributing, minor
+        assert f"currently 3.{minor})" in contributing
+    assert "(currently 3.%d up to 3.%d)" % supported_pythons() in contributing
 
 def test_ci_type_checks_the_tools_that_build_py_ananke_with_the_settings_made_for_them():
     ci = read(".github/workflows/ci.yml")
@@ -241,21 +288,24 @@ def test_publishing_waits_for_the_pins_check():
 
 # -- the supported Pythons ---------------------------------------------------------------
 
-def supported_pythons():
-    """The first and the last minor version of Python 3 that python_requires in setup.py allows."""
-    bounds = re.search(r"python_requires\s*=\s*['\"]>=3\.(\d+),\s*<3\.(\d+)", read("setup.py"))
-    return int(bounds.group(1)), int(bounds.group(2)) - 1
-
 def test_the_classifiers_list_every_supported_python():
-    # the Pythons the package declares, the ones CI tests, and the ones PyPI is told about agree
+    # the Pythons that the package supports are the ones PyPI is told about, and CI tests them and the experimental ones, which are all allowed
     metadata = read("src/ananke/__metadata__.py")
     classified = set(re.findall(r'"Programming Language :: Python :: (3\.\d+)"', metadata))
     first, last = supported_pythons()
     supported = {f"3.{minor}" for minor in range(first, last + 1)}
+    allowed = {f"3.{minor}" for minor in range(first, allowed_pythons()[1] + 1)}
     ci = read(".github/workflows/ci.yml")
     tested = set(re.findall(r'"(3\.\d+)"', re.search(r"python-version:\s*\[([^\]]*)\]", ci).group(1)))
-    assert classified == supported == tested, (sorted(classified), sorted(supported), sorted(tested))
+    assert classified == supported, (sorted(classified), sorted(supported))
+    assert tested == allowed, (sorted(tested), sorted(allowed))
     assert '"Programming Language :: Python :: 3 :: Only"' in metadata
+
+def test_the_experimental_pythons_are_the_newest_ones_that_python_requires_allows():
+    # an experimental Python is one that setup.py lets pip install on and that is not supported: it cannot sit below a supported one
+    first, last = allowed_pythons()
+    experimental = experimental_pythons()
+    assert experimental == list(range(last - len(experimental) + 1, last + 1)), (experimental, last)
 
 def test_the_readme_states_the_supported_python_range():
     # the range in setup.py is the one the README gives in its requirements
