@@ -54,10 +54,10 @@ Running a survey needs the network too: Galaxia asks the SVO filter profile serv
 
 ### Troubleshooting installation
 
-If importing the package fails after an installation that seemed to work, or if you install into a second environment, `pip` may have reused a wheel that it built and cached for another environment, where the C++ programs were built. Run the installation again with `--no-cache-dir`, so that they are built again:
+If importing the package fails after an installation that seemed to work, or if you install into a second environment, `pip` may have reused a wheel that it built and cached for another environment, where the C++ programs were built. `pip` does nothing for a package that is already installed, so install it again over the installation, with `--no-cache-dir` so that they are built again:
 
 ```bash
-pip install --no-cache-dir ananke
+pip install --no-cache-dir --force-reinstall ananke
 ```
 
 The [troubleshooting notes of `py-Galaxia-ananke`](https://github.com/athob/py-Galaxia-ananke#troubleshooting-installation) cover the other usual failures: an empty submodule folder, a missing write permission in `sys.prefix`, and where to find the build logs. They also say what to do with `uv`. The [README of `py-EnBiD-ananke`](https://github.com/athob/py-EnBiD-ananke#requirements) lists what its build needs.

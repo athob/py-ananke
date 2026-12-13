@@ -89,6 +89,9 @@ repository (tests, CI and CD, locked tools, documentation) that the release was 
 - OpenSSF Scorecard, which grades the supply-chain habits of the repository every week from
   `main`, reports to Security > Code scanning and which `stable` does not wait for.
 - The OpenSSF Best Practices badge, shown in the README. The entry is in progress: the passing level is not reached yet.
+- A test checks that no docstring goes back to a less indented line straight after an indented block or a list, which
+  Sphinx reports and the docs job only warns about; a number and a full stop at the start of a line of a paragraph is
+  text, not a list.
 - The CD workflow can be run by hand: it builds the distributions and keeps them as an
   artifact, and publishes nothing.
 - The CD workflow creates the GitHub release of each release once it is on PyPI, with its
@@ -489,6 +492,9 @@ repository (tests, CI and CD, locked tools, documentation) that the release was 
 - The CI badge of the README pointed at a workflow that no longer exists, and showed the
   branch that CI never runs on: it shows the `CI` workflow on `develop`.
 - `CITATION.cff` gave the date of the article as a date where the format expects text.
+- The README tells what to do with an installation that has no C++ programs, where it said to run the installation again
+  with `--no-cache-dir`: `pip` does nothing for a package that is already installed, so the command has `--force-reinstall`
+  too.
 - Three tests looked for a bare address (`https://vizier.cds.unistra.fr`, `raw.githubusercontent.com`)
   in a text, which CodeQL reads as an incomplete check of a URL: they look for the words that go
   with it, or use a regular expression.

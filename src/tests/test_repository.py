@@ -580,6 +580,33 @@ def test_no_heading_of_the_documentation_is_followed_by_a_rule():
     assert not problems, problems
 
 
+def test_no_docstring_goes_back_to_a_less_indented_line_straight_after_an_indented_block():
+    # reStructuredText wants a blank line after an indented block or a list: `Type of smoothing used:` with its options
+    # indented under it is a definition list, and the line that goes back to the indentation of the description, straight
+    # after the options, gives Sphinx "Definition list ends without a blank line; unexpected unindent". The same goes for
+    # a bullet list, whose text starts after its `- `. The docs job only warns.
+    # A marker (`- `, `64. `) starts a list item only at the start of a block, after a blank line, or as the next item of
+    # the list being read: a line of a paragraph that happens to start with a number and a full stop is text.
+    marker = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
+    problems = []
+    for path, node in documentable_nodes():
+        docstring = ast.get_docstring(node, clean=False)
+        previous_text, last_item = None, None       # where the text of the previous line starts, and the last list marker
+        for number, line in enumerate(inspect.cleandoc(docstring).splitlines() if docstring else [], 1):
+            if not line.strip():
+                previous_text, last_item = None, None
+                continue
+            indent = len(line) - len(line.lstrip())
+            item = marker.match(line)
+            starts_an_item = bool(item) and (previous_text is None or indent == last_item)
+            if previous_text is not None and 0 < indent < previous_text and not starts_an_item:
+                problems.append(f"{path.relative_to(ROOT)}: {node.name}, docstring line {number}: {line.strip()!r}")
+            previous_text = len(item.group(0)) if starts_an_item else indent
+            if starts_an_item:
+                last_item = indent
+    assert not problems, problems
+
+
 def test_cd_builds_with_a_supported_python():
     first, last = supported_pythons()
     python = int(re.search(r'python-version:\s*"3\.(\d+)"', read(".github/workflows/cd.yml")).group(1))
@@ -1042,7 +1069,8 @@ def test_the_readme_says_what_the_installation_needs():
     readme = read("README.md")
     assert "Windows is not supported" in readme
     assert "pip install ananke" in readme                    # from PyPI first
-    assert "--no-cache-dir" in readme
+    # a package that is installed without its C++ programs is not built again unless pip is told to reinstall it
+    assert "pip install --no-cache-dir --force-reinstall ananke\n" in readme
 
 def test_the_links_of_the_readme_resolve_from_the_home_page_of_the_documentation():
     # the home page of the documentation includes the README (docs/source/index.md): a link without a scheme is read from

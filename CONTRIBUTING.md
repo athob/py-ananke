@@ -46,7 +46,7 @@ of this repository, and each of them builds a C++ program when it is installed. 
 of py-Galaxia-ananke is the large one (see its README for the size). So installing needs
 network access, git, GNU make and a C++ compiler (the versions are in the READMEs of the
 siblings), several GB of free disk space and a few minutes, and Windows is not supported.
-The README says that `pip install . --no-cache-dir` may be necessary. The tests import the
+The README says what to do when an installation that seemed to work leaves a package that cannot be imported: `pip install --no-cache-dir --force-reinstall ananke`. The tests import the
 package straight from `src/` (they use relative imports), so once the install has worked
 your edits to py-ananke are picked up without installing again. The version is read from
 the git tags (see "Versioning" below), so work from a clone that has them: `git fetch --tags`
