@@ -664,6 +664,39 @@ def test_pip_installs_in_workflows_are_pinned_by_hash():
                 unpinned.append(f"{workflow.name}:{number}: {code}")
     assert not unpinned, f"pip install without --require-hashes: {unpinned}"
 
+def test_contributing_names_each_job_that_installs_this_repository_itself():
+    # Scorecard raises one Pinned-Dependencies alert for each `pip install .` line of ci.yml, and
+    # CONTRIBUTING accepts them by naming the jobs: a job added later has to be named there too
+    ci = read(".github/workflows/ci.yml")
+    jobs = re.split(r"^  ([\w-]+):\s*$", ci.split("\njobs:\n", 1)[1], flags=re.MULTILINE)
+    installing = [name for name, body in zip(jobs[1::2], jobs[2::2])
+                  if any(re.search(r"\bpip install \.$", line.split("#", 1)[0].strip()) for line in body.splitlines())]
+    assert installing, "no job of ci.yml installs this repository"
+    contributing = " ".join(read("CONTRIBUTING.md").split())
+    bullet = re.search(r"\*\*Pinned-Dependencies, the `pip install \.` lines of `ci\.yml`\*\* \(([^)]*)\)", contributing)
+    assert bullet, "CONTRIBUTING does not accept the `pip install .` lines of ci.yml by naming their jobs"
+    for name in installing:
+        assert f"`{name}`" in bullet.group(1), f"CONTRIBUTING does not name the job {name}, which runs `pip install .`"
+
+
+def test_no_test_looks_for_a_bare_url_in_a_text():
+    # CodeQL reads `"https://host" in text` (and startswith, endswith) as an incomplete check of a URL
+    # (py/incomplete-url-substring-sanitization, a high alert): the words that go with the address are looked for
+    bare = re.compile(r"(?i)https?://[^/\s]+/?")
+    found = []
+    for path in sorted((ROOT / "src" / "tests").glob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Compare) and any(isinstance(op, (ast.In, ast.NotIn)) for op in node.ops):
+                literals = [node.left, *node.comparators]
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
+                    and node.func.attr in ("startswith", "endswith"):
+                literals = node.args
+            else:
+                continue
+            found += [f"{path.name}:{node.lineno}: {item.value}" for item in literals
+                      if isinstance(item, ast.Constant) and isinstance(item.value, str) and bare.fullmatch(item.value)]
+    assert not found, f"a bare URL is looked for in a text: {found}"
+
 @pytest.mark.parametrize("workflow", WORKFLOWS, ids=lambda p: p.name)
 def test_workflows_install_locks_that_exist(workflow):
     # the names are found wherever they are written, in a command or in a matrix, relative to .github/

@@ -223,8 +223,8 @@ that are accepted rather than fixed, each for a reason:
 - **Fuzzing**: not set up. py-ananke is Python, around two siblings that are the ones building
   and running compiled code, and that live in their own repositories, which is where a fuzzer
   would belong.
-- **Pinned-Dependencies, the `pip install .` line of `ci.yml`**: it installs this repository
-  itself, which cannot be pinned by hash.
+- **Pinned-Dependencies, the `pip install .` lines of `ci.yml`** (the `install` and the `docs`
+  jobs): they install this repository itself, which cannot be pinned by hash.
 - **Vulnerabilities, the pytest advisory of the frozen test lock** that is listed above:
   Scorecard reads the locks itself, so it keeps listing it whatever Dependabot records.
 
@@ -235,7 +235,7 @@ of `main` is aligned across this repository and its two siblings.
 
 An alert is identified by the place it is raised at, so a dismissed one comes back as a new
 alert when a change moves its line. Check the list of open alerts first, then dismiss the
-`pip install .` one again with:
+`pip install .` ones again with:
 
 ```bash
 gh api "repos/athob/py-ananke/code-scanning/alerts?state=open&per_page=100" \

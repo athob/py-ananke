@@ -353,7 +353,7 @@ def test_when_no_server_gives_the_map_the_error_says_what_each_was_asked_and_how
     assert "vizier_server = vizier.cfa.harvard.edu" in message and "[vizier]" in message
     assert "~/.astropy/config/astroquery.cfg" in message
     assert "https://docs.astropy.org/projects/astroquery/en/latest/configuration.html" in message
-    assert "https://vizier.cds.unistra.fr" in message
+    assert "of the CDS, on https://vizier.cds.unistra.fr" in message                  # (the mirrors are listed there)
     assert isinstance(error.__cause__, ConnectionError)                              # (the last error is the cause)
     # every server but the last said that the next one was tried, the last is said by the error, and no advice is given
     assert len(said) == len(MIRRORS) and all(message_.endswith("; the next server is tried") for message_ in said)
@@ -420,7 +420,7 @@ def test_the_documentation_of_the_extinction_says_how_the_server_of_the_map_is_c
     from ..ananke.ExtinctionDriver import ExtinctionDriver
     documentation = " ".join(ExtinctionDriver.__init__.__doc__.split())
     assert "vizier_server : str" in documentation and "~/.astropy/config/astroquery.cfg" in documentation
-    assert "https://vizier.cds.unistra.fr" in documentation and "0.4.12" in documentation
+    assert "mirrors are listed on https://vizier.cds.unistra.fr)" in documentation and "0.4.12" in documentation
     assert "the only one that is asked" in documentation and "cannot give the map" in documentation
     assert "A warning says so" in documentation and "how to ask the one that worked first" in documentation
 
