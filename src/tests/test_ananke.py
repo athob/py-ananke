@@ -35,6 +35,7 @@ import pytest
 from astropy import units
 
 from ..ananke.Ananke import Ananke
+from ..ananke._constants import Q_DUST, TOTAL_TO_SELECTIVE
 from ..ananke.ErrorModelDriver import ErrorModelDriver
 from ..ananke.ExtinctionDriver import ExtinctionDriver
 from ..ananke.IntegratedLightDriver import IntegratedLightDriver
@@ -554,6 +555,15 @@ def test_dummy_particles_have_what_galaxia_requires_and_the_column_densities_of_
     assert Ananke._required_particles_keys <= set(particles) and Ananke._log10NH in particles
     assert all(len(array) == 200 for array in particles.values())
     assert particles[Ananke._pos].shape == (200, 3) and abs(particles[Ananke._log10NH].mean() - 22.0) < 0.5
+
+
+def test_the_dummy_column_densities_are_those_of_ordinary_sightlines_whose_extinction_never_gets_absurd(monkeypatch):
+    # a column density that is 3 dex above 1e22 cm^-2 gives an extinction of 1e4 mag and more, which the extinction of the
+    # Gaia DR2 system (cubic in it) turns into magnitudes that are astronomical: its colors overflow the radial velocity error
+    monkeypatch.setattr(MODULE.Galaxia, "make_dummy_particles_input", lambda n_parts: {Ananke._massinit: np.ones(n_parts)})
+    log10_nh = Ananke.make_dummy_particles_input(10 ** 5)[Ananke._log10NH]
+    a_0 = TOTAL_TO_SELECTIVE * 10 ** log10_nh / Q_DUST
+    assert abs(np.median(log10_nh) - 22.0) < 0.01 and a_0.min() > 0.05 and a_0.max() < 50
 
 
 def test_dummy_particles_have_a_current_mass_that_is_less_than_the_initial_one_unless_they_have_kernels():

@@ -511,6 +511,9 @@ repository (tests, CI and CD, locked tools, documentation) that the release was 
   logarithm. The notebook also lists the columns `{X}_Clean` and `partitionid` of the catalog and the keys
   `partitionid` and `mass` of the particles, says which parameters of `run` are not implemented (it said that some
   are) and has two typos fewer.
+- The dummy input of `Ananke.make_dummy_particles_input` draws its column densities with a scatter of 0.2 dex around 1e22
+  cm^-2 instead of 1 dex, which gave a few particles an extinction of thousands of magnitudes and more: the example run
+  made magnitudes so large that numpy warned of an overflow in the default error model.
 - The helpers of `ananke.utils` force quantities into numpy arrays, because astropy does
   not implement `tolist` for them, and a functionality of scipy's interpolation that scipy
   deprecated is no longer used, which is why scipy 1.8 or later is required.

@@ -988,7 +988,7 @@ class Ananke:
             {dummy_dictionary_description}
         """
         p = Galaxia.make_dummy_particles_input(n_parts)
-        p[cls._log10NH] = 22 + np.random.randn(n_parts)
+        p[cls._log10NH] = 22 + 0.2*np.random.randn(n_parts)
         if with_kernels:
             p[cls._kernels] = Galaxia.make_dummy_kernels_input(n_parts)
         else:
