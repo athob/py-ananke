@@ -23,6 +23,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Union, Tuple, Set, List, Dict, Callable, Optional, cast
 from numpy.typing import ArrayLike, NDArray
 from warnings import warn
+import os
 from functools import cached_property
 from collections.abc import Iterable, Mapping
 from numbers import Number
@@ -555,11 +556,13 @@ class ExtinctionDriver:
             The function, which gives the coefficients by the name of the band, with one for each star of the dataframe that
             it is given.
         """
+        maker = os.getpid()  # (the workers of the pipeline that are sent this function do not warn again: only the process that made it does)
         def __return_universal_law_coeff_and_warn(df: utils.PDOrVaexDF) -> Dict[str, NDArray]:
-            warn(f"Method default_extinction_coeff isn't defined for photometric system {photosystem.key}: the universal law "
-                 f"of extinction is used, which is nan for the bands outside of its range of 0.3 to 3.33 micron",
-                 UserWarning, stacklevel=2)
-            return {mag: np.zeros(df.shape[0])*0. + coeff for mag, coeff in zip(photosystem.to_export_keys, cast(NDArray, universal_extinction_law(photosystem.effective_wavelengths)))}
+            with utils.warnings_only_in_process(maker):
+                warn(f"Method default_extinction_coeff isn't defined for photometric system {photosystem.key}: the universal law "
+                     f"of extinction is used, which is nan for the bands outside of its range of 0.3 to 3.33 micron",
+                     UserWarning, stacklevel=2)
+                return {mag: np.zeros(df.shape[0])*0. + coeff for mag, coeff in zip(photosystem.to_export_keys, cast(NDArray, universal_extinction_law(photosystem.effective_wavelengths)))}
         return __return_universal_law_coeff_and_warn
 
 

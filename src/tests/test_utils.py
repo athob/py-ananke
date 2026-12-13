@@ -18,6 +18,7 @@ Tests of the small utilities that need nothing but NumPy, SciPy and pandas: Reco
 the drivers make to find out which columns of a catalogue a function reads), clipped_arccos, and
 LinearNDInterpolatorNNExtrapolator.
 """
+import os
 import warnings
 from unittest import mock
 
@@ -26,7 +27,7 @@ import pytest
 from galaxia_ananke.utils import RecordingDataFrame as GalaxiaRecordingDataFrame
 from scipy import interpolate
 
-from ..ananke.utils import LinearNDInterpolatorNNExtrapolator, RecordingDataFrame, clipped_arccos
+from ..ananke.utils import LinearNDInterpolatorNNExtrapolator, RecordingDataFrame, clipped_arccos, warnings_only_in_process
 
 
 # -- RecordingDataFrame ---------------------------------------------------------------
@@ -170,3 +171,26 @@ def test_the_keywords_are_given_to_the_linear_and_to_the_nearest_neighbor_interp
 
 if __name__ == '__main__':
     pass
+
+
+# -- the warnings that only one process gives -----------------------------------------------------------------
+
+def warn_in_context(pid, times=1):
+    for _ in range(times):
+        with warnings_only_in_process(pid):
+            warnings.warn("a warning", UserWarning, stacklevel=1)                    # (always from the same line)
+
+
+def test_the_process_that_is_asked_gives_its_warnings_once_for_each_line_as_any_other_does_and_the_others_give_none():
+    with warnings.catch_warnings(record=True) as given:
+        warnings.simplefilter("default")
+        warn_in_context(os.getpid(), times=3)
+    assert len(given) == 1                                                            # (the filters are not changed by the context)
+    with warnings.catch_warnings(record=True) as given:
+        warnings.simplefilter("always")
+        warn_in_context(os.getpid() + 1, times=3)
+    assert not given
+    with warnings.catch_warnings(record=True) as given:
+        warnings.simplefilter("always")
+        warn_in_context(os.getpid(), times=3)
+    assert len(given) == 3                                                            # (and it leaves the filters as they were)

@@ -20,6 +20,7 @@ made for the tests (see fakes.py), and its pipeline on pandas frames, where Gala
 """
 import ast
 import importlib
+import os
 import pathlib
 import re
 import warnings
@@ -75,6 +76,24 @@ def test_the_parameters_are_those_that_are_given_and_the_errors_are_not_ignored_
     assert ErrorModelDriver(FakeAnanke(), error_model=model).parameters == {"error_model": model}
     assert ErrorModelDriver(FakeAnanke(), error_model=model).ignore is False
     assert ErrorModelDriver(FakeAnanke(), error_model=model, ignore=True).ignore is True
+
+
+def test_the_warning_of_a_system_without_an_error_model_is_given_by_the_process_that_made_the_function_and_not_by_the_workers(monkeypatch):
+    # the post-processing sends the function to the workers of a pool, each a process that gives again the warning that the
+    # process that made it gave when the driver was made
+    system = FakePhotoSystem("fake/missing", ["g", "r"])
+    with pytest.warns(UserWarning):
+        driver = ErrorModelDriver(FakeAnanke(photosystems=[system]))
+    (model,) = driver.error_model
+    maker = os.getpid()
+    monkeypatch.setattr(os, "getpid", lambda: maker + 1)                              # (a worker)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        errors = model(catalogue(4))
+    assert set(errors) == {"g", "r"} and all((value == 0).all() for value in errors.values())
+    monkeypatch.setattr(os, "getpid", lambda: maker)                                  # (and the process that made it)
+    with pytest.warns(UserWarning, match="default_error_model isn't defined for photometric system fake/missing"):
+        model(catalogue(4))
 
 
 def test_an_error_model_that_is_ignored_is_not_checked_and_a_system_without_one_does_not_warn():

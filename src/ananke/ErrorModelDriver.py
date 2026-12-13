@@ -23,6 +23,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Union, Set, List, Dict, Callable, cast
 from numpy.typing import NDArray
 from warnings import warn
+import os
 from collections.abc import Iterable, Mapping
 import numpy as np
 import pandas as pd
@@ -297,9 +298,11 @@ class ErrorModelDriver:
             The function, which gives the zeros by the name of the magnitude, with one for each star of the dataframe that it
             is given.
         """
+        maker = os.getpid()  # (the workers of the pipeline that are sent this function do not warn again: only the process that made it does)
         def __return_zero_error_and_warn(df: utils.PDOrVaexDF) -> Dict[str, NDArray]:
-            warn(f"Method default_error_model isn't defined for photometric system {photosystem.key}", UserWarning, stacklevel=2)
-            return {mag: np.zeros(df.shape[0]) for mag in photosystem.to_export_keys}
+            with utils.warnings_only_in_process(maker):
+                warn(f"Method default_error_model isn't defined for photometric system {photosystem.key}", UserWarning, stacklevel=2)
+                return {mag: np.zeros(df.shape[0]) for mag in photosystem.to_export_keys}
         return __return_zero_error_and_warn
 
 

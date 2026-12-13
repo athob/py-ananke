@@ -16,10 +16,13 @@
 """
 Module miscellaneous utilities
 """
-from typing import Any, Dict, Optional, Tuple, List, Union, cast
+from typing import Any, Dict, Iterator, Optional, Tuple, List, Union, cast
 from numpy.typing import NDArray
 from functools import cached_property
+import contextlib
+import os
 import re
+import warnings
 import docstring_parser as DS_parser
 import numpy as np
 from scipy import interpolate, spatial
@@ -190,6 +193,34 @@ class LinearNDInterpolatorNNExtrapolator:
         # if t.size == 1:
         #     return t.item(0)
         return t
+
+@contextlib.contextmanager
+def warnings_only_in_process(pid: int) -> Iterator[None]:
+    """
+    Context in which the warnings are given only by the process of a given identifier, and are ignored in any other.
+
+    The functions that the post-processing pipelines send to the workers of a pool warn each time they are applied, and
+    each worker is a process with its own record of the warnings that it has given: a warning that the process that made the
+    function gave once would be given again by every worker. A function that warns in this context, with the identifier
+    of the process that made it, warns once, there.
+
+    Parameters
+    ----------
+    pid : int
+        The identifier of the process whose warnings are given, from ``os.getpid``.
+
+    Yields
+    ------
+    None
+        Nothing: the context only decides whether the warnings that are made in it are given.
+    """
+    if os.getpid() == pid:
+        yield   # (the filters are left as they are: changing them makes the process give again the warnings that it gave)
+    else:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            yield
+
 
 def clipped_arccos(x: Union[float,NDArray]) -> Union[float,NDArray]:
     """

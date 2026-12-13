@@ -23,8 +23,10 @@ columns, that has what the driver reads from it.
 import contextlib
 import importlib
 import io
+import os
 import pathlib
 import re
+import warnings
 from types import SimpleNamespace
 
 import numpy as np
@@ -186,6 +188,27 @@ def test_a_band_of_a_system_without_coefficients_that_is_outside_of_the_range_of
     assert any("only known from 0.3 to 3.33 micron" in m and "wavelengths 0.2, 3.4 micron" in m for m in messages)
     assert np.isnan(result["uv"]).all() and np.isnan(result["w1"]).all()
     assert result["g"] == pytest.approx(np.full(4, universal_extinction_law(wavelengths[1])), abs=1e-12)
+
+
+def test_the_warnings_of_the_universal_law_are_given_by_the_process_that_made_the_function_and_not_by_the_workers(monkeypatch):
+    # the post-processing sends the function to the workers of a pool, each a process that gives again the warnings that the
+    # process that made it gave when the driver was made
+    system, _ = wide_system()
+    with pytest.warns(UserWarning):
+        driver = ExtinctionDriver(FakeAnanke(mags=("uv", "g", "w1"), photosystems=[system]))
+    (model,) = driver.extinction_coeff
+    maker = os.getpid()
+    monkeypatch.setattr(os, "getpid", lambda: maker + 1)                              # (a worker)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        result = model(catalogue(4))
+    assert set(result) == {"uv", "g", "w1"} and np.isnan(result["uv"]).all() and np.isfinite(result["g"]).all()
+    monkeypatch.setattr(os, "getpid", lambda: maker)                                  # (and the process that made it)
+    with pytest.warns(UserWarning) as warned:
+        model(catalogue(4))
+    messages = [str(warning.message) for warning in warned]
+    assert any("default_extinction_coeff isn't defined for photometric system fake/wide" in message for message in messages)
+    assert any("only known from 0.3 to 3.33 micron" in message for message in messages)
 
 
 def test_the_magnitude_of_a_band_outside_of_the_range_of_the_law_is_nan_and_those_in_it_are_extinguished():

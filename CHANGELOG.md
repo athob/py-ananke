@@ -517,6 +517,9 @@ repository (tests, CI and CD, locked tools, documentation) that the release was 
 - An error model that the driver is told to ignore (`err_params={'ignore': True}`) is no longer checked when the
   driver is made: a photometric system without a default error model no longer warns that it has none, for a model that
   the run does not apply.
+- The warnings that a photometric system without a default extinction coefficient function or error model gives (and
+  the one of the universal law of extinction for a band outside of its range) are no longer given again by each
+  worker of the post-processing: the process that made the function gives them, once.
 - The helpers of `ananke.utils` force quantities into numpy arrays, because astropy does
   not implement `tolist` for them, and a functionality of scipy's interpolation that scipy
   deprecated is no longer used, which is why scipy 1.8 or later is required.
