@@ -260,19 +260,28 @@ def test_the_security_policy_supports_the_latest_release_only():
 
 # -- the summary of the first stable release ---------------------------------------------
 
-def unreleased():
-    return release_meta.changelog_section(read("CHANGELOG.md"), "Unreleased")[1]
+def notes_of_the_first_stable_release():
+    """The section [1.0.0]: what [Unreleased] held until the release, and the notes of the release."""
+    return release_meta.release_section("1.0.0", read("CHANGELOG.md"))
+
+def newest_notes():
+    """The text of the newest section of the changelog that has entries: [Unreleased], or the release that has just been made
+    when [Unreleased] has none yet."""
+    for section in re.findall(r"^## \[[^\]]+\][^\n]*\n(.*?)(?=^## |^\[Unreleased\]:)", read("CHANGELOG.md"), flags=re.MULTILINE | re.DOTALL):
+        if section.strip():
+            return section
+    raise AssertionError("no section of the changelog has any entry")
 
 def summary_of_the_release():
-    """What stands under `## [Unreleased]` before its first group of entries: the summary of the release."""
-    return unreleased().split("\n### ", 1)[0]
+    """What stands under `## [1.0.0]` before its first group of entries: the summary of the release."""
+    return notes_of_the_first_stable_release().split("\n### ", 1)[0]
 
-def test_the_unreleased_section_opens_with_the_summary_of_the_first_stable_release():
+def test_the_section_of_the_first_stable_release_opens_with_its_summary():
     summary = " ".join(summary_of_the_release().split())
     assert summary.startswith("The first stable release: its interface is stable from here on, Semantic Versioning applies")
     assert "a change that breaks it will be a new major version" in summary
     assert "What a user gets:" in summary and "What breaks for a user of 0.6.0" in summary
-    assert unreleased().count("\n### Added\n") == 1
+    assert notes_of_the_first_stable_release().count("\n### Added\n") == 1
 
 def test_the_readme_says_that_a_run_asks_the_svo_service_and_works_without_the_network():
     requirements = read("README.md").split("\n### Requirements\n", 1)[1].split("\n### ", 1)[0]
@@ -281,29 +290,30 @@ def test_the_readme_says_that_a_run_asks_the_svo_service_and_works_without_the_n
     assert "Without the network the run still works, with a warning" in requirements
     assert "network access, git and `tar`" in requirements, "the installation needs the network too"
 
-def test_the_summary_gives_the_pythons_that_the_package_supports():
-    first, last = supported_pythons()
-    assert f"Python 3.{first} to 3.{last};" in " ".join(summary_of_the_release().split())
+def test_the_summary_gives_the_pythons_that_the_release_supported():
+    # (what 1.0.0 supported: a later release that supports more says so in its own section, and the test of the range below
+    # holds the newest notes to the range of setup.py)
+    assert "Python 3.9 to 3.14;" in " ".join(summary_of_the_release().split())
 
 def test_what_the_summary_says_breaks_is_told_under_changed_or_removed():
     summary = " ".join(summary_of_the_release().split())
     breaks = summary.split("What breaks for a user of 0.6.0", 1)[1]
     names = set(re.findall(r"`([^`]+)`", breaks)) - {"True"}
     assert len(names) >= 10, "the paragraph no longer names what breaks"
-    unreleased_text = unreleased()
-    told = unreleased_text.split("\n### Changed\n", 1)[1].split("\n### Fixed\n", 1)[0]
+    told = notes_of_the_first_stable_release().split("\n### Changed\n", 1)[1].split("\n### Fixed\n", 1)[0]
     assert not [name for name in sorted(names) if name not in told], "the summary names what the entries below do not tell"
 
-def test_the_summary_goes_into_the_notes_of_the_release_when_the_section_is_renamed():
-    # RELEASING.md, step 2: `## [Unreleased]` becomes `## [1.0.0] - YYYY-MM-DD`; the notes of the release are its section
-    text = read("CHANGELOG.md").replace("## [Unreleased]", "## [1.0.0] - 2026-12-31", 1)
-    notes = release_meta.release_section("1.0.0", text)
+def test_the_notes_of_the_release_are_its_dated_section_and_start_with_the_summary():
+    # RELEASING.md, step 2: `## [Unreleased]` became `## [1.0.0] - YYYY-MM-DD`, and the notes of the release are its section
+    notes = notes_of_the_first_stable_release()
     assert notes.startswith("The first stable release") and "What breaks for a user of 0.6.0" in notes
+    assert re.search(r"^## \[1\.0\.0\] - 2026-12-14$", read("CHANGELOG.md"), flags=re.MULTILINE)
 
-def test_the_unreleased_section_gives_one_python_range_and_it_is_the_one_of_setup_py():
+def test_the_newest_notes_give_no_python_range_but_the_one_of_setup_py():
     # the entries of a release say what it is, not the steps that were taken to get there: a range that an earlier step
-    # had would be wrong for whoever reads the section as the notes of the release
+    # had would be wrong for whoever reads the section as the notes of the release (at a release [Unreleased] is empty
+    # for a while, and the notes are those of the release; they have to give the range as long as no later entry does)
     first, last = supported_pythons()
-    text = " ".join(unreleased().split())
-    assert set(re.findall(r"Python 3\.\d+ to 3\.\d+", text)) == {f"Python 3.{first} to 3.{last}"}
-    assert set(re.findall(r"`python_requires` is `([^`]+)`", text)) == {f">=3.{first},<3.{allowed_pythons()[1] + 1}"}
+    text = " ".join(newest_notes().split())
+    assert set(re.findall(r"Python 3\.\d+ to 3\.\d+", text)) <= {f"Python 3.{first} to 3.{last}"}
+    assert set(re.findall(r"`python_requires` is `([^`]+)`", text)) <= {f">=3.{first},<3.{allowed_pythons()[1] + 1}"}

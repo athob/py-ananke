@@ -19,6 +19,8 @@ here only as far as they reach py-ananke, under the version that pins them.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-14
+
 The first stable release: its interface is stable from here on, Semantic Versioning applies,
 and a change that breaks it will be a new major version.
 
@@ -824,7 +826,8 @@ as the commits say:
   Galaxia and a notebook, a first `CITATION.cff` is added, and so are the first
   functionality test, which pytest runs, and versioneer.
 
-[Unreleased]: https://github.com/athob/py-ananke/compare/v0.6.0...develop
+[Unreleased]: https://github.com/athob/py-ananke/compare/v1.0.0...develop
+[1.0.0]: https://github.com/athob/py-ananke/compare/v0.6.0...v1.0.0
 [0.6.0]: https://github.com/athob/py-ananke/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/athob/py-ananke/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/athob/py-ananke/compare/v0.3.0...v0.4.0
