@@ -333,7 +333,7 @@ repository (tests, CI and CD, locked tools, documentation) that the release was 
   the major number was still `0` and a minor version could change it. The security policy
   says that security fixes go into the latest release only, and no longer that the package is in
   initial development.
-- The two siblings are pinned at `py-EnBiD-ananke` 1.0.0 and `py-Galaxia-ananke` 1.0.0rc1.
+- The two siblings are pinned at `py-EnBiD-ananke` 1.0.0 and `py-Galaxia-ananke` 1.0.0.
   What reaches whoever uses py-ananke, as the changelog of py-Galaxia-ananke tells it:
   **Breaking:** the list of the partition ids of a survey, which the output files held in
   their metadata, is a dataset of its own, `partition_id`, in a new HDF5 group,
@@ -520,6 +520,10 @@ repository (tests, CI and CD, locked tools, documentation) that the release was 
 - The warnings that a photometric system without a default extinction coefficient function or error model gives (and
   the one of the universal law of extinction for a band outside of its range) are no longer given again by each
   worker of the post-processing: the process that made the function gives them, once.
+- A run with a `partitioning_rule` no longer stops when its first generations sampled no star: py-Galaxia-ananke 1.0.0
+  leaves the file of a generation without stars only logged, where the redefinition of the partitions failed on it with
+  `ValueError: zero-size array to reduction operation maximum which has no identity`. With a small `sampling_factor` the first
+  generations sample few stars or none, so that the runs that did not fail had enough sampling for their first generation.
 - The helpers of `ananke.utils` force quantities into numpy arrays, because astropy does
   not implement `tolist` for them, and a functionality of scipy's interpolation that scipy
   deprecated is no longer used, which is why scipy 1.8 or later is required.
