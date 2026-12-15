@@ -104,6 +104,14 @@ class Ananke:
                 7 characters of the hash of the data, so that data that differ
                 do not share their files. Default to True.
 
+            verbose : bool
+                Whether Galaxia and EnBiD print what they do. Default to what
+                each of them does by default (True). It is also the default of
+                the ``verbose`` of ``run``, which replaces it, as the ``caching``
+                of ``run`` replaces that of the object. The ``verbose`` that is
+                in ``k_params`` is the one of EnBiD, and wins for it. It is not
+                given to a kernels estimator that is not the one of EnBiD.
+
             k_params : dict
                 Parameters to configure the kernel sizes estimation. Use
                 class method ``display_kernels_docs`` to find what parameters
@@ -200,6 +208,7 @@ class Ananke:
         self.__universe_proxy: Universe = self._prepare_universe_proxy(kwargs)
         self.__photo_sys: str = kwargs.pop(self._photo_sys, Galaxia.DEFAULT_PSYS)
         self.__observer_proxy: Observer = self._prepare_observer_proxy(kwargs)
+        self.verbose = kwargs.pop('verbose', None)
         kwargs = self._expand_i_o_dir(kwargs)
         self.__run_defaults: Dict[str, Any] = {key: kwargs.pop(key) for key in self._run_keywords if key in kwargs}
         self.__parameters: Dict[str, Any] = kwargs
@@ -572,6 +581,9 @@ class Ananke:
             The keyword arguments of this method for the input and the survey of
             Galaxia (all but ``no_post_processing``) can also be given to the
             constructor, as the defaults of this method: what is given here wins.
+            The ``verbose`` that is given here is also given to EnBiD (unless the
+            ``k_params`` of the constructor have one), and it replaces the one of
+            the object, as ``caching`` does.
             
             Parameters
             ----------
@@ -668,6 +680,8 @@ class Ananke:
                its own column.
         """
         self._refuse_removed_keywords(kwargs, when_running=True)
+        given_verbose = kwargs.pop('verbose', None)
+        if given_verbose is not None:  self.verbose = given_verbose
         if caching is not None:  self.caching: bool = caching
         if append_hash is not None:  self.append_hash: bool = append_hash
         galaxia_output: Galaxia.Output = self._run_galaxia(**self._expand_i_o_dir(kwargs))
@@ -791,6 +805,18 @@ class Ananke:
     @append_hash.setter
     def append_hash(self, value: Optional[bool]) -> None:
         self.__append_hash: Optional[bool] = value
+
+    @property
+    def verbose(self) -> Optional[bool]:
+        """
+        Whether Galaxia and EnBiD print what they do, or None if it is left to each of them (which print). The ``verbose`` of
+        the kernels driver of EnBiD wins for EnBiD.
+        """
+        return self.__verbose
+
+    @verbose.setter
+    def verbose(self, value: Optional[bool]) -> None:
+        self.__verbose: Optional[bool] = value
 
     @property
     def universe(self) -> Universe:
@@ -942,7 +968,8 @@ class Ananke:
         The keyword arguments that the survey of Galaxia is made with: the limits of the range of distances, the coordinates
         of the observer and the additional parameters.
         """
-        return {**self.universe.to_galaxia_kwargs, **self.observer.to_galaxia_kwargs, **self.parameters}
+        verbose = {} if self.verbose is None else {'verbose': self.verbose}
+        return {**self.universe.to_galaxia_kwargs, **self.observer.to_galaxia_kwargs, **self.parameters, **verbose}
 
     @property
     def _galaxia_particles(self) -> Dict[str, NDArray]:

@@ -552,6 +552,33 @@ def test_the_directory_that_i_o_dir_gives_overrides_the_input_and_output_directo
     assert record.inputs[0][2]["input_dir"] == "/other" and record.made[0]["output_dir"] == "/other"
 
 
+def test_the_verbose_of_the_constructor_is_the_default_of_the_run_and_is_given_to_the_survey_of_galaxia(monkeypatch):
+    record = fake_galaxia(monkeypatch)
+    ananke, _ = make_ananke(verbose=False, sampling_factor=0.01)
+    silence_post_processing(monkeypatch, ananke)
+    assert ananke.verbose is False and "verbose" not in ananke.parameters
+    ananke.run()
+    assert record.made[0]["verbose"] is False and record.made[0]["sampling_factor"] == 0.01
+
+
+def test_the_verbose_of_a_run_wins_and_replaces_the_one_of_the_object_so_that_the_kernels_driver_gives_it_to_enbid(monkeypatch):
+    record = fake_galaxia(monkeypatch)
+    ananke, _ = make_ananke(verbose=False)
+    silence_post_processing(monkeypatch, ananke)
+    ananke.run(verbose=True)
+    assert record.made[0]["verbose"] is True and ananke.verbose is True and ananke._kernelsdriver_proxy.verbose is True
+
+
+def test_no_verbose_is_given_to_the_survey_unless_one_is_given_to_the_constructor_or_to_the_run(monkeypatch):
+    record = fake_galaxia(monkeypatch)
+    ananke, _ = make_ananke()
+    silence_post_processing(monkeypatch, ananke)
+    ananke.run()
+    assert ananke.verbose is None and "verbose" not in record.made[0]
+    ananke.run(verbose=None)                                               # None is the verbose that is not given
+    assert ananke.verbose is None and "verbose" not in record.made[1]
+
+
 def test_a_run_checks_the_state_before_each_step_of_the_post_processing_the_second_and_third_at_the_next_level(monkeypatch):
     record = fake_galaxia(monkeypatch)
     ananke, _ = make_ananke()

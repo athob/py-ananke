@@ -56,14 +56,14 @@ class Estimator:
         return np.column_stack([np.full(n, float(len(self.calls))), np.full(n, 10.0 * len(self.calls))])
 
 
-def make_ananke(n=12, ages="none", masses=1.0, kernels=None, **particles):
+def make_ananke(n=12, ages="none", masses=1.0, kernels=None, verbose=None, **particles):
     rng = np.random.default_rng(0)
     given = dict(particles)
     if kernels is not None:
         given["kernels"] = kernels
     return FakeAnanke(particles=given, particle_positions=rng.normal(size=(n, 3)), particle_velocities=rng.normal(size=(n, 3)),
                       particle_masses=np.full(n, masses), particle_ages=None if isinstance(ages, str) else np.asarray(ages),
-                      name="fake", ngb=64, caching=False)
+                      name="fake", ngb=64, caching=False, verbose=verbose)
 
 
 def make_driver(ananke=None, estimator=None, **parameters):
@@ -76,7 +76,7 @@ def make_driver(ananke=None, estimator=None, **parameters):
 def test_the_driver_takes_what_it_needs_of_the_particles_from_its_ananke_object():
     ananke = make_ananke(ages=np.arange(12.0))
     driver, _ = make_driver(ananke, foo=1, bar="two")
-    for name in ("particle_positions", "particle_velocities", "particle_masses", "particle_ages", "name", "ngb", "caching"):
+    for name in ("particle_positions", "particle_velocities", "particle_masses", "particle_ages", "name", "ngb", "caching", "verbose"):
         assert getattr(driver, name) is getattr(ananke, name), name
     assert driver.ananke is ananke and driver.parameters == {"foo": 1, "bar": "two"}
 
@@ -421,6 +421,32 @@ def test_the_kernels_of_enbid_are_the_balls_of_the_positions_and_velocities_scal
     # velocities
     ratio = np.cbrt(masses / (4.0 / 3.0 * np.pi * rho_pos)) / np.cbrt(masses / (4.0 / 3.0 * np.pi * rho_vel))
     assert h_position / h_velocity == pytest.approx(ratio, rel=1e-10)
+
+
+@pytest.mark.parametrize("verbose", [True, False])
+def test_the_estimator_of_enbid_is_given_the_verbose_of_the_ananke_object_and_the_one_of_the_parameters_wins(monkeypatch, verbose):
+    rng = np.random.default_rng(3)
+    rho_pos, rho_vel, rho_6d = (rng.uniform(1.0, 5.0, 12) for _ in range(3))
+    calls = fake_enbid(monkeypatch, rho_pos, rho_vel, rho_6d)
+    KernelsDriver(make_ananke(kernels=None, verbose=verbose), foo=1)._compute_kernels()
+    assert [call["keywords"] for call in calls] == 3 * [{"ngb": 64, "foo": 1, "verbose": verbose}]
+    calls.clear()
+    KernelsDriver(make_ananke(kernels=None, verbose=verbose), verbose=not verbose)._compute_kernels()
+    assert [call["keywords"] for call in calls] == 3 * [{"ngb": 64, "verbose": not verbose}]
+
+
+def test_the_estimator_of_enbid_is_given_no_verbose_when_the_ananke_object_has_none_and_the_parameters_have_none(monkeypatch):
+    rng = np.random.default_rng(3)
+    rho_pos, rho_vel, rho_6d = (rng.uniform(1.0, 5.0, 12) for _ in range(3))
+    calls = fake_enbid(monkeypatch, rho_pos, rho_vel, rho_6d)
+    KernelsDriver(make_ananke(kernels=None), foo=1)._compute_kernels()
+    assert [call["keywords"] for call in calls] == 3 * [{"ngb": 64, "foo": 1}]
+
+
+def test_an_estimator_that_is_given_is_not_given_the_verbose_of_the_ananke_object():
+    driver, estimator = make_driver(make_ananke(kernels=None, verbose=False), foo=1)
+    driver._compute_kernels()
+    assert estimator.calls[0]["parameters"] == {"foo": 1}
 
 
 def test_the_documentation_of_enbid_is_printed():

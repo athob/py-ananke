@@ -842,7 +842,8 @@ class KernelsDriver:
         masses : ndarray, shape (M,)
             Masses of the particles.
         **kwargs
-            Parameters of EnBiD, which include ``ngb`` (see ``display_EnBiD_docs``).
+            Parameters of EnBiD, which include ``ngb`` (see ``display_EnBiD_docs``). The ``verbose`` of the Ananke object is
+            given too, unless these have one.
 
         Returns
         -------
@@ -857,6 +858,7 @@ class KernelsDriver:
         factor, so that the phase-space volume that they define is the mass over the phase-space density.
         """
         path = pathlib.Path(self.name)
+        if self.verbose is not None:  kwargs = {'verbose': self.verbose, **kwargs}  # the one of k_params wins
         rho_pos = EnBiD.enbid(positions, mass=masses, name=path / POS_TAG, caching=self.caching, **kwargs)
         rho_vel = EnBiD.enbid(velocities, mass=masses, name=path / VEL_TAG, caching=self.caching, **kwargs)
         rho = EnBiD.enbid(positions, velocities=velocities, mass=masses, name=path / (POS_TAG+VEL_TAG), caching=self.caching, **kwargs)
@@ -940,6 +942,11 @@ class KernelsDriver:
     def caching(self) -> bool:
         """Whether the Ananke object caches the estimates of EnBiD."""
         return self.ananke.caching
+
+    @property
+    def verbose(self) -> Optional[bool]:
+        """Whether the Ananke object has EnBiD print what it does, or None if it is left to EnBiD (which prints)."""
+        return self.ananke.verbose
 
     @property
     def parameters(self) -> Dict[str, Any]:
