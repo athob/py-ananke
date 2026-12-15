@@ -146,6 +146,18 @@ def test_the_weights_of_a_particle_are_not_negative_and_sum_to_one_whatever_the_
     assert (weights >= 0.0).all() and weights.sum(axis=1) == pytest.approx(np.ones(len(ages)), abs=1e-12)
 
 
+@pytest.mark.parametrize("reach", [1.0, 0.5])
+def test_the_hat_windows_sum_to_one_on_their_own_and_cover_an_age_twice_at_most_only_with_a_width_of_one(reach):
+    # what the README and the documentation of the driver say of the hat windows, which is for the default width of 1 only
+    bins = AgeBins.from_edges([0.0, 1.0, 4.0, 5.0])
+    ages = np.linspace(0.0, 5.0, 2001)
+    sums = {width: bins.profiles(ages, "hat", width, reach=reach).sum(axis=1) for width in (0.5, 1.0, 2.0)}
+    covers = {width: (bins.profiles(ages, "hat", width, reach=reach) > 0.0).sum(axis=1) for width in (0.5, 1.0, 2.0)}
+    assert sums[1.0] == pytest.approx(np.ones(len(ages)), abs=1e-12) and covers[1.0].max() == 2
+    assert sums[2.0].max() > 1.0 + 1e-6 and covers[2.0].max() >= 3                # wider windows overlap more
+    assert sums[0.5].min() < 1.0 - 1e-6 and sums[0.5].max() <= 1.0 + 1e-12        # narrower ones leave ages short of 1
+
+
 @pytest.mark.parametrize("kind", KINDS)
 def test_a_single_bin_has_all_the_weight(kind):
     weights = AgeBins.from_nodes([2.0]).weights(np.array([-3.0, 2.0, 80.0]), kind)

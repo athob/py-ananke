@@ -19,6 +19,14 @@ here only as far as they reach py-ananke, under the version that pins them.
 
 ## [Unreleased]
 
+### Fixed
+
+- The README and the documentation of `KernelsDriver` said of the `hat` age windows that each particle is
+  covered by at most 2 windows, that the windows sum to 1 on their own and that no other window reaches the
+  edge where two meet: that holds with the default `width` of 1 only. A larger `width` makes them overlap
+  more, and a smaller one makes them sum to less than 1. The texts say so. The weights were always
+  normalized, so no result changes.
+
 ## [1.0.0] - 2026-12-14
 
 The first stable release: its interface is stable from here on, Semantic Versioning applies,

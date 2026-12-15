@@ -149,9 +149,9 @@ class KernelsDriver:
                         bin and 0 outside, each particle in exactly 1
                         window), 'hat' (linear: 1 at the node, 1/2 at the
                         edges, and 0 as far beyond an edge as the narrower
-                        of the two bins at that edge is wide, so that each
-                        particle is covered by at most 2 windows, see
-                        'reach'), or
+                        of the two bins at that edge is wide, so that, with
+                        the default 'width' of 1, each particle is covered
+                        by at most 2 windows, see 'reach'), or
                         'gaussian' (normalized Gaussian whose full width at
                         half maximum is the bin, each particle covered by
                         all windows). Alternatively, a callable
@@ -164,8 +164,8 @@ class KernelsDriver:
                         normalized, the two windows that meet at an edge
                         are equal there, and each is 1/2 where no other
                         window reaches the edge, which is always the case
-                        for a hat, and a little less for a gaussian, whose
-                        tails are never 0.
+                        for a hat with the default 'width' of 1, and a
+                        little less for a gaussian, whose tails are never 0.
 
                     'epsilon' : float, default 0.0
                         Weight threshold below which a window is
