@@ -505,6 +505,53 @@ def test_the_directory_of_a_run_is_the_directory_of_its_input_and_of_its_output(
     assert record.made[1]["output_dir"] == "/other"                                  # it overrides what the others say
 
 
+def test_what_the_directory_the_factor_the_name_and_the_survey_parameters_are_when_they_are_given_to_the_constructor(monkeypatch):
+    record = fake_galaxia(monkeypatch)
+    ananke, _ = make_ananke(i_o_dir="/the/directory", k_factor=2.0, surveyname="mysurvey", sampling_factor=0.01, something=3)
+    silence_post_processing(monkeypatch, ananke)
+    assert ananke.parameters == {"sampling_factor": 0.01, "something": 3, "output_dir": "/the/directory"}
+    ananke.run()
+    assert record.inputs[0][2]["input_dir"] == "/the/directory" and record.inputs[0][2]["k_factor"] == 2.0
+    assert record.surveys[0][1]["surveyname"] == "mysurvey"
+    made, = record.made
+    assert made["output_dir"] == "/the/directory" and made["sampling_factor"] == 0.01 and made["something"] == 3
+    assert not {"i_o_dir", "input_dir", "k_factor", "surveyname"} & set(made)
+
+
+def test_what_is_given_to_a_run_wins_over_what_is_given_to_the_constructor_whatever_the_keyword(monkeypatch):
+    record = fake_galaxia(monkeypatch)
+    ananke, _ = make_ananke(input_dir="/an/input", output_dir="/an/output", k_factor=2.0, surveyname="mysurvey",
+                            sampling_factor=0.01, something=3)
+    silence_post_processing(monkeypatch, ananke)
+    ananke.run(input_dir="/other/input", output_dir="/other/output", k_factor=3.0, surveyname="other", sampling_factor=0.02)
+    assert record.inputs[0][2]["input_dir"] == "/other/input" and record.inputs[0][2]["k_factor"] == 3.0
+    assert record.surveys[0][1]["surveyname"] == "other"
+    made, = record.made
+    assert made["output_dir"] == "/other/output" and made["sampling_factor"] == 0.02 and made["something"] == 3
+
+
+def test_what_is_not_given_to_a_run_is_what_the_constructor_was_given_field_by_field(monkeypatch):
+    record = fake_galaxia(monkeypatch)
+    ananke, _ = make_ananke(i_o_dir="/the/directory", k_factor=2.0)
+    silence_post_processing(monkeypatch, ananke)
+    ananke.run(output_dir="/an/output")                                   # the input directory stays the one of the constructor
+    assert record.inputs[0][2]["input_dir"] == "/the/directory" and record.inputs[0][2]["k_factor"] == 2.0
+    assert record.made[0]["output_dir"] == "/an/output"
+
+
+def test_the_directory_that_i_o_dir_gives_overrides_the_input_and_output_directories_given_at_the_same_place(monkeypatch):
+    record = fake_galaxia(monkeypatch)
+    ananke, _ = make_ananke(i_o_dir="/the/directory", input_dir="/ignored", output_dir="/ignored too")
+    silence_post_processing(monkeypatch, ananke)
+    ananke.run()
+    assert record.inputs[0][2]["input_dir"] == "/the/directory" and record.made[0]["output_dir"] == "/the/directory"
+    record = fake_galaxia(monkeypatch)
+    ananke, _ = make_ananke(input_dir="/an/input", output_dir="/an/output")
+    silence_post_processing(monkeypatch, ananke)
+    ananke.run(i_o_dir="/other")                                           # at the run, it overrides what the constructor says
+    assert record.inputs[0][2]["input_dir"] == "/other" and record.made[0]["output_dir"] == "/other"
+
+
 def test_a_run_checks_the_state_before_each_step_of_the_post_processing_the_second_and_third_at_the_next_level(monkeypatch):
     record = fake_galaxia(monkeypatch)
     ananke, _ = make_ananke()

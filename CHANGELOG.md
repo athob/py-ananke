@@ -31,6 +31,11 @@ here only as far as they reach py-ananke, under the version that pins them.
   edge where two meet: that holds with the default `width` of 1 only. A larger `width` makes them overlap
   more, and a smaller one makes them sum to less than 1. The texts say so. The weights were always
   normalized, so no result changes.
+- The keywords `input_dir`, `i_o_dir`, `k_factor` and `surveyname` could not be given to `Ananke` when it is
+  made: the run then raised a `TypeError` for an unknown survey parameter. A survey parameter given both to
+  `Ananke` and to `run` raised one too, for a keyword given twice. What is given when the object is made is now the
+  default of `run`, and what is given to `run` wins, field by field; `i_o_dir` is `input_dir` and `output_dir`
+  together, and overrides them where it is given.
 
 ## [1.0.0] - 2026-12-14
 

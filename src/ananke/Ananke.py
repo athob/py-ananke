@@ -64,6 +64,7 @@ class Ananke:
     _optional_particles_keys = Galaxia.Input._optional_keys_in_particles
     _galaxia_particles_keys = _required_particles_keys.union(_optional_particles_keys)
     _photo_sys = "photo_sys"
+    _run_keywords = ("input_dir", "k_factor", "surveyname")  # those of run that are given to the input and to the survey of Galaxia
     _def_obs_position = Observer._default_position
     _def_obs_velocity = Observer._default_velocity
     _def_uni_rshell = Universe._default_rshell
@@ -179,6 +180,11 @@ class Ananke:
             
             Notes
             -----
+            The keyword arguments of ``run`` that are not given a place above (``input_dir``, ``output_dir``, ``i_o_dir``,
+            ``k_factor`` and ``surveyname``) and the parameters of the survey that ``run`` takes can be given here too: what
+            is given here is the default of ``run``, and what is given to ``run`` wins, field by field (``i_o_dir`` is
+            ``input_dir`` and ``output_dir`` together, at either place, and overrides both of them at that place).
+
             The input particles must include same-length arrays for every key
             of the list of keys return by property required_particles_keys.
             Particular attention should be given to arrays of keys ``'{_pos}'``
@@ -194,6 +200,8 @@ class Ananke:
         self.__universe_proxy: Universe = self._prepare_universe_proxy(kwargs)
         self.__photo_sys: str = kwargs.pop(self._photo_sys, Galaxia.DEFAULT_PSYS)
         self.__observer_proxy: Observer = self._prepare_observer_proxy(kwargs)
+        kwargs = self._expand_i_o_dir(kwargs)
+        self.__run_defaults: Dict[str, Any] = {key: kwargs.pop(key) for key in self._run_keywords if key in kwargs}
         self.__parameters: Dict[str, Any] = kwargs
         self.__kernelsdriver_proxy: KernelsDriver = self._prepare_kernelsdriver_proxy(k_params)
         self.__extinctiondriver_proxy: ExtinctionDriver = self._prepare_extinctiondriver_proxy(e_params)
@@ -219,6 +227,25 @@ class Ananke:
                                 ]).replace("\n", "\n            "),
                            _def_cmd_mags=_def_cmd_mags,
                            _pos=_pos, _vel=_vel)
+
+    @staticmethod
+    def _expand_i_o_dir(kwargs: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Copy keyword arguments and replace i_o_dir by input_dir and output_dir, which it overrides.
+
+        Parameters
+        ----------
+        kwargs : dict
+            The keyword arguments given to the constructor or to the run.
+
+        Returns
+        -------
+        expanded : dict
+            A copy of ``kwargs`` where the value of ``i_o_dir``, if it was given, is that of ``input_dir`` and of ``output_dir``.
+        """
+        expanded = dict(kwargs)
+        if 'i_o_dir' in expanded:  expanded['input_dir'] = expanded['output_dir'] = expanded.pop('i_o_dir')
+        return expanded
 
     def _refuse_removed_keywords(self, kwargs: Dict[str, Any], when_running: bool = False) -> None:
         """
@@ -444,9 +471,10 @@ class Ananke:
             -----
             {notes_from_galaxia_output}
             """
-        input: Galaxia.Input = self._prepare_galaxia_input(**{k:kwargs.pop(k) for k in ['input_dir', 'k_factor'] if k in kwargs})
-        survey: Galaxia.Survey = self._prepare_galaxia_survey(input, **{k:kwargs.pop(k) for k in ['surveyname'] if k in kwargs})
-        self.__galaxia_output = survey.make_survey(**self._galaxia_kwargs, **kwargs)
+        given = {**self._run_defaults, **{k: kwargs.pop(k) for k in self._run_keywords if k in kwargs}}  # the run wins
+        input: Galaxia.Input = self._prepare_galaxia_input(**{k: given[k] for k in ['input_dir', 'k_factor'] if k in given})
+        survey: Galaxia.Survey = self._prepare_galaxia_survey(input, **{k: given[k] for k in ['surveyname'] if k in given})
+        self.__galaxia_output = survey.make_survey(**{**self._galaxia_kwargs, **kwargs})  # the run wins
         return self._galaxia_output
 
     utils.format_docstring(_run_galaxia,
@@ -540,6 +568,10 @@ class Ananke:
                   no_post_processing: Optional[bool] = False, **kwargs: Any) -> Galaxia.Output:
         """
             Method to run the pipeline
+
+            The keyword arguments of this method for the input and the survey of
+            Galaxia (all but ``no_post_processing``) can also be given to the
+            constructor, as the defaults of this method: what is given here wins.
             
             Parameters
             ----------
@@ -561,7 +593,9 @@ class Ananke:
                 Optional arguments to specify paths for the directories where
                 ananke should generate input and output data. If the i_o_dir
                 keyword argument is provided, it overrides any path given to
-                the input_dir and output_dir keyword arguments.
+                the input_dir and output_dir keyword arguments. Default to what
+                was given to the object at construction, and then to the
+                directory that Galaxia has by default.
 
             no_post_processing : bool
                 If True, ignore the post-processing pipeline following the
@@ -636,8 +670,7 @@ class Ananke:
         self._refuse_removed_keywords(kwargs, when_running=True)
         if caching is not None:  self.caching: bool = caching
         if append_hash is not None:  self.append_hash: bool = append_hash
-        if 'i_o_dir' in kwargs:  kwargs['input_dir'] = kwargs['output_dir'] = kwargs.pop('i_o_dir')
-        galaxia_output: Galaxia.Output = self._run_galaxia(**kwargs)
+        galaxia_output: Galaxia.Output = self._run_galaxia(**self._expand_i_o_dir(kwargs))
         if not no_post_processing:
             galaxia_output.check_state_before_running(description="ananke_pp_observed_mags")(self._pp_observed_mags)(galaxia_output)
             galaxia_output.check_state_before_running(description="ananke_pp_extinctions", level=1)(self._pp_extinctions)()
@@ -849,8 +882,13 @@ class Ananke:
 
     @property
     def parameters(self) -> Dict[str, Any]:
-        """The additional keyword arguments that the survey of Galaxia is given."""
+        """The additional keyword arguments that the survey of Galaxia is given, as the defaults of the run."""
         return self.__parameters
+
+    @property
+    def _run_defaults(self) -> Dict[str, Any]:
+        """The keyword arguments of the run for the input and the survey of Galaxia that were given to the constructor."""
+        return self.__run_defaults
 
     @property
     def photo_sys(self) -> str:
