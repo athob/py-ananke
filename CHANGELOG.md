@@ -19,6 +19,11 @@ here only as far as they reach py-ananke, under the version that pins them.
 
 ## [Unreleased]
 
+### Changed
+
+- The troubleshooting notes of the installation in the README say what to do with `uv`, as those of
+  `py-Galaxia-ananke` do: the path of the environment in `ANANKE_SYSTEM_PREFIX`, and `uv cache clean galaxia-ananke`.
+
 ### Fixed
 
 - The README and the documentation of `KernelsDriver` said of the `hat` age windows that each particle is

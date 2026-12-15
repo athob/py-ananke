@@ -62,7 +62,14 @@ If importing the package fails after an installation that seemed to work, or if 
 pip install --no-cache-dir --force-reinstall ananke
 ```
 
-The [troubleshooting notes of `py-Galaxia-ananke`](https://github.com/athob/py-Galaxia-ananke#troubleshooting-installation) cover the other usual failures: an empty submodule folder, a missing write permission in `sys.prefix`, and where to find the build logs. They also say what to do with `uv`. The [README of `py-EnBiD-ananke`](https://github.com/athob/py-EnBiD-ananke#requirements) lists what its build needs.
+With `uv`, the same failure has a cause of its own: `uv` builds `py-Galaxia-ananke` in a temporary environment that it deletes afterwards, so the installation completes and the C++ programs are not in the environment that it installs into. Give the path of that environment (the one that `sys.prefix` gives in it) in the environment variable `ANANKE_SYSTEM_PREFIX`, and remove first the wheel that `uv` may have kept from a build for another environment, as it installs a wheel that it kept without building it again:
+
+```bash
+uv cache clean galaxia-ananke
+ANANKE_SYSTEM_PREFIX=/path/to/environment uv pip install --python /path/to/environment/bin/python ananke
+```
+
+The [troubleshooting notes of `py-Galaxia-ananke`](https://github.com/athob/py-Galaxia-ananke#troubleshooting-installation) cover the other usual failures: an empty submodule folder, a missing write permission in `sys.prefix`, and where to find the build logs. They also say how far the steps for `uv` were checked. The [README of `py-EnBiD-ananke`](https://github.com/athob/py-EnBiD-ananke#requirements) lists what its build needs.
 
 ### Usage
 
