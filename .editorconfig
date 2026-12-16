@@ -17,6 +17,14 @@ indent_size = 2
 # The line length set for ruff in pyproject.toml (the GitHub editor's width).
 max_line_length = 127
 
+# Windows batch files need CRLF (docs/make.bat keeps it; .gitattributes has -text for them).
+[*.bat]
+end_of_line = crlf
+
+# make needs tabs.
+[Makefile]
+indent_style = tab
+
 # Two trailing spaces are a line break in Markdown.
 [*.md]
 trim_trailing_whitespace = false
