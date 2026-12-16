@@ -23,6 +23,8 @@ here only as far as they reach py-ananke, under the version that pins them.
 
 - The troubleshooting notes of the installation in the README say what to do with `uv`, as those of
   `py-Galaxia-ananke` do: the path of the environment in `ANANKE_SYSTEM_PREFIX`, and `uv cache clean galaxia-ananke`.
+- The test job of Python 3.9 in CI runs on `ubuntu-24.04` instead of `ubuntu-22.04`, whose runner image GitHub
+  retires in April 2027.
 
 ### Fixed
 

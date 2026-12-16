@@ -97,7 +97,7 @@ jobs:
           # others use requirements/requirements-test.txt, which holds one.
           - python-version: "3.9"
             test-lock: requirements-frozen/requirements-test.txt
-            os: ubuntu-22.04
+            os: ubuntu-24.04
           - python-version: "3.10"
             test-lock: requirements-frozen/requirements-test.txt
           - python-version: "3.15"
