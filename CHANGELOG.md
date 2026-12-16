@@ -25,6 +25,8 @@ here only as far as they reach py-ananke, under the version that pins them.
   `py-Galaxia-ananke` do: the path of the environment in `ANANKE_SYSTEM_PREFIX`, and `uv cache clean galaxia-ananke`.
 - The test job of Python 3.9 in CI runs on `ubuntu-24.04` instead of `ubuntu-22.04`, whose runner image GitHub
   retires in April 2027.
+- The sdist and the wheel hold `COPYRIGHT` as well as `LICENSE`, and the check of the distributions in CI asks for
+  both.
 
 ### Fixed
 

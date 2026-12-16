@@ -53,7 +53,7 @@ NAME = "ananke"
 # what an install from the sdist needs: setup.py imports _build_utils and versioneer, whose configuration is in
 # setup.cfg; .gitmodules is where the installer reads the addresses of the siblings, which are fetched, not shipped
 SDIST_REQUIRED = [
-    "PKG-INFO", "setup.py", "setup.cfg", "pyproject.toml", "MANIFEST.in", "README.md", "LICENSE", ".gitmodules",
+    "PKG-INFO", "setup.py", "setup.cfg", "pyproject.toml", "MANIFEST.in", "README.md", "LICENSE", "COPYRIGHT", ".gitmodules",
     "versioneer.py", "src/_build_utils.py",
     f"src/{NAME}/__init__.py", f"src/{NAME}/py.typed", f"src/{NAME}/_version.py", f"src/{NAME}/__license__/LICENSE",
 ]
@@ -181,6 +181,9 @@ def check_wheel(path: Path) -> Tuple[List[str], Optional[Dict[str, Any]]]:
         names = {n for n in archive.namelist() if not n.endswith("/")}
         dist_info = f"{NAME}-{version}.dist-info"
         problems += [f"{label}: lacks {name}" for name in WHEEL_REQUIRED + [f"{dist_info}/METADATA"] if name not in names]
+        for license_file in ("LICENSE", "COPYRIGHT"):  # in the .dist-info folder, or in its licenses/ folder (setuptools 77)
+            if f"{dist_info}/{license_file}" not in names and f"{dist_info}/licenses/{license_file}" not in names:
+                problems.append(f"{label}: lacks {license_file} in {dist_info}/ or in {dist_info}/licenses/")
         others = sorted({n.split("/", 1)[0] for n in names} - {NAME, dist_info})
         if others:
             problems.append(f"{label}: holds {others}, which is not the package: it ships {NAME}/ and {dist_info}/ only")

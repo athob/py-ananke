@@ -67,6 +67,8 @@ def wheel_files(version=VERSION, baked=None, metadata=None):
     files["ananke/_version.py"] = baked_text(version=version) if baked is None else baked
     files[f"ananke-{version}.dist-info/METADATA"] = metadata_text(version=version) if metadata is None else metadata
     files[f"ananke-{version}.dist-info/RECORD"] = ""
+    for name in ("LICENSE", "COPYRIGHT"):          # where setuptools 77 and later put the license files
+        files[f"ananke-{version}.dist-info/licenses/{name}"] = "x"
     return files
 
 
@@ -202,6 +204,34 @@ def test_a_wheel_that_lacks_a_file_of_the_package_is_refused(dist, name):
     problems = check_dist.check_dist(dist)
     assert any(problem.startswith("ananke-1.0.0rc1-py3-none-any.whl: lacks ") and problem.endswith(name) for problem in problems), problems
 
+@pytest.mark.parametrize("folder", ["", "licenses/"])
+def test_a_wheel_accepts_the_license_files_where_setuptools_puts_them(dist, folder):
+    (dist / "ananke-1.0.0rc1-py3-none-any.whl").unlink()
+    files = {name: text for name, text in wheel_files().items() if "/licenses/" not in name}
+    files.update({f"ananke-1.0.0rc1.dist-info/{folder}{name}": "x" for name in ("LICENSE", "COPYRIGHT")})
+    make_wheel(dist, files)
+    assert check_dist.check_dist(dist) == []
+
+@pytest.mark.parametrize("name", ["LICENSE", "COPYRIGHT"])
+def test_a_wheel_that_lacks_a_license_file_in_its_dist_info_folder_is_refused(dist, name):
+    (dist / "ananke-1.0.0rc1-py3-none-any.whl").unlink()
+    make_wheel(dist, without(wheel_files(), f"ananke-1.0.0rc1.dist-info/licenses/{name}"))
+    problems = check_dist.check_dist(dist)
+    assert len(problems) == 1 and f"lacks {name} in ananke-1.0.0rc1.dist-info/" in problems[0], problems
+
+def test_a_license_file_outside_the_dist_info_folder_of_the_wheel_does_not_count(dist):
+    (dist / "ananke-1.0.0rc1-py3-none-any.whl").unlink()
+    files = without(wheel_files(), "ananke-1.0.0rc1.dist-info/licenses/COPYRIGHT")
+    make_wheel(dist, dict(files, **{"ananke/__license__/COPYRIGHT": "x"}))
+    problems = check_dist.check_dist(dist)
+    assert len(problems) == 1 and "lacks COPYRIGHT in ananke-1.0.0rc1.dist-info/" in problems[0], problems
+
+def test_setup_cfg_names_the_license_and_the_copyright_as_the_license_files():
+    import configparser
+    config = configparser.ConfigParser()
+    config.read(ROOT / "setup.cfg")
+    assert config["metadata"]["license_files"].split() == ["LICENSE", "COPYRIGHT"]
+
 @pytest.mark.parametrize("tags", ["cp312-cp312-manylinux_2_28_x86_64", "py3-none-linux_x86_64", "cp312-none-any"])
 def test_a_wheel_that_is_not_pure_python_is_refused(dist, tags):
     (dist / "ananke-1.0.0rc1-py3-none-any.whl").unlink()
@@ -314,8 +344,8 @@ def test_the_lists_of_the_script_are_what_a_real_sdist_and_a_real_wheel_of_the_p
     # read off the archives that setuptools builds from this repository: the tests above take the lists from the script, so
     # a file dropped from a list would go unnoticed without these
     assert set(check_dist.SDIST_REQUIRED) == {
-        "PKG-INFO", "setup.py", "setup.cfg", "pyproject.toml", "MANIFEST.in", "README.md", "LICENSE", ".gitmodules",
-        "versioneer.py", "src/_build_utils.py", "src/ananke/__init__.py", "src/ananke/py.typed", "src/ananke/_version.py",
+        "PKG-INFO", "setup.py", "setup.cfg", "pyproject.toml", "MANIFEST.in", "README.md", "LICENSE", "COPYRIGHT",
+        ".gitmodules", "versioneer.py", "src/_build_utils.py", "src/ananke/__init__.py", "src/ananke/py.typed", "src/ananke/_version.py",
         "src/ananke/__license__/LICENSE"}
     assert set(check_dist.SDIST_FORBIDDEN) == {"py-EnBiD-ananke", "py-Galaxia-ananke", "joss", ".git"}
     assert set(check_dist.WHEEL_REQUIRED) == {
