@@ -157,10 +157,11 @@ def load_code(module=None):
                 return np.array([rho_both])
             return np.array([rho_position if len(calls) == 1 else rho_velocity])
 
-        # (the estimator is the method of the class that its objects call, and it reads of its object a name and the caching)
+        # (the estimator is the method of the class that its objects call, and it reads of its object a name, the caching and
+        # the verbose)
         estimator = module.KernelsDriver._KernelsDriver__enbid_kernel_estimator
         with mock.patch.object(module.EnBiD, "enbid", enbid):
-            kernels = estimator(SimpleNamespace(name="toy", caching=False), np.zeros((1, 3)), np.zeros((1, 3)),
+            kernels = estimator(SimpleNamespace(name="toy", caching=False, verbose=None), np.zeros((1, 3)), np.zeros((1, 3)),
                                 np.array([MASS]), ngb=64)
         return kernels[0]
     return SimpleNamespace(kernel=kernel)

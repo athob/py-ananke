@@ -684,7 +684,7 @@ class Ananke:
         if given_verbose is not None:  self.verbose = given_verbose
         if caching is not None:  self.caching: bool = caching
         if append_hash is not None:  self.append_hash: bool = append_hash
-        galaxia_output: Galaxia.Output = self._run_galaxia(**self._expand_i_o_dir(kwargs))
+        galaxia_output: Galaxia.Output = self._run_galaxia(**Ananke._expand_i_o_dir(kwargs))
         if not no_post_processing:
             galaxia_output.check_state_before_running(description="ananke_pp_observed_mags")(self._pp_observed_mags)(galaxia_output)
             galaxia_output.check_state_before_running(description="ananke_pp_extinctions", level=1)(self._pp_extinctions)()
