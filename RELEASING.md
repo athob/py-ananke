@@ -11,7 +11,7 @@ What happens depends on its kind:
 
 | Tag                                   | Kind        | Published to                                     |
 |---------------------------------------|-------------|--------------------------------------------------|
-| `v1.0.0`, `v1.0.0.post1`              | release     | TestPyPI, then PyPI, then a GitHub release       |
+| `v1.0.0`, `v1.0.0.post1`              | release     | TestPyPI and PyPI, then a GitHub release         |
 | `v1.0.0a1`, `v1.0.0b1`, `v1.0.0rc0`   | pre-release | TestPyPI only, once CI has passed on the commit  |
 | `v1.0.0.dev0`, `v1.0.0rc0.dev1`       | development | TestPyPI only, straight away                     |
 
@@ -119,7 +119,8 @@ has to have it first.
 5. Move `main` to the released commit: `git switch main && git merge --ff-only v1.0.0
    && git push`.
 
-The workflow then runs these jobs, and stops at the first one that fails:
+The workflow then runs these jobs. A job starts only when the jobs it needs have
+succeeded, and the two publishing jobs do not wait for each other:
 
 1. **Classify the tag**: the tag has to be a version as above, and for a release
    `CHANGELOG.md` has to have its dated section. This is the reason to write the
@@ -127,7 +128,7 @@ The workflow then runs these jobs, and stops at the first one that fails:
 2. **Build**: for a pre-release, waits for the CI run of the tagged commit to succeed;
    then builds the sdist and the wheel on the runner.
 3. **Pins**: the check of the siblings that the build pins (see above).
-4. **TestPyPI**, then, for a release only, **PyPI**.
+4. **TestPyPI** and, for a release only, **PyPI**.
 5. **GitHub release**, for a release only: its notes are the changelog section, and the
    sdist and the wheel are attached. Zenodo archives the published release and gives
    that version its DOI.

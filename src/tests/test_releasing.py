@@ -195,11 +195,16 @@ def test_the_jobs_that_the_document_numbers_are_the_jobs_of_cd_yml_in_that_order
     assert numbered == list(cd_jobs()), "RELEASING.md lists jobs that are not those of cd.yml, or not in their order"
 
 def test_every_job_waits_only_for_jobs_that_the_document_lists_before_it():
-    # "stops at the first one that fails" holds because a job does not start before those it needs
+    # "a job starts only when the jobs it needs have succeeded" holds because a job does not start before those it needs
     order = list(cd_jobs())
     for name, job in cd_jobs().items():
         for needed in needs(job):
             assert order.index(needed) < order.index(name), f"{name} needs {needed}, which comes after it"
+
+def test_the_two_publishing_jobs_do_not_wait_for_each_other_as_the_document_says():
+    assert "the two publishing jobs do not wait for each other" in " ".join(section("Steps").split())
+    assert "publish-to-pypi" not in needs(cd_jobs()["publish-to-testpypi"])
+    assert "publish-to-testpypi" not in needs(cd_jobs()["publish-to-pypi"])
 
 def test_the_document_names_the_workflow_file_and_the_file_exists():
     text = releasing()
