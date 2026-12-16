@@ -712,5 +712,15 @@ def test_every_method_that_the_readme_tells_to_call_to_display_documentation_exi
         assert callable(getattr(Ananke, name)), name
 
 
+def test_the_documentation_of_run_declares_the_directories_once():
+    """_run_galaxia declares "input_dir, output_dir" as one entry, whose name for the parser is that whole string, so
+    ignore must hold that string for run to declare the two directories once, in its own entry with i_o_dir."""
+    import re
+    declared = re.findall(r"^ *([\w, ]+) : ", Ananke.run.__doc__, re.M)
+    names = [name.strip() for entry in declared for name in entry.split(",")]
+    for name in ("input_dir", "output_dir", "i_o_dir"):
+        assert names.count(name) == 1, name
+
+
 if __name__ == '__main__':
     pass

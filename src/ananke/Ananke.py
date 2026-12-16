@@ -694,7 +694,7 @@ class Ananke:
     utils.format_docstring(run,
         parameters_from_run_galaxia = utils.extract_parameters_from_docstring(
             _run_galaxia.__doc__,
-            ignore=['input_dir, output_dir']).replace("\n", "\n            "),
+            ignore=['input_dir, output_dir']).replace("\n", "\n            "),  # ONE name: the parser reads that entry as one
         notes_from_run_galaxia = utils.extract_notes_from_docstring(
             _run_galaxia.__doc__).replace("\n", "\n            "),
         _dmod = Galaxia.Output._dmod,
