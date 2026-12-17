@@ -208,11 +208,28 @@ gh api -X PATCH repos/athob/py-ananke/dependabot/alerts/NUMBER -f state=dismisse
   -f dismissed_comment="Test-time only. The fix needs a newer Python than the lock's end-of-life ones: see CONTRIBUTING.md."
 ```
 
-The one such advisory today is pytest's, `GHSA-6w46-j5rx-g56g` (`PYSEC-2026-1845`): the fix
-needs Python 3.10 or later, so the frozen lock keeps pytest 8.4.2 for 3.9, and pytest 9.2.0
-for 3.10 and up. GitHub's dependency graph does not record that pin for this repository
-(it records the other pytest line of the frozen lock, and Dependabot raises no alert for it),
-although Scorecard reads it. If an alert for it ever shows up, dismiss it as above.
+Two such advisories are known today, both against the pins that the frozen lock holds for
+Python 3.9: the releases that fix them need Python 3.10 or later, and the lock pins patched
+versions for 3.10 and later, as `requirements-test.txt` does.
+
+- **pytest**: [GHSA-6w46-j5rx-g56g](https://github.com/advisories/GHSA-6w46-j5rx-g56g)
+  (CVE-2025-71176, [PYSEC-2026-1845](https://osv.dev/PYSEC-2026-1845)) affects every pytest
+  before 9.0.3, so the frozen lock keeps pytest 8.4.2 for 3.9, and pytest 9.2.0 for 3.10 and
+  up. It only matters when the tests run on a machine shared with other users (it is about
+  pytest's temporary directories in `/tmp`), and it goes away with the support of Python 3.9.
+  GitHub's dependency graph does not record that pin for this repository (it records the
+  other pytest line of the frozen lock, and Dependabot raises no alert for it), although
+  Scorecard reads it.
+- **setuptools**: [GHSA-h35f-9h28-mq5c](https://github.com/advisories/GHSA-h35f-9h28-mq5c)
+  (CVE-2026-59890: on macOS, the exclusions of a `MANIFEST.in` can be bypassed when an sdist
+  is built; fixed in 83.0.0) and
+  [GHSA-xmj3-9gf7-h52w](https://github.com/advisories/GHSA-xmj3-9gf7-h52w) (on Windows, a path
+  can escape while a legacy wheel is installed; fixed in 84.1.0) affect the setuptools 82.0.1
+  that the frozen lock pins for 3.9, where the lock for 3.10 and up has 84.2.1. The tests that
+  use this lock run on Linux only, and the release is built on Python 3.12 (`cd.yml`), where
+  the build environment resolves a setuptools that has the fixes.
+
+If an alert for one of them ever shows up, dismiss it as above.
 
 If CI fails on one Python version only, it is usually a real incompatibility
 rather than bad luck.
