@@ -10,7 +10,8 @@ trim_trailing_whitespace = true
 indent_style = space
 indent_size = 4
 
-[*.{yml,yaml,json,cff}]
+# JSON is not in this list: its one file, .zenodo.json, is written with the 4 spaces of the default.
+[*.{yml,yaml,cff}]
 indent_size = 2
 
 [*.py]
