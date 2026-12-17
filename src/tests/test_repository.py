@@ -1117,6 +1117,10 @@ def test_the_dois_agree():
     assert any(item["identifier"] == JOSS_DOI for item in related)
 
 
+def test_the_zenodo_badge_of_the_readme_is_the_one_of_the_doi_of_all_versions():
+    assert f"[![DOI](https://zenodo.org/badge/DOI/{ZENODO_DOI}.svg)](https://doi.org/{ZENODO_DOI})" in read("README.md").splitlines()
+
+
 def test_the_openssf_badge_names_one_project_everywhere():
     pattern = re.compile(r"bestpractices\.dev/projects/(\d+)")
     readme = read("README.md")

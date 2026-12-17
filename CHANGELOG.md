@@ -46,6 +46,8 @@ here only as far as they reach py-ananke, under the version that pins them.
   (only a `verbose` in `k_params` did). It now does, unless `k_params` has one, which wins for EnBiD. A `verbose`
   given to `run` replaces the one of the object, as `caching` does. A kernels estimator that a user gives is not
   given it, and nothing changes where no `verbose` is given.
+- The Zenodo badge of the README is the stable one of the DOI of all versions, `10.5281/zenodo.13942954`, and a test
+  keeps it so.
 
 ## [1.0.0] - 2026-12-14
 

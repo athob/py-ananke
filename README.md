@@ -5,7 +5,7 @@
 [![CI](https://github.com/athob/py-ananke/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/athob/py-ananke/actions/workflows/ci.yml)
 [![status](https://joss.theoj.org/papers/357c0445d891fc10e1b0ca4dba1e3cc0/status.svg)](https://joss.theoj.org/papers/357c0445d891fc10e1b0ca4dba1e3cc0)
 [![arXiv](https://img.shields.io/badge/arXiv-2312.02268-b31b1b.svg?style=flat)](https://arxiv.org/abs/2312.02268)
-[![DOI](https://zenodo.org/badge/498927304.svg)](https://zenodo.org/badge/latestdoi/498927304)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.13942954.svg)](https://doi.org/10.5281/zenodo.13942954)
 [![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](https://github.com/athob/py-ananke/blob/main/LICENSE)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18021/badge)](https://www.bestpractices.dev/projects/18021)
 [![Slack](https://img.shields.io/badge/slack-chat-green.svg)](https://join.slack.com/t/ananke-users/shared_invite/zt-37wmyn7ki-kmroxUul2W_VdFlEt0qCig)
