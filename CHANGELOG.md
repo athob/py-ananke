@@ -19,8 +19,13 @@ here only as far as they reach py-ananke, under the version that pins them.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-17
+
 ### Changed
 
+- `py-EnBiD-ananke` and `py-Galaxia-ananke` are pinned at their `1.0.1`, which change nothing in what they compute:
+  their distributions hold `COPYRIGHT` as well as `LICENSE`, and the rest is their documentation, their CI and the
+  files of their repositories.
 - The troubleshooting notes of the installation in the README say what to do with `uv`, as those of
   `py-Galaxia-ananke` do: the path of the environment in `ANANKE_SYSTEM_PREFIX`, and `uv cache clean galaxia-ananke`.
 - The test job of Python 3.9 in CI runs on `ubuntu-24.04` instead of `ubuntu-22.04`, whose runner image GitHub
@@ -856,7 +861,8 @@ as the commits say:
   Galaxia and a notebook, a first `CITATION.cff` is added, and so are the first
   functionality test, which pytest runs, and versioneer.
 
-[Unreleased]: https://github.com/athob/py-ananke/compare/v1.0.0...develop
+[Unreleased]: https://github.com/athob/py-ananke/compare/v1.0.1...develop
+[1.0.1]: https://github.com/athob/py-ananke/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/athob/py-ananke/compare/v0.6.0...v1.0.0
 [0.6.0]: https://github.com/athob/py-ananke/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/athob/py-ananke/compare/v0.4.0...v0.5.0
