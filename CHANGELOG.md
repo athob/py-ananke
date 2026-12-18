@@ -19,6 +19,18 @@ here only as far as they reach py-ananke, under the version that pins them.
 
 ## [Unreleased]
 
+### Added
+
+- A short "Observer and frames" subsection of "What's under the hood" of the README, between the stars and the extinction,
+  which says where the observer is by default and how to give another one, what the shell of distances keeps (and that the
+  survey is of the whole sky), the frame that the input particles are given in and the one of the output catalog, which is
+  relative to the observer and takes the axes of the first as the Galactic ones, how the Galactic and the equatorial columns
+  come from the Cartesian ones, and what makes a run reproducible: the seed `rand_seed` for the stars, and the global
+  generator of `numpy`, which the package does not seed, for the errors. Its figure, drawn by `docs/make_observer_figures.py`
+  from the code of the package (the default observer, the names of the columns), shows the input frame with the particles and
+  the output frame with the stars, which is the first shifted by the observer, for an observer inside the simulated galaxy and
+  far from it, and the columns of the catalog. Tests redraw it and check it, and check the README against the same code.
+
 ### Fixed
 
 - The documentation of `IntegratedLightDriver.particle_output_mass_ranges`, part of the experimental driver, says

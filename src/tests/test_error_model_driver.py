@@ -261,6 +261,17 @@ def test_the_error_is_a_gaussian_draw_of_the_standard_deviation_of_each_star():
     assert abs(second.mean()) < 0.1 and second.std() == pytest.approx(1.0, rel=0.1)
 
 
+def test_the_errors_are_drawn_from_the_global_generator_of_numpy_which_nothing_of_the_package_seeds():
+    # (the README tells it: seed numpy before the run to draw the same errors again)
+    def errors(seed):
+        np.random.seed(seed)
+        df = catalogue(50)
+        run(df, {"g_Err"}, [constant_model(g=0.3)])
+        return df["g_Err"].to_numpy()
+    assert np.array_equal(errors(3), errors(3))
+    assert not np.array_equal(errors(3), errors(4))
+
+
 def test_a_catalogue_that_already_has_all_the_errors_is_left_as_it_is_and_the_model_is_not_asked():
     df = catalogue(4)
     run(df, {"g_Err", "r_Err"}, [constant_model(g=0.1, r=0.2)])
