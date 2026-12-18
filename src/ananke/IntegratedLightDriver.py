@@ -233,8 +233,10 @@ class IntegratedLightDriver:
         """
         For each particle, the range of initial masses, in solar masses, of the stars of its isochrone track that are bright
         enough for the magnitude limits of the survey, as seen from the nearest distance at which the particle can be
-        observed, with a margin of 0.6 magnitude. Experimental: where the track is bright enough up to its last point, the
-        upper bound of the range is not a mass.
+        observed, with a margin of 0.6 magnitude. Experimental, and not right in two cases: where the track is bright enough
+        up to its last point, the upper bound of the range is not a mass (it is the magnitude of that last point); where the
+        first point of the track is already bright enough, the lower bound is interpolated between the last and the first
+        row of the track, which do not bracket the limit, so that it raises a ValueError or gives a meaningless mass.
         """
         magnitude_name = self.galaxia_output.parameter_magnitude_name
         magnitude_highs = 0.6+np.minimum(

@@ -19,6 +19,13 @@ here only as far as they reach py-ananke, under the version that pins them.
 
 ## [Unreleased]
 
+### Fixed
+
+- The documentation of `IntegratedLightDriver.particle_output_mass_ranges`, part of the experimental driver, says
+  both cases in which the range it gives is not right, where it said one: a track that is bright enough up to its
+  last point (the upper bound is a magnitude and not a mass), and a track whose first point is already bright enough
+  (the lower bound is interpolated between the last and the first row of the track). The code is as it was.
+
 ## [1.0.1] - 2026-12-17
 
 ### Changed
