@@ -291,7 +291,29 @@ Every key is documented by the class method `Ananke.display_extinction_docs()`.
 
 ### Errors
 
-The error model gives the standard deviation $\sigma$ of the error of each magnitude and of each astrometric property, star by star, and the error step of the post-processing draws an error from it (see "Anatomy of a magnitude"). The Gaia DR2 photometric system has a default model, which is an approximation based on the release paper of Gaia DR2. It covers the three magnitudes `gaia__dr2_g`, `gaia__dr2_gbp` and `gaia__dr2_grp`, the parallax `pi`, the position `ra` and `dec`, the proper motions `mura` and `mudec` and the radial velocity `vr`, and gives nan outside of the range where it holds: stars with $3 < G < 21$ for the magnitudes and the astrometry, and, for the radial velocity, those with $G_\text{RVS} < 14$ and an effective temperature from 3550 to 6900 K. A photometric system that has no default model has errors of zero on its magnitudes, with a warning. You set the error model up with `err_params`:
+The error step gives the stars the errors that a survey would make on their magnitudes and their astrometry, so that the catalog holds what the survey measures: the true value plus an error that depends on the star.
+
+![The error step, with toy stars: the positions of the stars of a catalog before the step, five of them followed through the three steps, which are the standard deviation that the error model gives each star, the error that is drawn from a bell of that width, and the position with its error, and the columns of the dataset that the steps make](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/error_model.svg)
+
+*The error step, with toy stars. Left, the positions of the stars of a catalog before the step, five of them followed as a to e. Middle, the three steps for their positions: the error model gives each star a standard deviation (here that of the position in the model of Gaia DR2, as a function of the magnitude $G$), an error is drawn for each star from a bell of that width, and it is added to the position, shown with the errors enlarged. Right, the columns that the steps make in the dataset.*
+
+**The error model of `py-ananke`.** In `py-ananke`, an error model is a function of the catalog, a pandas or vaex dataframe with all the columns that the earlier steps made (the apparent magnitudes, with their distance modulus and their extinction, the positions, `teff`, `lum` and the others). It gives the standard deviation $\sigma$ of the error of each property that it covers, as a dictionary by the name of the property, with a number or one value for each star. As the function reads the whole catalog, $\sigma$ can depend on anything of the star: its magnitude, its color, its temperature, its position. A dictionary of numbers or of arrays can stand in for the function, and a list of functions and dictionaries is merged, the last one counting for a property. A model can cover the magnitudes and the astrometric properties of the catalog (`ra`, `dec`, `pi`, `mura`, `mudec` and `vr`, listed with the magnitudes by `Ananke.galaxia_catalogue_mag_and_astrometrics`) and no other property, and a property that it does not cover has no error. A $\sigma$ of nan says that the model does not hold for the star: its property is nan in the catalog, and the star stays in it. Each photometric system can have a default model, which a run uses unless `err_params` gives one; a system that has none has errors of zero on its magnitudes, with a warning.
+
+**The columns of the step.** For each property that the model covers, the step adds `<property>_Sig`, the standard deviation, and `<property>_Err`, the error, which is $\sigma$ times a draw of the standard normal distribution. One draw is made for each star and for each property, so that the errors of two properties are independent, even when the model gives them the same $\sigma$: there is no covariance between them. The error is then added to the property, in its unit (a magnitude in magnitudes, `ra` and `dec` in degrees). The value without the error is the column `<property>_Clean` for a property that is not a magnitude, and `<property>_Intrinsic + dmod + A_<property>` for a magnitude (see "Anatomy of a magnitude"). Nothing is truncated, so a parallax can be negative, and no star is selected again: Galaxia applied the limits of the survey to the magnitudes before the extinction and the errors. The distance `rad` and the Cartesian positions and velocities get no error, and the Galactic columns `glon`, `glat`, `mul` and `mub` are made again from the equatorial ones, so that they carry the errors of `ra`, `dec`, `mura` and `mudec`. The draws come from the global generator of `numpy` (see "Reproducibility" above).
+
+**Existing models in `py-ananke`.** The photometric systems that `py-ananke` has a model for are listed here, and the list will receive updates. For now, only the photometric system of Gaia DR2 is in it. Its model is an approximation based on the release paper of Gaia DR2 ([Gaia Collaboration, Brown et al. 2018](https://scixplorer.org/abs/2018A&A...616A...1G), its Table 3): every standard deviation is the same function, $\sigma(x) = c_0 + c_1 e^{x / c_2}$, with the coefficients below, of the magnitude $x = G$ for the magnitudes, the astrometry and the proper motions, and of $x = G_\text{RVS}$ for the radial velocity.
+
+| Property | Unit | $c_0$ | $c_1$ | $c_2$ |
+| --- | --- | --- | --- | --- |
+| `gaia__dr2_g` | mag | 0.000214143 | 1.07523e-7 | 1.75147 |
+| `gaia__dr2_gbp` and `gaia__dr2_grp` | mag | 0.00162729 | 2.52848e-8 | 1.25981 |
+| `pi`, `ra` and `dec` | mas | 0.0426028 | 2.583e-10 | 0.923162 |
+| `mura` and `mudec` | mas/yr | 0.0861852 | 6.0771e-9 | 1.05067 |
+| `vr` (with $x = G_\text{RVS}$) | km/s | 0.278939 | 0.0000355589 | 1.10179 |
+
+The model reads the magnitudes `gaia__dr2_g` and `gaia__dr2_grp` and the effective temperature `teff`. The magnitudes `gaia__dr2_gbp` and `gaia__dr2_grp` share one standard deviation, and `ra` and `dec` have that of the parallax, converted from milliarcseconds to degrees, with no factor of the cosine of the declination. The magnitude $G_\text{RVS}$ is derived from $G$ and $G_\text{RP}$ by the relations of the release paper (its equations 2 and 3), and a systematic floor of 0.11 km/s is added in quadrature to the standard deviation of the radial velocity. The model gives nan outside of the range where it holds: stars with $3 < G < 21$ for the magnitudes and the astrometry, and, for the radial velocity, those with $G_\text{RVS} < 14$ and an effective temperature from 3550 to 6900 K.
+
+**Your own model.** You set the error model up with `err_params`, for any photometric system:
 
 ```python
 # your own standard deviations, as a dictionary of numbers or of arrays with one for each star,
@@ -303,7 +325,7 @@ ananke = an.Ananke(particles, 'my_galaxy', err_params=err_params, **survey_setti
 ananke = an.Ananke(particles, 'my_galaxy', err_params={'ignore': True}, **survey_settings)
 ```
 
-A model may cover only some of the properties, but a property that the catalog does not have is refused. Every key is documented by the class method `Ananke.display_errormodel_docs()`. A fuller description of the error model is coming soon.
+A model may cover only some of the properties, but a property that the catalog does not have is refused. Every key is documented by the class method `Ananke.display_errormodel_docs()`.
 
 ## Project genesis
 

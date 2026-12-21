@@ -30,6 +30,16 @@ here only as far as they reach py-ananke, under the version that pins them.
   from the code of the package (the default observer, the names of the columns), shows the input frame with the particles and
   the output frame with the stars, which is the first shifted by the observer, for an observer inside the simulated galaxy and
   far from it, and the columns of the catalog. Tests redraw it and check it, and check the README against the same code.
+- The "Errors" subsection of "What's under the hood" of the README, which said that a fuller description was coming, is that
+  description. It says what the error model that `py-ananke` expects is (a function of the catalog that gives a standard deviation
+  for each property that it covers, a nan where it does not hold, a dictionary or a list in its place), what the columns of the
+  step are (`_Sig`, `_Err` and `_Clean`, one independent draw for each star and each property, nothing truncated, the Galactic
+  columns made again from the equatorial ones) and which models exist, with the model of Gaia DR2, the only one for now, given
+  with its form, its coefficients and its ranges in a table. Its figure, drawn by `docs/make_error_model_figures.py` from the code
+  of the package (the standard deviation of the position that the model of Gaia DR2 gives, as the example of a model, and the
+  names of the columns), follows five of twenty toy stars through the three steps, the standard deviation, the error drawn and the
+  position with its error, each beside the column that it makes. It is tested against the file, and tests check the README
+  against the default model and the driver.
 
 ### Fixed
 

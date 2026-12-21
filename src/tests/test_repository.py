@@ -1237,9 +1237,9 @@ def test_the_readme_explains_the_extinction_with_the_four_figures_that_the_docum
 FIGURES = sorted((ROOT / "docs" / "source" / "_static").glob("*.svg"))
 
 
-def test_the_figures_of_the_documentation_are_the_schematic_and_those_of_the_age_windows_the_extinction_the_kernels_the_magnitudes_the_stars_and_the_observer():
+def test_the_figures_of_the_documentation_are_the_schematic_and_those_of_the_age_windows_the_errors_the_extinction_the_kernels_the_magnitudes_the_stars_and_the_observer():
     assert [path.name for path in FIGURES] == ["age_windows_edges.svg", "age_windows_nodes.svg", "age_windows_uneven.svg",
-                                               "extinction_chain.svg", "extinction_particles.svg",
+                                               "error_model.svg", "extinction_chain.svg", "extinction_particles.svg",
                                                "extinction_sightlines.svg", "extinction_universal_law.svg", "kernels_estimation.svg",
                                                "magnitude_anatomy.svg", "observer_frames.svg", "pipeline.svg",
                                                "stars_galaxia.svg"]

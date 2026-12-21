@@ -468,3 +468,127 @@ def test_the_readme_gives_the_properties_and_the_ranges_of_the_default_model_tha
     for statement in ("(gmag>3.0) & (gmag<21.0)", "(grvs<14) & (3550<=teff) & (teff<=6900)"):
         assert statement in source
     assert "$3 < G < 21$" in section and "$G_\\text{RVS} < 14$" in section and "from 3550 to 6900 K" in section
+
+
+# -- the README: what an error model is, what the step makes, and the model of Gaia DR2 -------------------------------------
+
+DEFAULT_MODEL = importlib.import_module("..ananke._default_error_model", __package__)
+MAS_TO_DEG = 1.0 / 3.6e6
+
+
+def default_model_errors(g, g_minus_rp=0.8, teff=5000.0):
+    g = np.atleast_1d(np.asarray(g, dtype=float))
+    frame = pd.DataFrame({"gaia__dr2_g": g, "gaia__dr2_grp": g - g_minus_rp, "teff": np.full(g.shape, teff)})
+    return {key: np.asarray(value) for key, value in DEFAULT_MODEL.ph.available_photo_systems["padova/GAIA__DR2"].default_error_model(frame).items()}
+
+
+def coefficients_of_the_code():
+    source = (pathlib.Path(__file__).resolve().parents[1] / "ananke" / "_default_error_model.py").read_text(encoding="utf-8")
+    assignment = next(node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "coeffs")
+    return ast.literal_eval(assignment.value), source
+
+
+def test_the_readme_gives_the_coefficients_and_the_form_of_the_standard_deviations_of_the_default_model_that_the_code_has():
+    section = errors_of_the_readme()
+    coefficients, source = coefficients_of_the_code()
+    assert "c[0] + c[1]*np.exp(prop/c[2])" in source and "$\\sigma(x) = c_0 + c_1 e^{x / c_2}$" in section
+    rows = {}
+    for line in section.splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if line.startswith("| `") and len(cells) == 5:
+            rows[cells[0]] = (cells[1], *map(float, cells[2:]))
+    expected = {"`gaia__dr2_g`": "gmag", "`gaia__dr2_gbp` and `gaia__dr2_grp`": "bprpmag", "`pi`, `ra` and `dec`": "pospar",
+                "`mura` and `mudec`": "pm", "`vr` (with $x = G_\\text{RVS}$)": "rv"}
+    assert set(rows) == set(expected)
+    for name, key in expected.items():
+        assert rows[name][1:] == pytest.approx(coefficients[key], rel=1e-12), name
+    assert [rows[name][0] for name in expected] == ["mag", "mag", "mas", "mas/yr", "km/s"]
+    # and a value of each is what the model gives, at a magnitude where it holds (the radial velocity with a magnitude G_RVS of its own)
+    g = np.array([14.5])
+    errors = default_model_errors(g)
+    c = coefficients
+    assert errors["gaia__dr2_g"] == pytest.approx(c["gmag"][0] + c["gmag"][1] * np.exp(g / c["gmag"][2]))
+    assert errors["gaia__dr2_gbp"] == pytest.approx(c["bprpmag"][0] + c["bprpmag"][1] * np.exp(g / c["bprpmag"][2]))
+    assert errors["pi"] == pytest.approx(c["pospar"][0] + c["pospar"][1] * np.exp(g / c["pospar"][2]))
+    assert errors["mura"] == pytest.approx(c["pm"][0] + c["pm"][1] * np.exp(g / c["pm"][2]))
+
+
+def test_what_the_readme_says_of_the_shared_standard_deviations_and_the_floor_is_what_the_default_model_does():
+    section = " ".join(errors_of_the_readme().split())
+    errors = default_model_errors(np.array([12.0, 16.0, 19.0]))
+    assert errors["gaia__dr2_gbp"].tolist() == errors["gaia__dr2_grp"].tolist()          # (the magnitudes share one standard deviation)
+    assert errors["ra"].tolist() == errors["dec"].tolist()
+    assert errors["ra"] == pytest.approx(errors["pi"] * MAS_TO_DEG)                      # (those of the parallax, in degrees, with no cosine)
+    assert "`ra` and `dec` have that of the parallax, converted from milliarcseconds to degrees, with no factor of the cosine of the declination" in section
+    assert "`gaia__dr2_gbp` and `gaia__dr2_grp` share one standard deviation" in section
+    # the floor: even for the brightest stars of the range the radial velocity has at least 0.11 km/s
+    bright = default_model_errors(np.array([8.0]), teff=5000.0)["vr"]
+    # (for G - G_RP = 0.8 the magnitude G_RVS is that of the relations of the release paper for the colors under 1.4)
+    g, grp = 8.0, 8.0 - 0.8
+    c = coefficients_of_the_code()[0]["rv"]
+    grvs = grp + 0.042319 - 0.65124 * 0.8 + 1.0215 * 0.8 ** 2 - 1.3947 * 0.8 ** 3 + 0.53768 * 0.8 ** 4
+    assert bright[0] == pytest.approx(np.hypot(c[0] + c[1] * np.exp(grvs / c[2]), 0.11), rel=1e-9)
+    assert "0.11 km/s is added in quadrature" in section
+    # the model reads G, G_RP and the temperature, and gives nan outside of its range
+    assert "reads the magnitudes `gaia__dr2_g` and `gaia__dr2_grp` and the effective temperature `teff`" in section
+    outside = default_model_errors(np.array([2.9, 21.1]))
+    assert np.isnan(outside["gaia__dr2_g"]).all() and np.isnan(outside["pi"]).all()
+    assert np.isnan(default_model_errors(np.array([12.0]), teff=3000.0)["vr"]).all()
+
+
+def test_what_the_readme_says_of_what_a_model_is_and_what_the_step_makes_is_what_the_driver_does():
+    section = " ".join(errors_of_the_readme().split())
+    # the names of the columns that the step makes
+    assert ErrorModelDriver._sigma_template("<property>") == "<property>_Sig" and "`<property>_Sig`" in section
+    assert ErrorModelDriver._error_template("<property>") == "<property>_Err" and "`<property>_Err`" in section
+    assert ErrorModelDriver._clean_template("<property>") == "<property>_Clean" and "`<property>_Clean`" in section
+    assert "`<property>_Intrinsic + dmod + A_<property>`" in section and INTRINSIC("<property>") == "<property>_Intrinsic"
+    # one draw for each star and for each property: two properties with the same standard deviation have independent errors
+    df = catalogue(4000)
+    run(df, {"g_Err", "r_Err"}, [constant_model(g=0.3, r=0.3)])
+    assert not np.array_equal(df["g_Err"].to_numpy(), df["r_Err"].to_numpy())
+    assert abs(np.corrcoef(df["g_Err"], df["r_Err"])[0, 1]) < 0.06
+    # nothing is truncated: errors of both signs on a positive property (as a parallax can be negative)
+    parallax = catalogue(4000)
+    run(parallax, {"pi_Err"}, [constant_model(pi=1.0)])
+    assert (parallax["pi"] < 0).any() and (parallax["pi_Clean"] > 0).all()
+    # a standard deviation of nan makes the property nan, and the star stays
+    nan = catalogue(6)
+    run(nan, {"pi_Err"}, [lambda frame: {"pi": np.array([0.1, np.nan, 0.1, np.nan, 0.1, 0.1])}])
+    assert nan.shape[0] == 6 and np.isnan(nan["pi"].to_numpy()).tolist() == [False, True, False, True, False, False]
+    assert not np.isnan(nan["pi_Clean"].to_numpy()).any()
+    # a property that the model does not cover has no error and none of the columns
+    partial = catalogue(6)
+    run(partial, {"g_Err"}, [constant_model(g=0.1)])
+    assert not {"r_Sig", "r_Err", "mura_Sig", "mura_Err", "mura_Clean"} & set(partial.columns)
+    # the properties that a model may cover are the magnitudes and the astrometric ones, and no other
+    ananke = FakeAnanke(mags=("gaia__dr2_g",), astrometrics=("pi", "ra"))
+    ErrorModelDriver(ananke, error_model={"pi": 0.1, "ra": 0.1, "gaia__dr2_g": 0.1})
+    with pytest.raises(ValueError, match="wrong set of keys"):
+        ErrorModelDriver(ananke, error_model={"glon": 0.1})
+    for statement in ("A model can cover the magnitudes and the astrometric properties of the catalog (`ra`, `dec`, `pi`, `mura`, `mudec` and `vr`",
+                      "A $\\sigma$ of nan says that the model does not hold for the star: its property is nan in the catalog, and the star stays in it",
+                      "the last one counting for a property", "there is no covariance between them", "so a parallax can be negative",
+                      "the Galactic columns `glon`, `glat`, `mul` and `mub` are made again from the equatorial ones"):
+        assert statement in section, statement
+    assert "(see \"Reproducibility\" above)" in section and "Reproducibility." in (pathlib.Path(__file__).resolve().parents[2] / "README.md").read_text(encoding="utf-8")
+
+
+def test_the_readme_says_that_the_list_of_existing_models_will_receive_updates_and_has_only_the_model_of_gaia_dr2_in_it_as_the_code_does():
+    section = " ".join(errors_of_the_readme().split())
+    assert "the list will receive updates. For now, only the photometric system of Gaia DR2 is in it." in section
+    systems = DEFAULT_MODEL.ph.available_photo_systems
+    with_a_model = [f"{category}/{name}" for category, members in systems.items() for name, system in members.items()
+                    if hasattr(system, "default_error_model")]
+    assert with_a_model == ["padova/GAIA__DR2"]
+    assert "In `py-ananke`, an error model is a function of the catalog" in section
+
+
+def test_the_readme_shows_the_figure_of_the_error_model_with_a_caption_and_no_longer_says_that_a_fuller_description_is_coming():
+    section = errors_of_the_readme()
+    assert re.search(r"!\[[^\]]+\]\(https://raw\.githubusercontent\.com/athob/py-ananke/main/docs/source/_static/error_model\.svg\)\n\n\*[^\n]+\*\n", section)
+    assert "coming soon" not in section
+    assert [heading for heading in re.findall(r"^\*\*([^*]+)\.\*\*", section, flags=re.M)] == [
+        "The error model of `py-ananke`", "The columns of the step", "Existing models in `py-ananke`", "Your own model"]
+    # (a part of the post-processing reads on its own: it does not say that it is the last)
+    assert "last of the post-processing" not in section and section.startswith("\n\nThe error step gives the stars")
