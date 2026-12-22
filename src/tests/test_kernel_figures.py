@@ -181,3 +181,33 @@ def test_the_figure_draws_the_neighbors_of_the_particle_in_the_two_spaces_and_th
     svg = committed("kernels_estimation.svg")
     assert len(shapes(svg, "circle", "dot")) == 2 * 13
     assert len(shapes(svg, "circle", "s0")) == 3
+
+
+# -- the README ------------------------------------------------------------------------------------------------------------------------
+
+def kernels_of_the_readme():
+    return (ROOT / "README.md").read_text(encoding="utf-8").split("\n### Kernels\n")[1].split("\n### ")[0]
+
+
+def github_anchor(heading):
+    """The anchor that GitHub makes of a heading: lower case, the punctuation dropped, the spaces as hyphens."""
+    return re.sub(r"\s", "-", re.sub(r"[^\w\s-]", "", heading.lower()))
+
+
+def test_the_kernels_subsection_sends_to_the_under_the_hood_section_of_the_readme_of_enbid_once_and_in_the_paragraph_of_the_three_runs():
+    section = kernels_of_the_readme()
+    links = re.findall(r"\[([^\]]+)\]\((https://github\.com/athob/py-EnBiD-ananke[^)]*)\)", section)
+    assert links == [("What's under the hood", "https://github.com/athob/py-EnBiD-ananke#" + github_anchor("What's under the hood"))]
+    assert links[0][1].endswith("#whats-under-the-hood")
+    paragraph = section.split("\n\n")[0]
+    assert paragraph.count("`py-EnBiD-ananke`") == 1 and "(64 by default). How EnBiD turns those neighbors into a density is told in the [" in paragraph
+    assert paragraph.index("is told in the [") < paragraph.index("The first run, on the positions")          # (before the three runs are told)
+    assert "section of the `py-EnBiD-ananke` README." in paragraph and section.count("py-EnBiD-ananke") == 2          # (the name in the sentence and in the link)
+
+
+def test_the_section_that_the_link_names_is_the_one_of_enbid_if_the_submodule_has_it():
+    readme = ROOT / "py-EnBiD-ananke" / "README.md"
+    if not readme.is_file() or "\n## What's under the hood\n" not in readme.read_text(encoding="utf-8"):
+        pytest.skip("the py-EnBiD-ananke of this checkout is at a commit before its section (it comes with the next release of EnBiD)")
+    assert "\n## What's under the hood\n" in readme.read_text(encoding="utf-8")
+

@@ -40,6 +40,9 @@ here only as far as they reach py-ananke, under the version that pins them.
   names of the columns), follows five of twenty toy stars through the three steps, the standard deviation, the error drawn and the
   position with its error, each beside the column that it makes. It is tested against the file, and tests check the README
   against the default model and the driver.
+- The "Kernels" subsection of the README sends to the "What's under the hood" section of the README of `py-EnBiD-ananke` for how
+  EnBiD turns the neighbors of a particle into a density (its tree, its metric and its kernel). The link goes to the section that
+  EnBiD's next release has, so it resolves once that release is on its `main` branch. A test checks the sentence and the link.
 
 ### Fixed
 
