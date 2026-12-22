@@ -6,7 +6,7 @@
 [![status](https://joss.theoj.org/papers/357c0445d891fc10e1b0ca4dba1e3cc0/status.svg)](https://joss.theoj.org/papers/357c0445d891fc10e1b0ca4dba1e3cc0)
 [![arXiv](https://img.shields.io/badge/arXiv-2312.02268-b31b1b.svg?style=flat)](https://arxiv.org/abs/2312.02268)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.13942954.svg)](https://doi.org/10.5281/zenodo.13942954)
-[![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](https://github.com/athob/py-ananke/blob/main/LICENSE)
+[![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](LICENSE)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18021/badge)](https://www.bestpractices.dev/projects/18021)
 [![Slack](https://img.shields.io/badge/slack-chat-green.svg)](https://join.slack.com/t/ananke-users/shared_invite/zt-37wmyn7ki-kmroxUul2W_VdFlEt0qCig)
 
@@ -73,13 +73,13 @@ The [troubleshooting notes of `py-Galaxia-ananke`](https://github.com/athob/py-G
 
 ### Usage
 
-The [example notebook](https://github.com/athob/py-ananke/blob/main/jupyter/example_notebook.ipynb) walks through a complete run on a dummy set of random particles. Opening it needs Jupyter, which `py-ananke` does not install, because the package itself does not use it: follow the [Project Jupyter instructions](https://jupyter.org/install) to install JupyterLab or Jupyter Notebook. The [documentation](https://py-ananke.readthedocs.io) has the reference of the API.
+The [example notebook](jupyter/example_notebook.ipynb) walks through a complete run on a dummy set of random particles. Opening it needs Jupyter, which `py-ananke` does not install, because the package itself does not use it: follow the [Project Jupyter instructions](https://jupyter.org/install) to install JupyterLab or Jupyter Notebook. The [documentation](https://py-ananke.readthedocs.io) has the reference of the API.
 
 ## What's under the hood
 
 A simulated galaxy has no individual stars: each star particle stands for thousands to millions of them, all with the same age and metallicity. `py-ananke` breaks every particle back into individual stars, then observes them the way a survey would. A run goes through four steps, drawn below and described after the drawing.
 
-![The steps of a py-ananke run: Kernels, Stars, Extinction and Errors, from the star particles and the survey settings to a catalog](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/pipeline.svg)
+![The steps of a py-ananke run: Kernels, Stars, Extinction and Errors, from the star particles and the survey settings to a catalog](docs/source/_static/pipeline.svg)
 
 *The four steps of a run, from the star particles and the survey settings to the catalog. [`py-EnBiD-ananke`](https://github.com/athob/py-EnBiD-ananke) and [`py-Galaxia-ananke`](https://github.com/athob/py-Galaxia-ananke) wrap the C++ programs of the first two steps; the last two are Python, in `py-ananke`.*
 
@@ -98,7 +98,7 @@ Galaxia-ananke includes isochrones for several photometric systems, made with th
 
 Every magnitude of the catalog is the sum of four numbers, and the catalog keeps each of them in a column of its own, named after the band. The figure follows the G band of Gaia DR2 (`gaia__dr2_g`) for a toy star: another band, or another photometric system, has its columns named in the same way after it.
 
-![The magnitude of a star in four stages, from the absolute magnitude that Galaxia gives to the magnitude with the distance modulus, the extinction and an error drawn from a gaussian, with the column and the post-processing step of each](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/magnitude_anatomy.svg)
+![The magnitude of a star in four stages, from the absolute magnitude that Galaxia gives to the magnitude with the distance modulus, the extinction and an error drawn from a gaussian, with the column and the post-processing step of each](docs/source/_static/magnitude_anatomy.svg)
 
 *A magnitude from Galaxia to the catalog, with the numbers of a toy star: the numbers are those that the three post-processing steps make of its absolute magnitude, with a distance of 1 kpc, an extinction $A_0$ of 0.75 and an error that is drawn as 0.8 standard deviation.*
 
@@ -125,7 +125,7 @@ $$
 
 The last equation is what fixes $f$. Its left side is the volume of the kernel, that of the ellipsoid with $k_x$ for its three semi-axes of position and $k_v$ for its three of velocity, in $\text{kpc}^3\,(\text{km/s})^3$, as the density in phase space $\rho_{xv}$ is a mass per such volume.
 
-![How the kernel of a particle is made: the density of its positions and the density of its velocities give two balls, and the density of both rescales them into the kernel](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/kernels_estimation.svg)
+![How the kernel of a particle is made: the density of its positions and the density of its velocities give two balls, and the density of both rescales them into the kernel](docs/source/_static/kernels_estimation.svg)
 
 *How the kernel of a particle is made, with the numbers of a toy particle: the density of the positions gives a ball of radius $r_x$, that of the velocities a ball of radius $r_v$, and the density of both together, in phase space, scales the two radii by one factor into the sizes $k_x$ and $k_v$ of the kernel. EnBiD is not run to draw it: the figure gives the estimator of the package the densities of the toy particle.*
 
@@ -173,19 +173,19 @@ The keys of an age window are:
 
 Whatever the kind, **the edges are where two windows hand over to each other**. The window of a bin is a profile placed on the node of the bin, which is its middle when you give edges, and scaled so that it is 1/2 at the two edges of the bin. With the default windows, a window is then exactly its bin, from its lower edge up to its upper edge, so that a particle whose age is an edge is in the bin above it.
 
-![Six bins from five edges and their windows, piecewise constant, hat and gaussian: the solid lines are the weights, the dashed lines the profiles before the weights of every age are made to sum to 1](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_edges.svg)
+![Six bins from five edges and their windows, piecewise constant, hat and gaussian: the solid lines are the weights, the dashed lines the profiles before the weights of every age are made to sum to 1](docs/source/_static/age_windows_edges.svg)
 
 *Five edges make six bins. A solid line is the weight of a window, which sums to 1 with the others for every age, and a dashed line is its profile before that, 1/2 at the two edges of its bin. The piecewise constant windows are the bins.*
 
 The weights of an age are made to sum to 1. The two windows that meet at an edge are 1/2 each there, because no other window reaches the edge: that is always so for a hat with the default `width` of 1, whose `reach` stops it as far beyond an edge as the narrower of the two bins at that edge is wide, and a gaussian leaves a little for the others, as its tails are never zero. Where two bins are of very different widths, the window of the wide one is then flat at 1 where its peak would have been, and, with the default `width` of 1, the hat windows sum to 1 on their own, with 2 at the most over any age: a larger `width` makes them overlap more, so that they sum to more than 1 and three or more cover an age, and a smaller one makes them sum to less than 1.
 
-![Hat windows, with a reach of 1 and of 0.5, and gaussian windows of a bin three times wider than its neighbors](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_uneven.svg)
+![Hat windows, with a reach of 1 and of 0.5, and gaussian windows of a bin three times wider than its neighbors](docs/source/_static/age_windows_uneven.svg)
 
 *A bin three times wider than its neighbors reaches no further across its edges than they do: the hat is flat at 1 in the middle of the wide bin, and with a `reach` of 0.5 the handing over at each edge is half as long. The gaussian still gives a little weight to all the others.*
 
 With `nodes`, the windows peak where you put them and the edges are the middles between consecutive nodes.
 
-![Four bins from the nodes 0, 1, 3 and 4 and their windows, piecewise constant and hat: the edges are the middles between the nodes](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/age_windows_nodes.svg)
+![Four bins from the nodes 0, 1, 3 and 4 and their windows, piecewise constant and hat: the edges are the middles between the nodes](docs/source/_static/age_windows_nodes.svg)
 
 *Four nodes make four bins: the edges, 0.5, 2 and 3.5, are the middles between the nodes 0, 1, 3 and 4, and each window peaks on its node. The solid lines and the dashed lines are those of the figures above.*
 
@@ -195,7 +195,7 @@ The nodes are a way of its own, not the reverse of `edges`: the node that `edges
 
 This step is Galaxia's, and not `py-ananke`'s. For each particle, [Galaxia](http://ascl.net/1101.007) spreads stars over its kernel, draws their masses from an initial mass function and reads their magnitudes from isochrones at the age and metallicity of the particle. It then looks at the stars from the observer that you give and keeps those that are in the shell of distances and inside the color-magnitude limits of the survey.
 
-![What Galaxia does with a particle: it spreads stars over the kernel of the particle, then keeps those that the observer sees in its shell of distances and inside the color-magnitude limits](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/stars_galaxia.svg)
+![What Galaxia does with a particle: it spreads stars over the kernel of the particle, then keeps those that the observer sees in its shell of distances and inside the color-magnitude limits](docs/source/_static/stars_galaxia.svg)
 
 *What Galaxia does with a particle, as a sketch with toy numbers: the stars, larger when they are more massive, are spread over the kernel of the particle, and the survey keeps those that are in the shell of distances around the observer and bright enough.*
 
@@ -205,7 +205,7 @@ How Galaxia does it is described in the [Stellar Population Synthesis](https://g
 
 Where you look from, how far you look and in which frame you give the particles decide which stars a run keeps and how its coordinates read.
 
-![The observer and the frames of a run: the input frame, with the particles, the observer and the shell of distances around it, and the output frame, which is the input frame shifted so that the observer is the origin, with the stars of the catalog, for an observer inside the simulated galaxy and for one far from it, and the columns of the catalog](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/observer_frames.svg)
+![The observer and the frames of a run: the input frame, with the particles, the observer and the shell of distances around it, and the output frame, which is the input frame shifted so that the observer is the origin, with the stars of the catalog, for an observer inside the simulated galaxy and for one far from it, and the columns of the catalog](docs/source/_static/observer_frames.svg)
 
 *The observer and the frames of a run, with toy particles and stars. Left, the input frame, seen from its pole: the particles of the simulation, the origin of the frame, and the observer with its velocity and the shell of distances around it. Middle, the output frame, which is the input frame shifted so that the observer is the origin, with the stars of the catalog that are in the shell. The observer can be inside the simulated galaxy, where it is by default (top, with a shell of 4 to 11 kpc), or far from it (bottom, 28 to 46 kpc); the default shell is 0 to 500 kpc. Right, the columns of the catalog.*
 
@@ -221,7 +221,7 @@ Where you look from, how far you look and in which frame you give the particles 
 
 The extinction step takes the hydrogen column density between the observer and each star, works out the extinction in every band from it, and adds that extinction to the magnitudes. It runs when the particles carry a column density (the key `log10_NH`) or when you ask for a dust map of the Milky Way (`mw_model`), and not otherwise: with neither, the catalog has no extinction and its magnitudes are those of stars without dust. You set it up with `e_params`.
 
-![The extinction from the column density to the magnitudes: the column density of a star is divided by q_dust to give its reddening, multiplied by total_to_selective to give its reference extinction, and multiplied by the coefficient of each band to give the extinction of the band, which is added to the magnitude](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/extinction_chain.svg)
+![The extinction from the column density to the magnitudes: the column density of a star is divided by q_dust to give its reddening, multiplied by total_to_selective to give its reference extinction, and multiplied by the coefficient of each band to give the extinction of the band, which is added to the magnitude](docs/source/_static/extinction_chain.svg)
 
 *From a column density to a magnitude: what each step makes, and below it the parameter of `e_params` that sets it, with its default. The column density comes from your particles or from a dust map.*
 
@@ -256,7 +256,7 @@ The keys of `e_params` are:
 2. A star is in one of the cells. Its column density is linear inside of the cell: the average of the column densities of the corners, each weighted by how close the star is to it. The result is continuous from one cell to the next.
 3. A star beyond the particles is in no cell. It takes the value where its line of sight, from the observer, leaves the mesh, which is that of the last particles along it. With `no_extrapolation` its column density is nan instead.
 
-![The mesh of triangles that joins particles and an observer, in two cases: the observer among the particles and far from them, each with a star inside of a triangle and a star beyond the particles](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/extinction_particles.svg)
+![The mesh of triangles that joins particles and an observer, in two cases: the observer among the particles and far from them, each with a star inside of a triangle and a star beyond the particles](docs/source/_static/extinction_particles.svg)
 
 *The mesh of the column densities of the particles, in two dimensions, with the observer among the particles (a survey of the inside of a galaxy) and far from them (a survey of a galaxy nearby). The corners are the observer, with no dust, and the particles. The star inside of the shaded triangle has the weighted average of its three corners, and the star beyond the particles has the value where its line of sight leaves the mesh.*
 
@@ -268,13 +268,13 @@ With `spherical_interpolation` the mesh is made in distance, longitude and latit
 2. Along each line of sight the column density goes linearly from 0 at the observer through the bins of the map, and holds the value of its last bin beyond it. At the distance of the star, the column density of the star is the average of those of the three lines of sight of its triangle, each weighted by how close the direction of the star is to it.
 3. A star in no triangle, outside of the map, has no dust. With `no_extrapolation` its column density is nan, as it is for a star beyond the last bin of the nearest of the three lines of sight of its triangle.
 
-![The triangles that join the lines of sight of a map on the sky, and the column density along the three lines of sight of the triangle of a star and along its own](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/extinction_sightlines.svg)
+![The triangles that join the lines of sight of a map on the sky, and the column density along the three lines of sight of the triangle of a star and along its own](docs/source/_static/extinction_sightlines.svg)
 
 *The mesh of the lines of sight of a toy map. On the left, the sky: the star inside of a triangle has the weighted average of its three corners. On the right, the column density along the three lines of sight, and along the star, which is their average: the lines of sight stop at different distances, and the star keeps the last value beyond them, up to a nan beyond the nearest last bin with `no_extrapolation` (the open circle). The star outside of the map has no dust.*
 
 **The coefficients of the bands.** The extinction of a band is `A_0` multiplied by a coefficient that depends on the band, which each photometric system gives its own way. The coefficients of Gaia DR2 come from the [Gaia Collaboration, Babusiaux et al. (2018)](https://scixplorer.org/abs/2018A&A...616A..10G), the paper of the observational Hertzsprung-Russell diagrams of Gaia DR2 (its Table 1 and Equation 1): they are empirical polynomials in the intrinsic color BP-RP of the star and in `A_0` itself, so that a coefficient depends on the star and on how dusty its line of sight is. Every other photometric system uses the universal law of extinction of [Wang and Chen (2019)](https://scixplorer.org/abs/2019ApJ...877..116W), at the effective wavelength of the band. They derived it from red clump stars, with the surveys APOGEE, Gaia DR2, Pan-STARRS1, SDSS, APASS, 2MASS and WISE, as an adjustment of the classical R_V = 3.1 curve in the optical (a polynomial in 1/wavelength, from 0.3 to 1 micron: their Equation 9) and a power law of index 2.07 in the near-infrared (from 1 to 3.33 micron: their Equation 10). It gives `A_lambda / A_V`, so it takes no account of the star. It has nothing to say outside of 0.3 to 3.33 micron: a band beyond it has an extinction of nan, and so magnitudes of nan, with a warning.
 
-![The universal law of extinction against wavelength, from 0.3 to 3.33 micron, with its optical and near-infrared laws and nan outside](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/extinction_universal_law.svg)
+![The universal law of extinction against wavelength, from 0.3 to 3.33 micron, with its optical and near-infrared laws and nan outside](docs/source/_static/extinction_universal_law.svg)
 
 *The universal law of extinction: the optical law and the near-infrared law join at 1 micron, and the law is nan outside of 0.3 to 3.33 micron.*
 
@@ -293,7 +293,7 @@ Every key is documented by the class method `Ananke.display_extinction_docs()`.
 
 The error step gives the stars the errors that a survey would make on their magnitudes and their astrometry, so that the catalog holds what the survey measures: the true value plus an error that depends on the star.
 
-![The error step, with toy stars: the positions of the stars of a catalog before the step, five of them followed through the three steps, which are the standard deviation that the error model gives each star, the error that is drawn from a bell of that width, and the position with its error, and the columns of the dataset that the steps make](https://raw.githubusercontent.com/athob/py-ananke/main/docs/source/_static/error_model.svg)
+![The error step, with toy stars: the positions of the stars of a catalog before the step, five of them followed through the three steps, which are the standard deviation that the error model gives each star, the error that is drawn from a bell of that width, and the position with its error, and the columns of the dataset that the steps make](docs/source/_static/error_model.svg)
 
 *The error step, with toy stars. Left, the positions of the stars of a catalog before the step, five of them followed as a to e. Middle, the three steps for their positions: the error model gives each star a standard deviation (here that of the position in the model of Gaia DR2, as a function of the magnitude $G$), an error is drawn for each star from a bell of that width, and it is added to the position, shown with the errors enlarged. Right, the columns that the steps make in the dataset.*
 
@@ -350,7 +350,7 @@ What comes next: stellar variability from pulsating stars and binaries, and dire
 
 If you use `py-ananke` in your work, please cite, in this order:
 
-1. The `py-ananke` article ([Thob et al. 2024](https://doi.org/10.21105/joss.06234)): this is the main citation. GitHub's "Cite this repository" button gives it in the usual formats, from [`CITATION.cff`](https://github.com/athob/py-ananke/blob/main/CITATION.cff).
+1. The `py-ananke` article ([Thob et al. 2024](https://doi.org/10.21105/joss.06234)): this is the main citation. GitHub's "Cite this repository" button gives it in the usual formats, from [`CITATION.cff`](CITATION.cff).
 2. The Zenodo record of `py-ananke` itself ([10.5281/zenodo.13942954](https://doi.org/10.5281/zenodo.13942954)). That DOI stands for all versions of the software; each release also has a DOI of its own on Zenodo, which is the one to cite to name the version you used.
 
 This is the BibTeX entry of the article, as [The SAO/NASA Astrophysics Data System](https://scixplorer.org/abs/2024JOSS....9.6234T/exportcitation/bibtex) lists it:
@@ -414,11 +414,11 @@ These papers and talks show `py-ananke` at work. SciX keeps the [list of all the
 
 ## Contributing
 
-You can readily access the code in the [main GitHub repository](https://github.com/athob/py-ananke), as well as its submodules repositories. Bug reports and feature requests go to the [issue tracker](https://github.com/athob/py-ananke/issues), which has a form for each (a problem with one of the two submodules themselves goes to the issues of its own repository). Contributions are welcome: [CONTRIBUTING.md](https://github.com/athob/py-ananke/blob/main/CONTRIBUTING.md) says how to set up a copy, what the automatic checks do and how releases work, and everyone taking part is expected to follow the [code of conduct](https://github.com/athob/py-ananke/blob/main/CODE_OF_CONDUCT.md). Please report security problems privately, as described in [SECURITY.md](https://github.com/athob/py-ananke/blob/main/SECURITY.md).
+You can readily access the code in the [main GitHub repository](https://github.com/athob/py-ananke), as well as its submodules repositories. Bug reports and feature requests go to the [issue tracker](https://github.com/athob/py-ananke/issues), which has a form for each (a problem with one of the two submodules themselves goes to the issues of its own repository). Contributions are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) says how to set up a copy, what the automatic checks do and how releases work, and everyone taking part is expected to follow the [code of conduct](CODE_OF_CONDUCT.md). Please report security problems privately, as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-`py-ananke` is licensed under the [GNU Affero General Public License v3.0 or later](https://github.com/athob/py-ananke/blob/main/LICENSE): see also [COPYRIGHT](https://github.com/athob/py-ananke/blob/main/COPYRIGHT). The two siblings that it installs have licenses of their own: [`py-Galaxia-ananke`](https://github.com/athob/py-Galaxia-ananke) is under the same AGPL v3.0 or later, and [`py-EnBiD-ananke`](https://github.com/athob/py-EnBiD-ananke) is under the GNU General Public License v2.0 or later.
+`py-ananke` is licensed under the [GNU Affero General Public License v3.0 or later](LICENSE): see also [COPYRIGHT](COPYRIGHT). The two siblings that it installs have licenses of their own: [`py-Galaxia-ananke`](https://github.com/athob/py-Galaxia-ananke) is under the same AGPL v3.0 or later, and [`py-EnBiD-ananke`](https://github.com/athob/py-EnBiD-ananke) is under the GNU General Public License v2.0 or later.
 
 ## Acknowledgements
 

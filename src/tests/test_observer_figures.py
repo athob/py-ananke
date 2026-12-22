@@ -286,7 +286,7 @@ def test_the_readme_has_the_observer_between_the_stars_and_the_extinction_and_sh
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert readme.index("\n### Stars\n") < readme.index("\n### Observer and frames\n") < readme.index("\n### Extinction\n")
     section = observer_of_the_readme()
-    assert re.search(r"!\[[^\]]+\]\(https://raw\.githubusercontent\.com/athob/py-ananke/main/docs/source/_static/observer_frames\.svg\)\n\n\*[^\n]+\*\n", section)
+    assert re.search(r"!\[[^\]]+\]\(docs/source/_static/observer_frames\.svg\)\n\n\*[^\n]+\*\n", section)
     # (the caption says the toy shells of the figure and the default one, as they are)
     (low, high), (far_low, far_high) = (situation["shell"] for situation in GENERATOR.SITUATIONS)
     default_low, default_high = CODE.Universe._default_rshell

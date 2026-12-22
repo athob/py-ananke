@@ -44,6 +44,27 @@ here only as far as they reach py-ananke, under the version that pins them.
   EnBiD turns the neighbors of a particle into a density (its tree, its metric and its kernel). The link goes to the section that
   EnBiD's next release has, so it resolves once that release is on its `main` branch. A test checks the sentence and the link.
 
+### Changed
+
+- The README points to its images and to its own files (`LICENSE`, `COPYRIGHT`, `CITATION.cff`, `CONTRIBUTING.md`, the notebook of the
+  `jupyter` folder and the like) by relative paths, and not by `raw.githubusercontent.com` and `blob/main` addresses: GitHub follows
+  them inside of the repository, so that a branch, a tag or a pull request shows its own figures and files, where the addresses showed
+  those of `main`. PyPI and Read the Docs show the README without the repository, so `setup.py` (the long description) and
+  `docs/source/conf.py` (the home page, where the include of the README is replaced by the README) make the links absolute:
+  `src/_readme_links.py` does it, and is the same in the three repositories of the suite. They are the addresses of the commit that the
+  page is built from (the one that versioneer gives, which the sdist carries to the wheel), so that the page of a release keeps the
+  figures and the files that the release has, whatever is done to `main` later; where the commit is not known or would not show the
+  README (a tree with changes that are not committed, a copy of the files without the history of git) they are those of `main`, as
+  the addresses of the README were. The figures that the docstrings show keep the address of `main` as the target of the figure, which
+  is what a reader sees where a docstring is printed and not rendered. The links to the two siblings are as they were. Tests check the
+  translation, the commit, the links of the README, the long description and the hook of the documentation, which was not run with
+  Sphinx here.
+- The images of the README have the class `dark-light` on the home page of the documentation, as the figures of the docstrings do: the
+  theme gives a white background to an image without it in its dark mode, which shows around the rounded corners of the figures. The
+  hook that puts the README in the home page adds it, with the attributes of MyST (`![...](...){.dark-light}`, an extension that the
+  documentation enables already), to each image that does not have it. The long description of PyPI and the README on GitHub do not
+  have it: it would show as text.
+
 ### Fixed
 
 - The documentation of `IntegratedLightDriver.particle_output_mass_ranges`, part of the experimental driver, says

@@ -586,7 +586,7 @@ def test_the_readme_says_that_the_list_of_existing_models_will_receive_updates_a
 
 def test_the_readme_shows_the_figure_of_the_error_model_with_a_caption_and_no_longer_says_that_a_fuller_description_is_coming():
     section = errors_of_the_readme()
-    assert re.search(r"!\[[^\]]+\]\(https://raw\.githubusercontent\.com/athob/py-ananke/main/docs/source/_static/error_model\.svg\)\n\n\*[^\n]+\*\n", section)
+    assert re.search(r"!\[[^\]]+\]\(docs/source/_static/error_model\.svg\)\n\n\*[^\n]+\*\n", section)
     assert "coming soon" not in section
     assert [heading for heading in re.findall(r"^\*\*([^*]+)\.\*\*", section, flags=re.M)] == [
         "The error model of `py-ananke`", "The columns of the step", "Existing models in `py-ananke`", "Your own model"]

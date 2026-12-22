@@ -320,7 +320,7 @@ def test_the_readme_has_the_stars_between_the_age_windows_and_the_extinction_and
     readme = (ROOT / "README.md").read_text()
     assert readme.index("\n### Age windows\n") < readme.index("\n### Stars\n") < readme.index("\n### Extinction\n")
     section = stars_of_the_readme()
-    assert re.search(r"!\[[^\]]+\]\(https://raw\.githubusercontent\.com/athob/py-ananke/main/docs/source/_static/stars_galaxia\.svg\)\n\n\*[^\n]+\*\n",
+    assert re.search(r"!\[[^\]]+\]\(docs/source/_static/stars_galaxia\.svg\)\n\n\*[^\n]+\*\n",
                      section)
     assert section.count("\n\n") <= 6, "the subsection is a superficial one: a paragraph, the figure with its caption, and a sentence"
 

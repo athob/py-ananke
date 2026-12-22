@@ -19,10 +19,11 @@ from setuptools import setup
 
 from src._build_utils import *
 from src._constants import NAME, SRC_DIR
+from src._readme_links import translated_readme
 from src.__metadata__ import *
 
-with open("README.md") as readme:
-    long_description = readme.read()
+# (the README has relative links, which GitHub follows inside of the repository: PyPI needs them absolute, on the commit that the package is built from)
+long_description = translated_readme(pathlib.Path(__file__).parent, __url__)
 
 setup(name=NAME,
       version=__version__,

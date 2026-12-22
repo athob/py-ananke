@@ -1174,8 +1174,12 @@ def test_the_readme_says_what_the_installation_needs():
 def test_the_links_of_the_readme_resolve_from_the_home_page_of_the_documentation():
     # the home page of the documentation includes the README (docs/source/index.md): a link without a scheme is read from
     # docs/source and not from the root of the repository, and an anchor of the README is not one of the page that
-    # includes it, so that the build warns of both, and fails
-    for link in re.findall(r"\]\(([^)\s]+)\)", read("README.md")):
+    # includes it, so that the build warns of both, and fails. The README has relative links, which GitHub follows, and the
+    # hook of conf.py makes them absolute where it includes it (src/_readme_links.py, tested in test_readme_links.py): it is
+    # the README as the home page has it that is read here
+    from .. import __metadata__ as metadata
+    from .. import _readme_links
+    for link in re.findall(r"\]\(([^)\s]+)\)", _readme_links.translated_readme(ROOT, metadata.__url__, image_class="dark-light")):
         assert ":" in link, f"the README has the link {link}, without a scheme, which the home page of the documentation cannot follow"
 
 def test_the_documentation_is_built_from_the_readme_and_not_from_a_copy_of_it():
@@ -1197,7 +1201,7 @@ def test_the_documentation_is_built_from_the_readme_and_not_from_a_copy_of_it():
 def test_the_readme_explains_the_age_windows_with_the_three_figures_that_the_documentation_has_of_them():
     readme = read("README.md")
     assert "\n### Age windows\n" in readme.split("\n## What's under the hood\n")[1].split("\n## Project genesis\n")[0]
-    pattern = r"raw\.githubusercontent\.com/athob/py-ananke/main/docs/source/_static/(age_windows_\w+\.svg)"
+    pattern = r"\]\(docs/source/_static/(age_windows_\w+\.svg)\)"
     shown = set(re.findall(pattern, readme))
     assert shown == {path.name for path in (ROOT / "docs" / "source" / "_static").glob("age_windows_*.svg")}
     section = readme.split("### Age windows")[1].split("\n### ")[0]
@@ -1215,8 +1219,9 @@ def test_the_readme_says_that_the_edges_and_the_nodes_are_given_one_or_the_other
 
 
 def test_the_figures_of_the_readme_that_come_from_this_repository_exist_and_are_well_formed():
-    # the README shows them through the raw URL of the main branch, because the documentation build copies the README elsewhere
-    for path in re.findall(r"raw\.githubusercontent\.com/athob/py-ananke/main/([^)\s]+)", read("README.md")):
+    # the README shows them by their path in the repository, which GitHub follows; PyPI and the documentation, which copy the README
+    # elsewhere, get the translation of src/_readme_links.py (test_readme_links.py)
+    for path in re.findall(r"!\[[^\]]+\]\((docs/[^)\s]+)\)", read("README.md")):
         assert (ROOT / path).is_file(), f"the README shows {path}, which is not in the repository"
         if path.endswith(".svg"):
             xml.etree.ElementTree.parse(ROOT / path)   # raises when the file is not well-formed
@@ -1226,7 +1231,7 @@ def test_the_readme_explains_the_extinction_with_the_four_figures_that_the_docum
     readme = read("README.md")
     assert "\n### Extinction\n" in readme.split("\n## What's under the hood\n")[1].split("\n## Project genesis\n")[0]
     section = readme.split("\n### Extinction\n")[1].split("\n### ")[0]
-    pattern = r"raw\.githubusercontent\.com/athob/py-ananke/main/docs/source/_static/(extinction_\w+\.svg)"
+    pattern = r"\]\(docs/source/_static/(extinction_\w+\.svg)\)"
     assert set(re.findall(pattern, section)) == {path.name for path in (ROOT / "docs" / "source" / "_static").glob("extinction_*.svg")}
     for name in ("chain", "particles", "sightlines", "universal_law"):        # (each figure is shown in the README, as an image and not as a link)
         assert re.search(rf"!\[[^\]]+\]\([^)]*extinction_{name}\.svg\)", section), name

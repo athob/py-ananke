@@ -6,10 +6,12 @@
 package_name = 'ananke'
 
 import os
+import pathlib
 import sys
 sys.path.insert(0, os.path.abspath('../..'))
 
 from src import __metadata__ as md
+from src._readme_links import translated_readme
 
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
@@ -112,5 +114,23 @@ def run_apidoc(_):
     main(["-M", "-f", "-e", "-T", "-d 0", "-o", api_doc_dir, module, *ignore])
 
 
+# The home page of the documentation is the README, which has relative links: GitHub follows them inside of the repository, and the
+# documentation is not inside of it. The include of the README in index.md is replaced, when the page is read, by the README with its
+# relative links made absolute, on the commit that the documentation is built from (src/_readme_links.py), and each image with the class
+# that the theme needs in its dark mode: it gives a white background to an image without it, which shows around the rounded corners of the
+# figures (the figures of the docstrings have the same class, as `:class: dark-light`).
+IMAGE_CLASS = "dark-light"
+HOME_PAGE_INCLUDE = "```{include} ../../README.md\n```"
+
+
+def put_readme_in_home_page(app, docname, source):
+    if docname != "index":
+        return
+    if HOME_PAGE_INCLUDE not in source[0]:
+        raise ValueError(f"docs/source/index.md has to hold the include of the README, {HOME_PAGE_INCLUDE!r}, which is replaced by the README with its links made absolute")
+    source[0] = source[0].replace(HOME_PAGE_INCLUDE, translated_readme(pathlib.Path(__file__).resolve().parents[2], md.__url__, image_class=IMAGE_CLASS))
+
+
 def setup(app):
     app.connect("builder-inited", run_apidoc)
+    app.connect("source-read", put_readme_in_home_page)
