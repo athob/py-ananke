@@ -32,17 +32,22 @@ import urllib.parse
 from typing import Any, Dict, Optional
 
 from . import _version
+from ._name import NAME
+from ._builtin_utils import import_source_file
 
 __all__ = ['RAW_HOST', 'BRANCH', 'submodule_addresses', 'current_ref', 'translate_links', 'translated_readme']
 
-RAW_HOST = "https://raw.githubusercontent.com"
-BRANCH = "main"
+# The commit that the sources are at and the raw address of a file are those of the package (its _builtin_utils.py, which uses the standard
+# library only): the file is loaded by its path, as _version.py does for the version, because the package needs its dependencies, which are not
+# there when setup.py runs.
+_package_utils = import_source_file("_builtin_utils_of_the_package", pathlib.Path(__file__).parent / NAME / '_builtin_utils.py')
+RAW_HOST = _package_utils.RAW_HOST
+BRANCH = _package_utils.BRANCH
 
 _SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:")
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 _ATTRIBUTES = re.compile(r"""\{(?:[^{}"'\n]|"[^"\n]*"|'[^'\n]*')*\}""")
 _CLASS = re.compile(r"[A-Za-z_][\w-]*")
-_REVISION = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 _CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 
 
@@ -78,25 +83,20 @@ def current_ref(versions: Optional[Dict[str, Any]] = None) -> str:
     """
     Where the absolute links of the README are: the commit that the sources are at, or the default branch if it is not known.
 
-    A link to a commit never changes, so that the page that a release has on PyPI, and the page of its documentation, keep the figures and
-    the files that the release has. The commit is not used where it would not lead to what the README shows: a tree with changes that are
-    not committed (``dirty``), and sources without the history of git where versioneer has no commit (an archive that git did not fill, a
-    copy of the files). The sdist carries its commit in the ``_version.py`` that versioneer writes there, so that the wheel that is built from
-    it has the same links.
+    This is the rule of ``ref_of_versions`` in ``_builtin_utils.py`` of the package, which the docstrings of the package follow too, applied to the
+    versions of the sources (``src/_version.py``) unless some are given.
 
     Parameters
     ----------
     versions : dict, optional
-        The versions that versioneer gives (``full-revisionid`` and ``dirty`` are read), those of the sources by default.
+        The versions that versioneer gives, those of the sources by default.
 
     Returns
     -------
     str
         The full hash of the commit, or ``main``.
     """
-    versions = _version.get_versions() if versions is None else versions
-    revision = versions.get('full-revisionid')
-    return BRANCH if versions.get('dirty') or not isinstance(revision, str) or not _REVISION.fullmatch(revision) else revision
+    return _package_utils.ref_of_versions(_version.get_versions() if versions is None else versions)
 
 
 def _translate_target(target: str, image: bool, url: str, submodules: Dict[str, str], ref: str) -> str:

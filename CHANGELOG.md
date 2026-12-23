@@ -64,6 +64,16 @@ here only as far as they reach py-ananke, under the version that pins them.
   hook that puts the README in the home page adds it, with the attributes of MyST (`![...](...){.dark-light}`, an extension that the
   documentation enables already), to each image that does not have it. The long description of PyPI and the README on GitHub do not
   have it: it would show as text.
+- The package puts the addresses of the figures that its docstrings show on the commit of its sources, as it is imported: in the
+  `:target:` of each of the 9 figures of `KernelsDriver`, `ExtinctionDriver` and `Ananke.run`,
+  `https://raw.githubusercontent.com/athob/py-ananke/main/...` becomes the same address on the commit that versioneer gives (the one
+  of the release for an installed package), so that `help`, `display_kernels_docs` and the like, and the documentation, show the figures that
+  the version has, and not those that `main` has later. It is on `main` where the commit is not known or would not show the sources (a
+  tree with changes that are not committed). The source keeps the address on `main`, and the text is changed in the memory of the process,
+  for the docstrings of the functions, the classes, their methods and their properties, and of the modules, that are in the package. The
+  rule of the commit and the pinning are in `_builtin_utils.py` of the package, which the translator of the README
+  (`src/_readme_links.py`) loads by its path for the same rule, so that the two agree. Tests check them on fake modules, on the import of the
+  package and on the 9 figures.
 
 ### Fixed
 

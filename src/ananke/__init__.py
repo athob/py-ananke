@@ -26,6 +26,7 @@ How to use
 ananke comes with the class Ananke, please refer to its documentation
 for further help.
 """
+from . import _builtin_utils, _version
 from .__metadata__ import *
 from ._constants import *
 from .Ananke import Ananke
@@ -44,6 +45,10 @@ display_EnBiD_docs = Ananke.display_EnBiD_docs
 display_extinction_docs = Ananke.display_extinction_docs
 
 display_errormodel_docs = Ananke.display_errormodel_docs
+
+
+# the addresses of the figures that the docstrings show are on the commit of these sources, as the documentation of a release has them
+_builtin_utils.pin_package_docstrings(__name__, __url__, _version.get_versions())
 
 
 if __name__ == '__main__':
