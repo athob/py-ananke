@@ -23,7 +23,9 @@ links have to be absolute, and they are those of the commit that the page is bui
 its commit: a tree with changes that are not committed, a copy of the files without the history of git), so that the page of a release
 keeps the figures and the files that the release has, whatever is done to the default branch later. This module is the same in the three repositories of the suite
 (py-ananke, py-EnBiD-ananke and py-Galaxia-ananke), and it is made for the links that the README has: inline links and images of
-Markdown, not the reference definitions or the HTML tags (a test of each repository says if its README comes to have them).
+Markdown, not the reference definitions or the HTML tags (a test of each repository says if its README comes to have them). A link of the README
+to the page of a submodule (the address that ``.gitmodules`` gives) is put on the commit that the submodule is at, as the links to the files of
+the repository are put on its own commit.
 """
 import configparser
 import pathlib
@@ -35,7 +37,7 @@ from . import _version
 from ._name import NAME
 from ._builtin_utils import import_source_file
 
-__all__ = ['RAW_HOST', 'BRANCH', 'submodule_addresses', 'current_ref', 'translate_links', 'translated_readme']
+__all__ = ['RAW_HOST', 'BRANCH', 'submodule_addresses', 'submodule_commits', 'current_ref', 'translate_links', 'translated_readme']
 
 # The commit that the sources are at and the raw address of a file are those of the package (its _builtin_utils.py, which has no relative import):
 # the file is loaded by its path, as _version.py does for the version, because the package needs its dependencies, which are not there when
@@ -79,6 +81,38 @@ def submodule_addresses(root: pathlib.Path, url: str) -> Dict[str, str]:
     return addresses
 
 
+def submodule_commits(root: pathlib.Path, submodules: Dict[str, str]) -> Dict[str, str]:
+    """
+    The commit that each submodule of a repository is at, by the path of its folder, for the submodules that have a versioneer of their own.
+
+    The ``_version.py`` that versioneer writes in the package of a submodule (``<path>/src/<package>/_version.py``) is loaded by its path and
+    gives the versions of the submodule, of which the rule of the commit is applied (``ref_of_versions`` in the ``_builtin_utils.py`` of the
+    package): a submodule that is not at a commit that its history shows (a tree with changes that are not committed, no history of git), that has
+    no such file (a program in C++) or has more than one, or whose folder is empty (the submodules are not there in an sdist), is not in the result.
+
+    Parameters
+    ----------
+    root : pathlib.Path
+        The root of the sources.
+    submodules : dict of str to str
+        The address of each submodule by its path (:func:`submodule_addresses`).
+
+    Returns
+    -------
+    dict of str to str
+        The full hash of the commit of each submodule that has one, by the path of the submodule.
+    """
+    commits = {}
+    for index, path in enumerate(sorted(submodules)):
+        files = sorted((pathlib.Path(root) / path / 'src').glob('*/_version.py'))
+        if len(files) != 1:
+            continue
+        ref = _package_utils.ref_of_versions(import_source_file(f"_version_of_the_submodule_{index}", files[0]).get_versions())
+        if ref != BRANCH:
+            commits[path] = ref
+    return commits
+
+
 def current_ref(versions: Optional[Dict[str, Any]] = None) -> str:
     """
     Where the absolute links of the README are: the commit that the sources are at, or the default branch if it is not known.
@@ -99,10 +133,24 @@ def current_ref(versions: Optional[Dict[str, Any]] = None) -> str:
     return _package_utils.ref_of_versions(_version.get_versions() if versions is None else versions)
 
 
-def _translate_target(target: str, image: bool, url: str, submodules: Dict[str, str], ref: str) -> str:
-    """The absolute form of the target of a link or an image of the README, or the target itself if it is not a relative path."""
-    if not target or target.startswith(('#', '/')) or _SCHEME.match(target):
+def _pinned(address: str, fragment: Optional[str], pins: Dict[str, str]) -> str:
+    """The address of a submodule on its commit, with the anchor that the link has, or the address itself if the submodule has no commit."""
+    tail = "" if fragment is None else f"#{fragment}"
+    return f"{address}/tree/{pins[address]}{tail}" if address in pins else f"{address}{tail}"
+
+
+def _translate_target(target: str, image: bool, url: str, submodules: Dict[str, str], ref: str, pins: Dict[str, str]) -> str:
+    """
+    The absolute form of the target of a link or an image of the README, or the target itself if it is not a relative path.
+
+    A link that is absolute already is not changed, but for a link to the page of a submodule that has a commit (``pins``, by address), which
+    goes to that commit; so does a relative link to the folder of such a submodule.
+    """
+    if not target or target.startswith(('#', '/')):
         return target
+    if _SCHEME.match(target):
+        address, hash_sign, fragment = target.partition('#')
+        return target if image or address.rstrip('/') not in pins else _pinned(address.rstrip('/'), fragment if hash_sign else None, pins)
     parts = urllib.parse.urlsplit(target)
     path = parts.path[2:] if parts.path.startswith('./') else parts.path
     if not path or '..' in path.split('/'):
@@ -112,7 +160,7 @@ def _translate_target(target: str, image: bool, url: str, submodules: Dict[str, 
     if image:
         return f"{RAW_HOST}/{owner_and_name}/{ref}/{path}{tail}"
     if path.rstrip('/') in submodules:
-        return submodules[path.rstrip('/')] + (f"#{parts.fragment}" if parts.fragment else "")
+        return _pinned(submodules[path.rstrip('/')], parts.fragment or None, pins)
     return f"{url.rstrip('/')}/{'tree' if path.endswith('/') else 'blob'}/{ref}/{path.rstrip('/')}{tail}"
 
 
@@ -125,7 +173,7 @@ def _with_class(attributes: str, image_class: str) -> str:
     return "{" + (body.rstrip() + " " if body.strip() else "") + f".{image_class}" + "}"
 
 
-def _translate_line(line: str, url: str, submodules: Dict[str, str], ref: str, image_class: Optional[str]) -> str:
+def _translate_line(line: str, url: str, submodules: Dict[str, str], ref: str, image_class: Optional[str], pins: Dict[str, str]) -> str:
     masked = _CODE_SPAN.sub(lambda m: 'x' * len(m.group(0)), line)             # (the code spans are not read, and keep their length)
     pieces, last, start = [], 0, 0
     while True:
@@ -153,7 +201,7 @@ def _translate_line(line: str, url: str, submodules: Dict[str, str], ref: str, i
             bare, space, title = inner.partition(' ')
             rest = space + title
         image = opening > 0 and masked[opening - 1] == '!'
-        translated = _translate_target(bare, image, url, submodules, ref)
+        translated = _translate_target(bare, image, url, submodules, ref, pins)
         pieces.append(line[last:close + 2] + (f"<{translated}>" if angled else translated) + rest)
         last, start = end - 1, end - 1
         if image and image_class:                                                # (the block of attributes that may follow the image)
@@ -163,15 +211,18 @@ def _translate_line(line: str, url: str, submodules: Dict[str, str], ref: str, i
     return ''.join(pieces) + line[last:]
 
 
-def translate_links(text: str, url: str, submodules: Optional[Dict[str, str]] = None, ref: str = BRANCH, image_class: Optional[str] = None) -> str:
+def translate_links(text: str, url: str, submodules: Optional[Dict[str, str]] = None, ref: str = BRANCH, image_class: Optional[str] = None,
+                    submodule_commits: Optional[Dict[str, str]] = None) -> str:
     """
     Make absolute the relative links of a README.
 
     An image goes to ``raw.githubusercontent.com`` and a link to a file to its page on GitHub (``blob``, or ``tree`` if the path ends with a
-    slash, which the address does not keep), both on ``ref``, a branch, a tag or a commit. A link to a submodule goes to the page of the
-    submodule, with the anchor that it has, and not on ``ref``, which is the one of this repository. Anything else is left as it is: an
-    absolute link, a link to an anchor of the same page, the code (fenced blocks and spans). The text that is translated once is not changed
-    by a second translation.
+    slash, which the address does not keep), both on ``ref``, a branch, a tag or a commit. A relative link to a submodule goes to the page of the
+    submodule, with the anchor that it has, and not on ``ref``, which is the one of this repository. A link that is absolute already to the page
+    of a submodule (exactly its address, with or without an anchor, and not a link to a file of it, to its issues and the like) goes to
+    the commit that the submodule is at, ``<address>/tree/<commit>#<anchor>``, if ``submodule_commits`` has one for it (and the same for a
+    relative link to the submodule). Anything else is left as it is: an absolute link, a link to an anchor of the same page, the code (fenced
+    blocks and spans). The text that is translated once is not changed by a second translation.
 
     The page of the documentation can ask for a class on each image (``image_class``): the Markdown of MyST has it as a block of attributes
     after the image, ``![figure](figure.svg){.dark-light}``, which is added to the image that has no such block, and in the block that has
@@ -191,6 +242,9 @@ def translate_links(text: str, url: str, submodules: Optional[Dict[str, str]] = 
         are at).
     image_class : str, optional
         The class that each image of the text has to have, none by default (the text keeps the images as they are).
+    submodule_commits : dict of str to str, optional
+        The commit that each submodule is at, by its path (:func:`submodule_commits`), none by default (the links to the submodules are left as
+        they are).
 
     Returns
     -------
@@ -205,6 +259,7 @@ def translate_links(text: str, url: str, submodules: Optional[Dict[str, str]] = 
     if image_class is not None and not _CLASS.fullmatch(image_class):
         raise ValueError(f"The class {image_class!r} of the images is not the name of a class")
     submodules = {} if submodules is None else submodules
+    pins = {submodules[path]: commit for path, commit in (submodule_commits or {}).items() if path in submodules}
     lines, fence = [], None
     for line in text.splitlines(keepends=True):
         opening = _FENCE.match(line)
@@ -216,7 +271,7 @@ def translate_links(text: str, url: str, submodules: Optional[Dict[str, str]] = 
             fence = opening.group(1)
             lines.append(line)
         else:
-            lines.append(_translate_line(line, url, submodules, ref, image_class))
+            lines.append(_translate_line(line, url, submodules, ref, image_class, pins))
     return ''.join(lines)
 
 
@@ -225,8 +280,10 @@ def translated_readme(root: pathlib.Path, url: str, ref: Optional[str] = None, i
     The README of the sources at ``root`` with its relative links made absolute, as PyPI and the documentation show it.
 
     ``ref`` is where the absolute links are, the commit that the sources are at by default (:func:`current_ref`), and ``image_class``
-    the class that each image has to have, none by default (:func:`translate_links`): the documentation asks for it and PyPI does not.
+    the class that each image has to have, none by default (:func:`translate_links`): the documentation asks for it and PyPI does not. The
+    links to the submodules are on the commit that each is at (:func:`submodule_commits`), whatever ``ref`` is.
     """
     root = pathlib.Path(root)
-    return translate_links((root / 'README.md').read_text(encoding='utf-8'), url, submodule_addresses(root, url), current_ref() if ref is None else ref,
-                           image_class)
+    submodules = submodule_addresses(root, url)
+    return translate_links((root / 'README.md').read_text(encoding='utf-8'), url, submodules, current_ref() if ref is None else ref, image_class,
+                           submodule_commits(root, submodules))

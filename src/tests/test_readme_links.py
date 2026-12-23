@@ -245,6 +245,92 @@ def test_the_readme_of_a_folder_is_translated_with_the_class_if_it_is_asked_for(
     assert links.translated_readme(tmp_path, BASE, ref="main") == f"![a]({RAW}/a.svg) [s]({BASE}/blob/main/LICENSE)\n"
 
 
+# -- the links to the pages of the submodules ---------------------------------------------------------------------------------------------
+
+SIBLING = "https://github.com/athob/py-sibling"
+COMMITS = {"py-sibling": COMMIT}
+
+
+def make_submodule(root, path, package, versions):
+    """A folder of a submodule with the _version.py that versioneer writes in its package, which gives the versions."""
+    folder = root / path / "src" / package
+    folder.mkdir(parents=True)
+    (folder / "_version.py").write_text(f"def get_versions():\n    return {versions!r}\n", encoding="utf-8")
+
+
+@pytest.mark.parametrize("source, expected", [
+    (f"[a]({SIBLING})", f"[a]({SIBLING}/tree/{COMMIT})"),
+    (f"[a]({SIBLING}#install)", f"[a]({SIBLING}/tree/{COMMIT}#install)"),
+    (f"[a]({SIBLING}/#install)", f"[a]({SIBLING}/tree/{COMMIT}#install)"),                          # (a slash before the anchor)
+    (f'[a]({SIBLING}#install "the title")', f'[a]({SIBLING}/tree/{COMMIT}#install "the title")'),
+    (f"[a](<{SIBLING}#install>)", f"[a](<{SIBLING}/tree/{COMMIT}#install>)"),
+    (f"[![b](x.svg)]({SIBLING})", f"[![b]({RAW}/x.svg)]({SIBLING}/tree/{COMMIT})"),               # (around an image)
+    ("[a](py-sibling#install)", f"[a]({SIBLING}/tree/{COMMIT}#install)"),                          # (a relative link to the folder of the submodule)
+    ("[a](py-sibling/)", f"[a]({SIBLING}/tree/{COMMIT})"),
+])
+def test_a_link_to_the_page_of_a_submodule_goes_to_the_commit_that_the_submodule_is_at_with_its_anchor(source, expected):
+    assert links.translate_links(source, BASE, SUB, submodule_commits=COMMITS) == expected
+
+
+@pytest.mark.parametrize("source", [
+    f"[a]({SIBLING}-two)",                                  # (another repository, whose name starts with this one)
+    f"[a]({SIBLING}/issues)",                               # (not the page of the submodule: a page of its repository)
+    f"[a]({SIBLING}/blob/main/README.md#install)",
+    f"[a]({SIBLING}/tree/develop)",
+    f"[a]({SIBLING}?tab=readme-ov-file)",
+    "[a](http://github.com/athob/py-sibling)",              # (not the address that .gitmodules gives)
+    "[a](https://github.com/someone/py-sibling)",
+    f"![a]({SIBLING})",                                     # (an image)
+    f"`[a]({SIBLING})`",                                    # (code)
+    f"[a]({SIBLING}/tree/{COMMIT}#install)",                # (on a commit already)
+    "[a](https://example.org/py-sibling)",
+])
+def test_a_link_that_is_not_to_the_page_of_a_submodule_is_left_as_it_is(source):
+    assert links.translate_links(source, BASE, SUB, submodule_commits=COMMITS) == source
+
+
+def test_the_links_to_the_submodules_are_left_as_they_are_where_there_is_no_commit_for_them_and_in_the_code():
+    source = f"[a]({SIBLING}#install) [b](py-sibling#install)"
+    assert links.translate_links(source, BASE, SUB) == f"[a]({SIBLING}#install) [b]({SIBLING}#install)"                 # (none given: as before)
+    assert links.translate_links(source, BASE, SUB, submodule_commits={}) == f"[a]({SIBLING}#install) [b]({SIBLING}#install)"
+    assert links.translate_links(f"[a]({SIBLING})", BASE, SUB, submodule_commits={"another": COMMIT}) == f"[a]({SIBLING})"      # (a commit for another path)
+    assert links.translate_links(f"[a]({SIBLING})", BASE, None, submodule_commits=COMMITS) == f"[a]({SIBLING})"              # (no submodule is known)
+    fenced = f"```\n[a]({SIBLING})\n```\n[b]({SIBLING})\n"
+    assert links.translate_links(fenced, BASE, SUB, submodule_commits=COMMITS) == f"```\n[a]({SIBLING})\n```\n[b]({SIBLING}/tree/{COMMIT})\n"
+
+
+def test_translating_the_text_that_has_its_links_to_the_submodules_on_their_commit_changes_nothing():
+    once = links.translate_links(f"[a]({SIBLING}#install) [b](py-sibling) [c](LICENSE)", BASE, SUB, submodule_commits=COMMITS)
+    assert links.translate_links(once, BASE, SUB, submodule_commits=COMMITS) == once
+
+
+def test_the_commit_of_a_submodule_is_what_its_own_versioneer_gives_when_that_is_a_commit_of_a_tree_without_changes(tmp_path):
+    make_submodule(tmp_path, "clean", "package_a", {"full-revisionid": COMMIT, "dirty": False, "error": None})
+    make_submodule(tmp_path, "also/clean", "package_b", {"full-revisionid": COMMIT.replace("0", "f"), "dirty": False, "error": None})
+    make_submodule(tmp_path, "dirty", "package_c", {"full-revisionid": COMMIT, "dirty": True, "error": None})
+    make_submodule(tmp_path, "unknown", "package_d", {"full-revisionid": None, "dirty": False, "error": "unable to compute version"})
+    make_submodule(tmp_path, "two", "package_e", {"full-revisionid": COMMIT, "dirty": False})
+    make_submodule(tmp_path, "two", "package_f", {"full-revisionid": COMMIT, "dirty": False})
+    (tmp_path / "backend" / "src").mkdir(parents=True)                                              # (a program in C++: no versioneer)
+    (tmp_path / "wrapper" / "src").mkdir(parents=True)
+    (tmp_path / "wrapper" / "src" / "_version.py").write_text("def get_versions():\n    return {'full-revisionid': '%s'}\n" % COMMIT, encoding="utf-8")
+    (tmp_path / "empty").mkdir()                                                                    # (a folder of a submodule that is not there)
+    submodules = {path: f"https://github.com/athob/{path.replace('/', '-')}" for path in
+                  ["clean", "also/clean", "dirty", "unknown", "two", "backend", "wrapper", "empty", "missing"]}
+    assert links.submodule_commits(tmp_path, submodules) == {"clean": COMMIT, "also/clean": COMMIT.replace("0", "f")}
+    assert links.submodule_commits(tmp_path, {}) == {}
+
+
+def test_the_readme_of_a_folder_has_its_links_to_the_submodules_on_their_commit_whatever_the_ref_of_the_links_to_its_own_files(tmp_path):
+    (tmp_path / "README.md").write_text(f"![a](a.svg) [s]({SIBLING}#install) [l](LICENSE)\n", encoding="utf-8")
+    (tmp_path / ".gitmodules").write_text('[submodule "py-sibling"]\n\tpath = py-sibling\n\turl = ../../athob/py-sibling.git\n', encoding="utf-8")
+    assert links.translated_readme(tmp_path, BASE, ref="v2") == f"![a]({raw('v2')}/a.svg) [s]({SIBLING}#install) [l]({BASE}/blob/v2/LICENSE)\n"      # (no commit: as before)
+    make_submodule(tmp_path, "py-sibling", "package", {"full-revisionid": COMMIT, "dirty": False, "error": None})
+    for ref in ("v2", "main", None):
+        translated = links.translated_readme(tmp_path, BASE, ref=ref)
+        assert f"[s]({SIBLING}/tree/{COMMIT}#install)" in translated and translated.count(COMMIT) == 1
+
+
 # -- the README of this repository -------------------------------------------------------------------------------------------------------
 
 def test_the_readme_has_only_the_links_that_the_translator_reads_and_none_to_its_own_default_branch_by_an_absolute_address():
@@ -253,6 +339,21 @@ def test_the_readme_has_only_the_links_that_the_translator_reads_and_none_to_its
     assert not re.search(r"<(img|picture|source|a)\b", text), "an HTML tag: the translator reads Markdown links only"
     assert not re.search(r"raw\.githubusercontent\.com", README), "an image of the README is a relative path: the translator makes the address"
     assert not re.search(re.escape(URL) + r"/(blob|tree)/main/", README), "a file of the README is a relative path: the translator makes the address"
+
+
+def test_the_links_of_the_readme_to_the_pages_of_the_submodules_are_on_the_commit_of_each_where_it_has_one():
+    commits = links.submodule_commits(ROOT, SUBMODULES)
+    original, translated = targets(README), targets(links.translated_readme(ROOT, URL))
+    assert len(original) == len(translated)
+    addresses = {address: path for path, address in SUBMODULES.items()}
+    for (image, source), (_, result) in zip(original, translated):
+        address, hash_sign, fragment = source.partition("#")
+        if not image and address.rstrip("/") in addresses and addresses[address.rstrip("/")] in commits:
+            assert result == f"{address.rstrip('/')}/tree/{commits[addresses[address.rstrip('/')]]}" + (f"#{fragment}" if hash_sign else ""), source
+        elif relative(source):
+            assert not relative(result)
+        else:
+            assert result == source, source
 
 
 def test_each_relative_link_and_image_of_the_readme_is_a_file_or_folder_of_the_repository_or_a_submodule_and_each_image_is_a_file():
@@ -317,7 +418,7 @@ def test_the_long_description_of_the_package_has_the_links_on_the_commit_that_ve
     for dirty, expected in [(False, COMMIT), (True, "main")]:
         monkeypatch.setattr(links._version, "get_versions", lambda dirty=dirty: {"full-revisionid": COMMIT, "dirty": dirty, "error": None})
         description = long_description_of_setup()
-        assert description == links.translate_links(README, URL, SUBMODULES, expected)
+        assert description == links.translate_links(README, URL, SUBMODULES, expected, None, links.submodule_commits(ROOT, SUBMODULES))
         assert (COMMIT in description) == (not dirty) and f"{links.RAW_HOST}/{REPOSITORY}/{expected}/" in description
 
 
@@ -348,7 +449,7 @@ def test_the_documentation_replaces_the_include_of_the_readme_in_the_home_page_w
     conf.put_readme_in_home_page(app, "index", source)
     translated = links.translated_readme(ROOT, URL, image_class="dark-light")
     assert "```{include}" not in source[0] and translated in source[0] and source[0].count(translated) == 1
-    assert f"{links.RAW_HOST}/{REPOSITORY}/{COMMIT}/" in source[0] and translated == links.translate_links(README, URL, SUBMODULES, COMMIT, "dark-light")
+    assert f"{links.RAW_HOST}/{REPOSITORY}/{COMMIT}/" in source[0] and translated == links.translate_links(README, URL, SUBMODULES, COMMIT, "dark-light", links.submodule_commits(ROOT, SUBMODULES))
     assert source[0].count("{.dark-light}") == len(re.findall(r"!\[", outside_of_code(README))) and conf.IMAGE_CLASS == "dark-light"          # (each image has the class)
     assert source[0].startswith(index.split(conf.HOME_PAGE_INCLUDE)[0]) and source[0].endswith(index.split(conf.HOME_PAGE_INCLUDE)[1])
     other = ["the include ```{include} ../../README.md\n``` of another page"]

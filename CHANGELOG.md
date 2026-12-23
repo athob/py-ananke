@@ -43,6 +43,14 @@ here only as far as they reach py-ananke, under the version that pins them.
 - The "Kernels" subsection of the README sends to the "What's under the hood" section of the README of `py-EnBiD-ananke` for how
   EnBiD turns the neighbors of a particle into a density (its tree, its metric and its kernel). The link goes to the section that
   EnBiD's next release has, so it resolves once that release is on its `main` branch. A test checks the sentence and the link.
+- The links of the README to the pages of the two siblings, `py-EnBiD-ananke` and `py-Galaxia-ananke` (13 links, 4 of them with an anchor),
+  go to the commit that each sibling is at in the page of PyPI and in the home page of the documentation, as the links to the files of this
+  repository go to its own commit: a release shows the sections that its pinned siblings have, and not those that their `main` has later (the
+  link to the "What's under the hood" section of `py-EnBiD-ananke`, for instance, which `main` has only with the next release of EnBiD). The
+  README itself is as it was and so is its page on GitHub, which shows the default branch of the sibling. The commit is the one that the
+  versioneer of the sibling gives (the `_version.py` in its package), where the sibling is a git checkout without changes: where it is not
+  (an sdist has no submodule, a checkout with changes), the link is as it was. The translator is `src/_readme_links.py`, the same in the
+  three repositories. Tests check it on made-up submodules and on the README.
 
 ### Changed
 
