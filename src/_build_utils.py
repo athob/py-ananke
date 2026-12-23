@@ -35,13 +35,15 @@ from types import ModuleType
 from typing import Dict, IO, List, Tuple, Union, cast
 from distutils.errors import CompileError
 from packaging import version
+from packaging.requirements import InvalidRequirement, Requirement
+from packaging.utils import canonicalize_name
 
 from ._builtin_utils import import_source_file
 from ._constants import *
 from .__metadata__ import *
 from . import _version, versioneer
 
-__all__ = ['make_package_data', 'check_submodules', 'append_install_requires_with_submodules', 'make_cmdclass']
+__all__ = ['read_requirements', 'make_package_data', 'check_submodules', 'append_install_requires_with_submodules', 'make_cmdclass']
 
 if platform.system() == "Windows":
     raise OSError(f"Windows compatibility is not currently supported by {NAME}. We apologize for the inconvenience.")
@@ -108,6 +110,52 @@ def all_files(*paths: str, basedir: Union[str, pathlib.Path] = '.') -> List[str]
             for path in paths
             for dirpath, dirnames, files in os.walk(basedir / path)
             for f in files]
+
+
+def read_requirements(path: Union[str, pathlib.Path]) -> List[str]:
+    """
+    Read the requirements of the package from a file that has one on each line.
+
+    A line is the name of a package with its bounds (``numpy>=1.22,<3``); what follows a ``#`` is a comment, and a blank line is nothing. It
+    is not the whole of what pip reads in a requirements file: an option (``-r``, ``-e``), a URL, an extra or a marker is refused, as is a
+    package that is there twice and a file without any requirement, so that a line that this function would not keep as it is does not go
+    unnoticed.
+
+    Parameters
+    ----------
+    path : str or path
+        The file.
+
+    Returns
+    -------
+    list of str
+        The requirements, as they are written, in the order of the file.
+
+    Raises
+    ------
+    ValueError
+        If a line is not a requirement of the kind that is described above, if a package is there twice or if there is no requirement.
+    """
+    requirements: List[str] = []
+    names = set()
+    for number, line in enumerate(pathlib.Path(path).read_text(encoding='utf-8').splitlines(), start=1):
+        text = line.split('#', 1)[0].strip()
+        if not text:
+            continue
+        try:
+            requirement = Requirement(text)
+        except InvalidRequirement as error:
+            raise ValueError(f"{path}, line {number}: {text!r} is not the name of a package with its bounds ({error})") from error
+        if requirement.url or requirement.marker or requirement.extras:
+            raise ValueError(f"{path}, line {number}: {text!r} has a URL, an extra or a marker, which this file does not take")
+        name = canonicalize_name(requirement.name)
+        if name in names:
+            raise ValueError(f"{path}, line {number}: {requirement.name} is there twice")
+        names.add(name)
+        requirements.append(text)
+    if not requirements:
+        raise ValueError(f"{path} has no requirement")
+    return requirements
 
 
 def make_package_data() -> Dict[str, List[str]]:

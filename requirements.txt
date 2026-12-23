@@ -1,0 +1,10 @@
+# What py-ananke itself needs to run (the two siblings are added by setup.py, from their folders or at their versions: see
+# append_install_requires_with_submodules in src/_build_utils.py). setup.py reads this file, one requirement on each line (read_requirements
+# in the same module), and the sdist holds it (MANIFEST.in), because the wheel is built from the sdist. A line is the name of a package and
+# its bounds, and nothing else: no option, URL, extra or marker.
+numpy>=1.22,<3
+scipy>=1.8,<2
+pandas>=2,<4
+docstring_parser>=0.16,<0.18
+astroquery>=0.4.2,<1
+opencv-python>=4.9,<6

@@ -344,8 +344,8 @@ def test_the_lists_of_the_script_are_what_a_real_sdist_and_a_real_wheel_of_the_p
     # read off the archives that setuptools builds from this repository: the tests above take the lists from the script, so
     # a file dropped from a list would go unnoticed without these
     assert set(check_dist.SDIST_REQUIRED) == {
-        "PKG-INFO", "setup.py", "setup.cfg", "pyproject.toml", "MANIFEST.in", "README.md", "LICENSE", "COPYRIGHT",
-        ".gitmodules", "versioneer.py", "src/_build_utils.py", "src/ananke/__init__.py", "src/ananke/py.typed", "src/ananke/_version.py",
+        "PKG-INFO", "setup.py", "setup.cfg", "pyproject.toml", "MANIFEST.in", "README.md", "requirements.txt", "LICENSE",
+        "COPYRIGHT", ".gitmodules", "versioneer.py", "src/_build_utils.py", "src/ananke/__init__.py", "src/ananke/py.typed", "src/ananke/_version.py",
         "src/ananke/__license__/LICENSE"}
     assert set(check_dist.SDIST_FORBIDDEN) == {"py-EnBiD-ananke", "py-Galaxia-ananke", "joss", ".git"}
     assert set(check_dist.WHEEL_REQUIRED) == {

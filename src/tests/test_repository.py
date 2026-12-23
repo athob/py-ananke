@@ -1312,3 +1312,51 @@ def test_editorconfig_asks_of_json_files_the_indent_that_zenodo_json_has():
         if size and (header == "*" or "json" in header):
             asked = int(size.group(1))
     assert asked == indent
+
+
+def test_setup_makes_the_long_description_after_it_has_checked_the_submodules_and_checks_them_once():
+    # the links of the README to the two siblings are put on the commit that each is at, which is read from their folders. An sdist does not hold
+    # them and check_submodules (which append_install_requires_with_submodules starts with) clones them, so that the long description has to be
+    # made after that call, or the wheel that is built from the sdist gets the links as they are in the README, not pinned
+    tree = ast.parse(read("setup.py"))
+
+    def calls(node, name):
+        return [n for n in ast.walk(node) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == name]
+
+    def assigned(name):
+        return [i for i, node in enumerate(tree.body) if isinstance(node, ast.Assign) and [t.id for t in node.targets if isinstance(t, ast.Name)] == [name]]
+
+    checked, made = assigned("install_requires"), assigned("long_description")
+    assert len(checked) == 1 and len(made) == 1 and checked[0] < made[0]
+    assert len(calls(tree.body[checked[0]], "append_install_requires_with_submodules")) == 1
+    setup_calls = [node for node in tree.body if isinstance(node, ast.Expr) and calls(node, "setup")]
+    assert len(setup_calls) == 1
+    keywords = {keyword.arg: keyword.value for keyword in setup_calls[0].value.keywords}
+    assert isinstance(keywords["install_requires"], ast.Name) and keywords["install_requires"].id == "install_requires"
+    assert isinstance(keywords["long_description"], ast.Name) and keywords["long_description"].id == "long_description"
+    assert not calls(setup_calls[0], "append_install_requires_with_submodules"), "the submodules are checked once, before"
+
+
+def test_the_requirements_of_the_package_are_in_a_file_that_setup_reads_and_that_the_sdist_holds():
+    # the wheel is built from the sdist, so that a requirements file that the sdist does not hold fails the build of the wheel
+    tree = ast.parse(read("setup.py"))
+    requirements = [node for node in tree.body if isinstance(node, ast.Assign) and [t.id for t in node.targets if isinstance(t, ast.Name)] == ["install_requires"]]
+    assert len(requirements) == 1
+    call = requirements[0].value
+    assert isinstance(call, ast.Call) and getattr(call.func, "id", "") == "append_install_requires_with_submodules"
+    readers = [node for node in ast.walk(call) if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "read_requirements"]
+    assert len(readers) == 1 and "requirements.txt" in ast.dump(readers[0]), "the requirements are read from the file, and not written in a list"
+    assert not [node for node in ast.walk(call) if isinstance(node, ast.List)], "no list of requirements in setup.py"
+    assert re.search(r"^include requirements\.txt$", read("MANIFEST.in"), flags=re.MULTILINE), "the sdist does not hold the requirements"
+    assert '"requirements.txt"' in read(".github/scripts/check_dist.py"), "the check of the sdist does not ask for the requirements"
+    assert (ROOT / "requirements.txt").is_file()
+
+
+def test_the_requirements_file_is_one_that_the_reader_takes_with_each_package_once_and_the_names_of_pypi():
+    from packaging.requirements import Requirement
+    from packaging.utils import canonicalize_name
+    from .. import _build_utils
+    requirements = _build_utils.read_requirements(ROOT / "requirements.txt")
+    parsed = [Requirement(text) for text in requirements]
+    assert requirements and all(item.specifier for item in parsed), "each requirement has bounds"
+    assert {canonicalize_name(item.name) for item in parsed} >= {"numpy", "scipy", "pandas", "docstring-parser", "astroquery", "opencv-python"}

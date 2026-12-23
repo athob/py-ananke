@@ -183,3 +183,38 @@ def test_any_other_http_error_is_raised_as_it_is(code, reason):
 
 if __name__ == '__main__':
     pass
+
+
+# -- the requirements of the package, read from a file ----------------------------------------------------------------------------------------
+
+def test_the_requirements_are_the_lines_of_the_file_without_the_comments_and_the_blank_lines(tmp_path):
+    path = tmp_path / "requirements.txt"
+    path.write_text("# a comment\n\nnumpy>=1.22,<3\n  pandas >= 2 , < 4   # why\n\n\tscikit-learn>=1.1,<2\n", encoding="utf-8")
+    assert build.read_requirements(path) == ["numpy>=1.22,<3", "pandas >= 2 , < 4", "scikit-learn>=1.1,<2"]
+    assert build.read_requirements(str(path)) == build.read_requirements(path)
+    path.write_text("numpy", encoding="utf-8")                                      # (a name without bounds is a requirement)
+    assert build.read_requirements(path) == ["numpy"]
+
+
+@pytest.mark.parametrize("text, message", [
+    ("-r other.txt\n", "line 1"),
+    ("numpy>=1\n-e .\n", "line 2"),
+    ("numpy>=1;python_version<'3.10'\n", "marker"),
+    ("numpy[extra]>=1\n", "extra"),
+    ("numpy @ https://example.org/numpy.whl\n", "URL"),
+    ("numpy>=1\nNumPy<3\n", "twice"),
+    ("numpy>=1\nnot a requirement at all\n", "line 2"),
+    ("numpy>=1,<\n", "line 1"),
+    ("# nothing but a comment\n\n", "no requirement"),
+    ("", "no requirement"),
+])
+def test_a_line_that_is_not_the_name_of_a_package_with_its_bounds_a_package_twice_and_an_empty_file_are_refused(tmp_path, text, message):
+    path = tmp_path / "requirements.txt"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        build.read_requirements(path)
+
+
+def test_a_missing_requirements_file_is_a_file_not_found_error(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        build.read_requirements(tmp_path / "requirements.txt")

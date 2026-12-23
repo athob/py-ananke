@@ -53,7 +53,7 @@ NAME = "ananke"
 # what an install from the sdist needs: setup.py imports _build_utils and versioneer, whose configuration is in
 # setup.cfg; .gitmodules is where the installer reads the addresses of the siblings, which are fetched, not shipped
 SDIST_REQUIRED = [
-    "PKG-INFO", "setup.py", "setup.cfg", "pyproject.toml", "MANIFEST.in", "README.md", "LICENSE", "COPYRIGHT", ".gitmodules",
+    "PKG-INFO", "setup.py", "setup.cfg", "pyproject.toml", "MANIFEST.in", "README.md", "requirements.txt", "LICENSE", "COPYRIGHT", ".gitmodules",
     "versioneer.py", "src/_build_utils.py",
     f"src/{NAME}/__init__.py", f"src/{NAME}/py.typed", f"src/{NAME}/_version.py", f"src/{NAME}/__license__/LICENSE",
 ]

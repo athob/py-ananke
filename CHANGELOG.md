@@ -82,6 +82,15 @@ here only as far as they reach py-ananke, under the version that pins them.
   rule of the commit and the pinning are in `_builtin_utils.py` of the package, which the translator of the README
   (`src/_readme_links.py`) loads by its path for the same rule, so that the two agree. Tests check them on fake modules, on the import of the
   package and on the 9 figures.
+- What py-ananke requires to run, beside the two siblings, is in a file, `requirements.txt`, one package on each line with its bounds, and no
+  more in a list of `setup.py`, which reads it (`read_requirements` in `src/_build_utils.py`, that refuses an option, a URL, an extra, a marker,
+  a package that is there twice and a file without any requirement). The sdist holds the file (`MANIFEST.in`, and the check of the distributions
+  asks for it), because the wheel is built from the sdist. The requirements are the same as they were, and so is the metadata of the package.
+  Tests check the reader, the file, `setup.py` and the sdist.
+- `setup.py` checks the submodules before it makes the long description, and not in the arguments of `setup()` after it: an sdist does not
+  hold the submodules, which the check clones, so the wheel that is built from the sdist gets the links of the README to the two siblings
+  on the commit of each, as the sdist does, and the page of PyPI is the same whichever file it takes it from. The check is run once, as
+  it was; only the order of two statements changes, and the requirements that `setup()` gets are the same. A test checks the order.
 
 ### Fixed
 

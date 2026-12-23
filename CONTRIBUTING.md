@@ -101,9 +101,14 @@ the package requires of them depends on what is being built. Installing from a c
 requires them from their folders (`file://`), which pip builds. Building a distribution, it
 requires exactly the versions that the submodules have at that commit, `enbid_ananke==X` and
 `galaxia_ananke==Y`. py-ananke itself is only Python files: the wheel is the same on every
-platform, and the sdist holds the Python sources, `.gitmodules` and the version that
+platform, and the sdist holds the Python sources, `requirements.txt`, `.gitmodules` and the version that
 versioneer wrote in it. [`RELEASING.md`](RELEASING.md) says what that asks of a release: each
 sibling on a tag, and on PyPI.
+
+What py-ananke requires to run, beside the siblings, is in `requirements.txt`, one package on each line
+with its bounds (no option, URL, extra or marker, which `read_requirements` in `src/_build_utils.py`
+refuses). `setup.py` reads that file, and the sdist holds it (`MANIFEST.in`, and
+`.github/scripts/check_dist.py` asks for it), because the wheel is built from the sdist.
 
 ## The automatic checks (CI)
 
