@@ -37,9 +37,9 @@ from ._builtin_utils import import_source_file
 
 __all__ = ['RAW_HOST', 'BRANCH', 'submodule_addresses', 'current_ref', 'translate_links', 'translated_readme']
 
-# The commit that the sources are at and the raw address of a file are those of the package (its _builtin_utils.py, which uses the standard
-# library only): the file is loaded by its path, as _version.py does for the version, because the package needs its dependencies, which are not
-# there when setup.py runs.
+# The commit that the sources are at and the raw address of a file are those of the package (its _builtin_utils.py, which has no relative import):
+# the file is loaded by its path, as _version.py does for the version, because the package needs its dependencies, which are not there when
+# setup.py runs; what the file imports itself has to be there.
 _package_utils = import_source_file("_builtin_utils_of_the_package", pathlib.Path(__file__).parent / NAME / '_builtin_utils.py')
 RAW_HOST = _package_utils.RAW_HOST
 BRANCH = _package_utils.BRANCH
