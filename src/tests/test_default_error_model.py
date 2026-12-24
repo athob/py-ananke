@@ -37,6 +37,17 @@ KEYS = MAGNITUDES + ASTROMETRICS + ["vr"]
 MAS_TO_DEG = 1.0 / 3.6e6
 
 
+# the median uncertainties of Table B.1 of Lindegren et al. 2018 at G = 12 (and brighter), 13, ..., 21, in mas, by property, and where the code has them
+B1 = {"pi": [0.041, 0.029, 0.028, 0.038, 0.057, 0.094, 0.165, 0.317, 0.651, 2.104],
+      "dec": [0.030, 0.022, 0.020, 0.027, 0.041, 0.069, 0.123, 0.242, 0.490, 1.559]}
+IN_THE_CODE = {"pi": error_model._B1_PARALLAX, "dec": error_model._B1_DELTA}
+
+
+def in_mas(errors, key):
+    """The standard deviation of a property, in mas (that of ra and dec is in degrees)."""
+    return errors[key] / MAS_TO_DEG if key in ("ra", "dec") else errors[key]
+
+
 def stars(g, g_minus_rp=0.8, teff=5000.0, dec=0.0):
     """A frame of stars of these magnitudes G (the color G - G_RP, the temperature and the declination, in degrees, may be a number or
     one for each star; they are on the celestial equator unless said)."""
@@ -87,21 +98,21 @@ def test_a_star_that_has_no_magnitude_has_no_standard_deviation():
         assert np.isnan(errors[key][1]) and np.isfinite(errors[key][[0, 2]]).all()
 
 
-@pytest.mark.parametrize("key", [key for key in KEYS[:-1] if key != "pi"])
+@pytest.mark.parametrize("key", [key for key in KEYS[:-1] if key not in ("pi", "dec")])      # (those of Table B.1 have a dip, tested further down)
 def test_the_standard_deviations_grow_with_the_magnitude(key):
     value = errors_of(np.linspace(3.5, 20.5, 60))[key]
     assert (np.diff(value) > 0.0).all()
 
 
-def test_the_standard_deviation_of_the_parallax_has_the_dip_of_table_b1_and_grows_with_the_magnitude_after_it():
-    # the table has 0.041 mas at G = 12 and brighter, 0.029 at 13 and 0.028 at 14, then it grows: the median uncertainty of the
+@pytest.mark.parametrize("key", list(B1))
+def test_the_standard_deviation_has_the_dip_of_table_b1_and_grows_with_the_magnitude_after_it(key):
+    # the table has its largest value at G = 12 and brighter, then a minimum at G = 14, then it grows: the median uncertainty of the
     # brightest sources is larger (saturation, calibration of the bright sources), which a curve in the magnitude alone does not have
     magnitudes = np.linspace(12.0, 20.9, 90)
-    value = errors_of(magnitudes)["pi"]
+    value = errors_of(magnitudes)[key]
     after = magnitudes >= 14.0
     assert (np.diff(value[after]) > 0.0).all()
     assert (np.diff(value[~after]) < 0.0).all()
-    assert errors_of(np.array([3.5, 11.0, 12.0]))["pi"].tolist() == pytest.approx([PARALLAX_B1[0]] * 3, rel=1e-12)
 
 
 # -- what is the same for what the release treats as the same ---------------------------------------------
@@ -117,37 +128,31 @@ def test_the_two_components_of_the_proper_motion_have_the_same_standard_deviatio
     assert errors["mura"].tolist() == errors["mudec"].tolist()
 
 
-def test_ra_and_dec_have_the_same_standard_deviation_on_the_equator():
-    errors = errors_of(np.linspace(5.0, 20.0, 30))
-    assert errors["ra"].tolist() == errors["dec"].tolist()
+@pytest.mark.parametrize("key", list(B1))
+def test_the_property_has_the_median_uncertainty_of_table_b1_at_its_magnitudes_up_to_20(key):
+    assert in_mas(errors_of(np.arange(12.0, 21.0)), key) == pytest.approx(B1[key][:-1], rel=1e-12)
+    assert IN_THE_CODE[key].tolist() == B1[key] and error_model._B1_MAGNITUDES.tolist() == list(np.arange(12.0, 22.0))
 
 
-# the median uncertainty of the parallax, Table B.1 of Lindegren et al. 2018, at G = 12 (and brighter), 13, ..., 21
-PARALLAX_B1 = [0.041, 0.029, 0.028, 0.038, 0.057, 0.094, 0.165, 0.317, 0.651, 2.104]
-
-
-def test_the_parallax_has_the_median_uncertainty_of_table_b1_at_its_magnitudes_up_to_20():
-    magnitudes = np.arange(12.0, 21.0)
-    assert errors_of(magnitudes)["pi"] == pytest.approx(PARALLAX_B1[:-1], rel=1e-12)
-    assert error_model._B1_PARALLAX.tolist() == PARALLAX_B1 and error_model._B1_MAGNITUDES.tolist() == list(np.arange(12.0, 22.0))
-
-
-def test_between_the_magnitudes_of_the_table_the_parallax_is_the_geometric_mean_of_its_neighbors_at_the_half_magnitude():
+@pytest.mark.parametrize("key", list(B1))
+def test_between_the_magnitudes_of_the_table_the_property_is_the_geometric_mean_of_its_neighbors_at_the_half_magnitude(key):
     # the logarithm is interpolated linearly: halfway, the uncertainty is the geometric mean of the two of the table
-    halves = errors_of(np.arange(12.5, 20.5))["pi"]
-    assert halves == pytest.approx(np.sqrt(np.array(PARALLAX_B1[:-2]) * np.array(PARALLAX_B1[1:-1])), rel=1e-12)
-    assert errors_of(np.array([16.25]))["pi"][0] == pytest.approx(PARALLAX_B1[4] ** 0.75 * PARALLAX_B1[5] ** 0.25, rel=1e-12)
+    halves = in_mas(errors_of(np.arange(12.5, 20.5)), key)
+    assert halves == pytest.approx(np.sqrt(np.array(B1[key][:-2]) * np.array(B1[key][1:-1])), rel=1e-12)
+    assert in_mas(errors_of(np.array([16.25])), key)[0] == pytest.approx(B1[key][4] ** 0.75 * B1[key][5] ** 0.25, rel=1e-12)
 
 
-def test_brighter_than_the_first_magnitude_of_the_table_the_parallax_has_the_uncertainty_of_the_first_one():
-    assert errors_of(np.array([3.5, 6.0, 11.99]))["pi"] == pytest.approx([PARALLAX_B1[0]] * 3, rel=1e-3)
-    assert errors_of(np.array([3.5]))["pi"][0] == pytest.approx(PARALLAX_B1[0], rel=1e-12)
+@pytest.mark.parametrize("key", list(B1))
+def test_brighter_than_the_first_magnitude_of_the_table_the_property_has_the_uncertainty_of_the_first_one(key):
+    assert in_mas(errors_of(np.array([3.5, 6.0, 11.99])), key) == pytest.approx([B1[key][0]] * 3, rel=1e-3)
+    assert in_mas(errors_of(np.array([3.5])), key)[0] == pytest.approx(B1[key][0], rel=1e-12)
 
 
-def test_the_parallax_does_not_depend_on_the_color_the_temperature_or_the_declination():
-    reference = errors_of(np.array([13.0, 17.0, 19.5]))["pi"]
+@pytest.mark.parametrize("key", list(B1))
+def test_the_property_does_not_depend_on_the_color_the_temperature_or_the_declination(key):
+    reference = errors_of(np.array([13.0, 17.0, 19.5]))[key]
     for keywords in ({"g_minus_rp": 1.5}, {"teff": 6500.0}, {"dec": 70.0}):
-        np.testing.assert_array_equal(errors_of(np.array([13.0, 17.0, 19.5]), **keywords)["pi"], reference)
+        np.testing.assert_array_equal(errors_of(np.array([13.0, 17.0, 19.5]), **keywords)[key], reference)
 
 
 @pytest.mark.parametrize("declination", [0.0, 30.0, 45.0, 60.0, -60.0, 85.0])
@@ -163,7 +168,7 @@ def test_the_standard_deviation_of_ra_is_that_of_the_position_on_the_sky_divided
 def test_each_star_has_the_standard_deviation_of_ra_of_its_own_declination():
     declinations = np.array([0.0, 30.0, 60.0, -45.0, 80.0])
     errors = errors_of(np.full(5, 15.0), dec=declinations)
-    assert errors["ra"] / errors["dec"] == pytest.approx(1.0 / np.cos(np.radians(declinations)), rel=1e-12)
+    assert errors["ra"] / errors_of(np.full(5, 15.0))["ra"] == pytest.approx(1.0 / np.cos(np.radians(declinations)), rel=1e-12)
 
 
 def test_a_star_without_a_declination_has_no_standard_deviation_of_ra_and_the_others_keep_theirs():
@@ -209,8 +214,9 @@ def test_the_model_gives_these_standard_deviations_at_the_magnitudes_12_15_18_an
     errors = errors_of(np.array([12.0, 15.0, 18.0, 20.0]))
     assert errors["gaia__dr2_g"] == pytest.approx([0.0003158, 0.0007777, 0.003339, 0.01], rel=2e-3)
     assert errors["gaia__dr2_gbp"] == pytest.approx([0.001974, 0.005375, 0.04218, 0.2], rel=2e-3)
-    assert errors["dec"] / MAS_TO_DEG == pytest.approx([0.04272, 0.04555, 0.1185, 0.7048], rel=2e-3)      # (the position)
+    assert errors["ra"] / MAS_TO_DEG == pytest.approx([0.04272, 0.04555, 0.1185, 0.7048], rel=2e-3)      # (the right ascension, on the equator)
     assert errors["pi"] == pytest.approx([0.041, 0.038, 0.165, 0.651], rel=1e-12)                      # (the parallax: Table B.1 at 12, 15, 18, 20)
+    assert errors["dec"] / MAS_TO_DEG == pytest.approx([0.030, 0.027, 0.123, 0.490], rel=1e-12)        # (the declination: Table B.1 at 12, 15, 18, 20)
     assert errors["mura"] == pytest.approx([0.08674, 0.09582, 0.2537, 1.21], rel=2e-3)
 
 

@@ -173,10 +173,10 @@ def test_the_first_step_is_the_standard_deviation_that_the_default_model_gives_a
         (dot,) = [c for c in elements("circle", color) if in_row(c, 0)]
         assert center(dot) == pytest.approx((np.polyval(gx, star[2]), np.polyval(gy, sigma_star)), abs=0.1)
         assert sigma_star == pytest.approx(float(GENERATOR.sigma_of(CODE, [star[2]])[0]))
-    # the standard deviation of ra and dec is the one of the model, in milliarcseconds
-    both = GENERATOR.sigma_of(CODE, [19.0], "ra"), GENERATOR.sigma_of(CODE, [19.0], "dec")
-    position = CODE.model(pd.DataFrame({"gaia__dr2_g": [19.0], "gaia__dr2_grp": [18.1], "teff": [5000.0], "dec": [0.0]}))["dec"] * GENERATOR.MAS_PER_DEG
-    assert both[0] == pytest.approx(both[1]) and both[0] == pytest.approx(position)       # (in milliarcseconds)
+    # the standard deviation of ra is the one of the model, in milliarcseconds
+    ra = GENERATOR.sigma_of(CODE, [19.0], "ra")
+    position = CODE.model(pd.DataFrame({"gaia__dr2_g": [19.0], "gaia__dr2_grp": [18.1], "teff": [5000.0], "dec": [0.0]}))["ra"] * GENERATOR.MAS_PER_DEG
+    assert ra[0] == pytest.approx(position[0])
 
 
 def test_the_second_step_draws_the_error_of_each_star_from_a_bell_of_its_standard_deviation():

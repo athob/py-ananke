@@ -111,6 +111,11 @@ here only as far as they reach py-ananke, under the version that pins them.
   its logarithm between G = 12 and 21 (and constant below 12), where it was too small by up to 28% (at G = 18) and too large by up to 56% (at
   G = 14), and is the formal uncertainty that the catalog gives. `ra` and `dec` keep their curve, and so do the proper motions, the magnitudes
   and the radial velocity: each has its own step.
+- The default error model of Gaia DR2 gave `dec` an exponential curve in the magnitude (the same as `ra`), but the median uncertainty of `dec` in the
+  catalog of Gaia is not one: it falls from 0.030 mas at G = 12 and brighter to 0.020 at G = 14, then grows (Table B.1 of Lindegren et al. 2018). The
+  curve was 0.043 mas from G = 12 to 14, up to 2.2 times too large, and 0.96 to 1.4 times the table at G = 17 to 20. `dec` now has the median
+  uncertainty of that table, as the parallax has since the last change, interpolated linearly in its logarithm between G = 12 and 21. `ra` keeps
+  its curve, and so do the proper motions: each has its own step.
 
 ## [1.0.1] - 2026-12-17
 
