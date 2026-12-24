@@ -116,6 +116,11 @@ here only as far as they reach py-ananke, under the version that pins them.
   curve was 0.043 mas from G = 12 to 14, up to 2.2 times too large, and 0.96 to 1.4 times the table at G = 17 to 20. `dec` now has the median
   uncertainty of that table, as the parallax has since the last change, interpolated linearly in its logarithm between G = 12 and 21. `ra` keeps
   its curve, and so do the proper motions: each has its own step.
+- The default error model of Gaia DR2 gave `ra` an exponential curve in the magnitude, but the median uncertainty of `ra` in the catalog of Gaia
+  falls from 0.033 mas at G = 12 and brighter to 0.023 at G = 13 and 14 before it grows (Table B.1 of Lindegren et al. 2018): the curve, 0.043 mas
+  there, was 1.3 to 1.9 times too large at G = 12 to 15 and 1.3 to 1.4 times too large at G = 20 and 21. `ra` now has the median uncertainty of that
+  table, interpolated linearly in its logarithm between G = 12 and 21 as `pi` and `dec` have, and divided by the cosine of the declination as
+  before: the table is that of alpha cos(delta), on the sky. The exponential curve of the position, which nothing uses now, is removed.
 
 ## [1.0.1] - 2026-12-17
 

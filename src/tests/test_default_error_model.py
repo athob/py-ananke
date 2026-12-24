@@ -39,8 +39,9 @@ MAS_TO_DEG = 1.0 / 3.6e6
 
 # the median uncertainties of Table B.1 of Lindegren et al. 2018 at G = 12 (and brighter), 13, ..., 21, in mas, by property, and where the code has them
 B1 = {"pi": [0.041, 0.029, 0.028, 0.038, 0.057, 0.094, 0.165, 0.317, 0.651, 2.104],
+      "ra": [0.033, 0.023, 0.023, 0.031, 0.047, 0.077, 0.137, 0.268, 0.548, 1.457],
       "dec": [0.030, 0.022, 0.020, 0.027, 0.041, 0.069, 0.123, 0.242, 0.490, 1.559]}
-IN_THE_CODE = {"pi": error_model._B1_PARALLAX, "dec": error_model._B1_DELTA}
+IN_THE_CODE = {"pi": error_model._B1_PARALLAX, "ra": error_model._B1_ALPHA, "dec": error_model._B1_DELTA}
 
 
 def in_mas(errors, key):
@@ -98,7 +99,7 @@ def test_a_star_that_has_no_magnitude_has_no_standard_deviation():
         assert np.isnan(errors[key][1]) and np.isfinite(errors[key][[0, 2]]).all()
 
 
-@pytest.mark.parametrize("key", [key for key in KEYS[:-1] if key not in ("pi", "dec")])      # (those of Table B.1 have a dip, tested further down)
+@pytest.mark.parametrize("key", [key for key in KEYS[:-1] if key not in ("pi", "ra", "dec")])      # (those of Table B.1 have a dip, tested further down)
 def test_the_standard_deviations_grow_with_the_magnitude(key):
     value = errors_of(np.linspace(3.5, 20.5, 60))[key]
     assert (np.diff(value) > 0.0).all()
@@ -106,13 +107,14 @@ def test_the_standard_deviations_grow_with_the_magnitude(key):
 
 @pytest.mark.parametrize("key", list(B1))
 def test_the_standard_deviation_has_the_dip_of_table_b1_and_grows_with_the_magnitude_after_it(key):
-    # the table has its largest value at G = 12 and brighter, then a minimum at G = 14, then it grows: the median uncertainty of the
-    # brightest sources is larger (saturation, calibration of the bright sources), which a curve in the magnitude alone does not have
+    # the table has its largest value at G = 12 and brighter, then a minimum at G = 14 (that of ra is as low at 13), then it grows: the median
+    # uncertainty of the brightest sources is larger (saturation, calibration of the bright sources), which a curve in the magnitude alone
+    # does not have
     magnitudes = np.linspace(12.0, 20.9, 90)
     value = errors_of(magnitudes)[key]
     after = magnitudes >= 14.0
     assert (np.diff(value[after]) > 0.0).all()
-    assert (np.diff(value[~after]) < 0.0).all()
+    assert (np.diff(value[~after]) <= 0.0).all() and value[0] > value[after][0]
 
 
 # -- what is the same for what the release treats as the same ---------------------------------------------
@@ -152,6 +154,8 @@ def test_brighter_than_the_first_magnitude_of_the_table_the_property_has_the_unc
 def test_the_property_does_not_depend_on_the_color_the_temperature_or_the_declination(key):
     reference = errors_of(np.array([13.0, 17.0, 19.5]))[key]
     for keywords in ({"g_minus_rp": 1.5}, {"teff": 6500.0}, {"dec": 70.0}):
+        if key == "ra" and "dec" in keywords:                                 # (ra has the cosine of the declination: tested apart)
+            continue
         np.testing.assert_array_equal(errors_of(np.array([13.0, 17.0, 19.5]), **keywords)[key], reference)
 
 
@@ -214,7 +218,7 @@ def test_the_model_gives_these_standard_deviations_at_the_magnitudes_12_15_18_an
     errors = errors_of(np.array([12.0, 15.0, 18.0, 20.0]))
     assert errors["gaia__dr2_g"] == pytest.approx([0.0003158, 0.0007777, 0.003339, 0.01], rel=2e-3)
     assert errors["gaia__dr2_gbp"] == pytest.approx([0.001974, 0.005375, 0.04218, 0.2], rel=2e-3)
-    assert errors["ra"] / MAS_TO_DEG == pytest.approx([0.04272, 0.04555, 0.1185, 0.7048], rel=2e-3)      # (the right ascension, on the equator)
+    assert errors["ra"] / MAS_TO_DEG == pytest.approx([0.033, 0.031, 0.137, 0.548], rel=1e-12)         # (the right ascension on the equator: Table B.1)
     assert errors["pi"] == pytest.approx([0.041, 0.038, 0.165, 0.651], rel=1e-12)                      # (the parallax: Table B.1 at 12, 15, 18, 20)
     assert errors["dec"] / MAS_TO_DEG == pytest.approx([0.030, 0.027, 0.123, 0.490], rel=1e-12)        # (the declination: Table B.1 at 12, 15, 18, 20)
     assert errors["mura"] == pytest.approx([0.08674, 0.09582, 0.2537, 1.21], rel=2e-3)

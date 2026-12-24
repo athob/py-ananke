@@ -19,7 +19,7 @@ Makes the figure of the error model of the documentation, docs/source/_static/er
     python docs/make_error_model_figures.py
 
 It needs the package installed, as the figure is drawn from its code: the standard deviation that the default model of Gaia DR2
-gives for the position of a star (src/ananke/_default_error_model.py), which is the example of an error model, and the names of
+gives for the right ascension of a star (src/ananke/_default_error_model.py), which is the example of an error model, and the names of
 the columns that the error step makes (src/ananke/ErrorModelDriver.py). The toy stars, their draws and the choice of five of them
 are made by the generator of pseudo-random numbers of the figure of the stars (docs/make_stars_figures.py, whose styles it shares),
 with a fixed seed, so that the figure is the same on any machine. A test (src/tests/test_error_model_figures.py) draws it again and
@@ -191,7 +191,7 @@ def sigma_step(code, data, index):
         return x_left + (x_right - x_left) * (g - G_AXIS[0]) / (G_AXIS[1] - G_AXIS[0])
     def y_of(sigma):
         return base - (base - plot_top) * sigma / SIGMA_AXIS
-    body = step_frame(index, "the error model: $\\sigma$ of ra and dec, in mas")
+    body = step_frame(index, "the error model: $\\sigma$ of ra, in mas")
     grid = np.linspace(*G_AXIS, 241)
     sigma = sigma_of(code, grid)
     valid = np.isfinite(sigma)
@@ -310,7 +310,7 @@ def sketch(code=None):
     return (head(total, "The error step: stars, the steps that give their errors, and the columns",
                  "Three columns. On the left, a catalog of twenty stars as a scatter of their positions in right ascension and "
                  "declination, five of them followed as a, b, c, d and e. In the middle, three steps, one above the other. The "
-                 "error model gives a standard deviation to each star, here the standard deviation of the position that the "
+                 "error model gives a standard deviation to each star, here the standard deviation of the right ascension that the "
                  "model of Gaia DR2 gives as a function of the magnitude G, with nan beyond the range where the model holds. The "
                  "error of each star is drawn from a bell whose width is its standard deviation. The position of each star with "
                  "its error is the position without it plus the error, shown by an arrow from the first to the second, with the "

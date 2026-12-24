@@ -497,19 +497,18 @@ def test_the_readme_gives_the_coefficients_and_the_form_of_the_standard_deviatio
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
         if line.startswith("| `") and len(cells) == 5:
             rows[cells[0]] = (cells[1], *map(float, cells[2:]))
-    expected = {"`gaia__dr2_g`": "gmag", "`gaia__dr2_gbp` and `gaia__dr2_grp`": "bprpmag", "`ra`": "pospar",
+    expected = {"`gaia__dr2_g`": "gmag", "`gaia__dr2_gbp` and `gaia__dr2_grp`": "bprpmag", 
                 "`mura` and `mudec`": "pm", "`vr` (with $x = G_\\text{RVS}$)": "rv"}
     assert set(rows) == set(expected)
     for name, key in expected.items():
         assert rows[name][1:] == pytest.approx(coefficients[key], rel=1e-12), name
-    assert [rows[name][0] for name in expected] == ["mag", "mag", "mas", "mas/yr", "km/s"]
+    assert [rows[name][0] for name in expected] == ["mag", "mag", "mas/yr", "km/s"]
     # and a value of each is what the model gives, at a magnitude where it holds (the radial velocity with a magnitude G_RVS of its own)
     g = np.array([14.5])
     errors = default_model_errors(g)
     c = coefficients
     assert errors["gaia__dr2_g"] == pytest.approx(c["gmag"][0] + c["gmag"][1] * np.exp(g / c["gmag"][2]))
     assert errors["gaia__dr2_gbp"] == pytest.approx(c["bprpmag"][0] + c["bprpmag"][1] * np.exp(g / c["bprpmag"][2]))
-    assert errors["ra"] / MAS_TO_DEG == pytest.approx(c["pospar"][0] + c["pospar"][1] * np.exp(g / c["pospar"][2]))
     assert errors["mura"] == pytest.approx(c["pm"][0] + c["pm"][1] * np.exp(g / c["pm"][2]))
 
 
@@ -522,17 +521,18 @@ def test_what_the_readme_says_of_the_shared_standard_deviations_and_the_floor_is
     assert at_sixty["dec"].tolist() == errors["dec"].tolist()                            # (and `dec` is not)
     assert "The standard deviations of `ra` and `dec`, in milliarcseconds in the tables, are converted to degrees, and that of `ra` is divided by the cosine of the declination of the star" in section
     assert "the `ra_error` of the catalogue of Gaia is that of $\\alpha \\cos\\delta$" in section
-    assert "every standard deviation but those of the parallax and of `dec` is the same function" in section       # (the others have the curve of the table)
+    assert "every standard deviation but those of the parallax, `ra` and `dec` is the same function" in section       # (the others have the curve of the table)
     # the parallax and the declination are not of this form: they are the median uncertainties of Table B.1 of Lindegren et al., which the README gives
     raw = errors_of_the_readme()
     paragraph = raw[raw.index("**The astrometry.**"):].split("\n\n", 1)[0]
     assert "Table B.1" in paragraph and "interpolated linearly in its logarithm" in paragraph
+    assert "(`parallax_error`, `ra_error` and `dec_error`); that of `ra` is on the sky" in paragraph
     table = {}
     for line in raw[raw.index("**The astrometry.**"):].splitlines():
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
         if line.startswith("| `") and len(cells) == 11:
             table[cells[0]] = [float(cell) for cell in cells[1:]]
-    assert table == {"`pi`": DEFAULT_MODEL._B1_PARALLAX.tolist(), "`dec`": DEFAULT_MODEL._B1_DELTA.tolist()}
+    assert table == {"`pi`": DEFAULT_MODEL._B1_PARALLAX.tolist(), "`ra`": DEFAULT_MODEL._B1_ALPHA.tolist(), "`dec`": DEFAULT_MODEL._B1_DELTA.tolist()}
     assert "| Property | $G \\le 12$ | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 |" in raw
     assert "`gaia__dr2_gbp` and `gaia__dr2_grp` share one standard deviation" in section
     # the floor: even for the brightest stars of the range the radial velocity has at least 0.11 km/s
