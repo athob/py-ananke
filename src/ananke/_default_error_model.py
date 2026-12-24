@@ -25,18 +25,20 @@ from numpy.typing import NDArray
 from astropy import units
 from galaxia_ananke import photometry as ph
 
-# The median standard uncertainties of the astrometry of the sources of Gaia DR2 with a five-parameter solution, in mas, at the magnitudes
-# G = 12 (and brighter), 13, ..., 21: the formal uncertainties of the catalogue (`parallax_error`, `ra_error`, `dec_error`), from Table B.1
-# of Lindegren et al. 2018 (A&A 616, A2). That of the right ascension is on the sky, that of alpha cos(delta).
+# The median standard uncertainties of the astrometry of the sources of Gaia DR2 with a five-parameter solution, in mas (mas/yr for the proper
+# motions), at the magnitudes G = 12 (and brighter), 13, ..., 21: the formal uncertainties of the catalogue (`parallax_error`, `ra_error`,
+# `dec_error`, `pmra_error`), from Table B.1 of Lindegren et al. 2018 (A&A 616, A2). Those of the right ascension and of its proper motion are
+# on the sky, those of alpha cos(delta) and of mu_alpha cos(delta).
 _B1_MAGNITUDES = np.arange(12.0, 22.0)
 _B1_PARALLAX = np.array([0.041, 0.029, 0.028, 0.038, 0.057, 0.094, 0.165, 0.317, 0.651, 2.104])
 _B1_ALPHA = np.array([0.033, 0.023, 0.023, 0.031, 0.047, 0.077, 0.137, 0.268, 0.548, 1.457])
 _B1_DELTA = np.array([0.030, 0.022, 0.020, 0.027, 0.041, 0.069, 0.123, 0.242, 0.490, 1.559])
+_B1_MU_ALPHA = np.array([0.068, 0.047, 0.047, 0.063, 0.096, 0.158, 0.280, 0.550, 1.164, 3.114])
 
 
 def _median_uncertainty(gmag: NDArray, medians: NDArray) -> NDArray:
     """
-    Give the median uncertainty of a table of medians (:data:`_B1_PARALLAX`, :data:`_B1_ALPHA`, :data:`_B1_DELTA`) at some magnitudes.
+    Give the median uncertainty of a table of medians (:data:`_B1_PARALLAX`, :data:`_B1_ALPHA`, :data:`_B1_DELTA`, :data:`_B1_MU_ALPHA`) at some magnitudes.
 
     The logarithm of the uncertainty is interpolated linearly in the magnitude between the magnitudes of the table, which is the way it
     varies (it is, to a good approximation, an exponential of G above G = 15), and the uncertainty is that of the table's first magnitude
@@ -84,8 +86,9 @@ def _temp(df: Any) -> Dict[str, NDArray]:
     Approximate error model is based on the Gaia DR2 release paper
     (https://ui.adsabs.harvard.edu/abs/2018A%26A...616A...1G/abstract) and its
     Table 3 which returns uncertainty estimates in magnitudes, mas, mas/yr,
-    km/s. The standard deviations of the parallax and of the position are the
-    exceptions: they are the median uncertainties of the catalogue, from
+    km/s. The standard deviations of the parallax, of the position and of the
+    proper motion in right ascension are the exceptions: they are the median
+    uncertainties of the catalogue, from
     Table B.1 of Lindegren et al. 2018 (A&A 616, A2), interpolated between the
     magnitudes of the table (see ``_median_uncertainty``).
 
@@ -132,7 +135,8 @@ def _temp(df: Any) -> Dict[str, NDArray]:
     errors[PI][maglims] = _median_uncertainty(gmag[maglims], _B1_PARALLAX)  # parallax (in mas)
     errors[DEC][maglims] = _median_uncertainty(gmag[maglims], _B1_DELTA)  # declination (in mas)
     errors[RA][maglims] = _median_uncertainty(gmag[maglims], _B1_ALPHA)  # right ascension, on the sky (in mas)
-    errors[PMRA][maglims] = errors[PMDEC][maglims] = _model(gmag[maglims], 'pm')  # proper motions (in mas/yr)
+    errors[PMRA][maglims] = _median_uncertainty(gmag[maglims], _B1_MU_ALPHA)  # proper motion in right ascension, with its cosine (in mas/yr)
+    errors[PMDEC][maglims] = _model(gmag[maglims], 'pm')  # proper motion in declination (in mas/yr)
     errors[RA][maglims] *= MAS_TO_DEG / np.cos(np.radians(dec[maglims]))   # (the uncertainty is on the sky: the angle ra is cos(dec) times longer)
     errors[DEC][maglims] *= MAS_TO_DEG
     ################################
