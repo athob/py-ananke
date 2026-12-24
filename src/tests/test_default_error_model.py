@@ -20,8 +20,9 @@ radial velocity of each star as a function of its magnitude (and, for the radial
 
 They need nothing but NumPy and pandas. The numbers are checked against the typical uncertainties that the papers of the
 release give (parallaxes of 0.04, 0.1, 0.7 and 2 mas, and proper motions of 0.06, 0.2, 1.2 and 3.5 mas/yr at the magnitudes 15,
-17, 20 and 21, which the model follows to a factor of 2, and to a few percent at 20), and against what a model of this kind has
-to be: finite where it is defined, growing with the magnitude, the same for what the release treats as the same.
+17, 20 and 21, which the model follows to a factor of 2, and to ten percent at 20), against the median uncertainty of the parallax of
+Table B.1 of Lindegren et al. 2018 (which the parallax follows), and against what a model of this kind has to be: finite where it is
+defined, growing with the magnitude, the same for what the release treats as the same.
 """
 import numpy as np
 import pandas as pd
@@ -86,10 +87,21 @@ def test_a_star_that_has_no_magnitude_has_no_standard_deviation():
         assert np.isnan(errors[key][1]) and np.isfinite(errors[key][[0, 2]]).all()
 
 
-@pytest.mark.parametrize("key", KEYS[:-1])
+@pytest.mark.parametrize("key", [key for key in KEYS[:-1] if key != "pi"])
 def test_the_standard_deviations_grow_with_the_magnitude(key):
     value = errors_of(np.linspace(3.5, 20.5, 60))[key]
     assert (np.diff(value) > 0.0).all()
+
+
+def test_the_standard_deviation_of_the_parallax_has_the_dip_of_table_b1_and_grows_with_the_magnitude_after_it():
+    # the table has 0.041 mas at G = 12 and brighter, 0.029 at 13 and 0.028 at 14, then it grows: the median uncertainty of the
+    # brightest sources is larger (saturation, calibration of the bright sources), which a curve in the magnitude alone does not have
+    magnitudes = np.linspace(12.0, 20.9, 90)
+    value = errors_of(magnitudes)["pi"]
+    after = magnitudes >= 14.0
+    assert (np.diff(value[after]) > 0.0).all()
+    assert (np.diff(value[~after]) < 0.0).all()
+    assert errors_of(np.array([3.5, 11.0, 12.0]))["pi"].tolist() == pytest.approx([PARALLAX_B1[0]] * 3, rel=1e-12)
 
 
 # -- what is the same for what the release treats as the same ---------------------------------------------
@@ -105,10 +117,37 @@ def test_the_two_components_of_the_proper_motion_have_the_same_standard_deviatio
     assert errors["mura"].tolist() == errors["mudec"].tolist()
 
 
-def test_the_position_has_the_standard_deviation_of_the_parallax_in_degrees_instead_of_milliarcseconds_on_the_equator():
+def test_ra_and_dec_have_the_same_standard_deviation_on_the_equator():
     errors = errors_of(np.linspace(5.0, 20.0, 30))
-    assert errors["ra"] == pytest.approx(errors["pi"] * MAS_TO_DEG, rel=1e-12)
-    assert errors["dec"] == pytest.approx(errors["pi"] * MAS_TO_DEG, rel=1e-12)
+    assert errors["ra"].tolist() == errors["dec"].tolist()
+
+
+# the median uncertainty of the parallax, Table B.1 of Lindegren et al. 2018, at G = 12 (and brighter), 13, ..., 21
+PARALLAX_B1 = [0.041, 0.029, 0.028, 0.038, 0.057, 0.094, 0.165, 0.317, 0.651, 2.104]
+
+
+def test_the_parallax_has_the_median_uncertainty_of_table_b1_at_its_magnitudes_up_to_20():
+    magnitudes = np.arange(12.0, 21.0)
+    assert errors_of(magnitudes)["pi"] == pytest.approx(PARALLAX_B1[:-1], rel=1e-12)
+    assert error_model._B1_PARALLAX.tolist() == PARALLAX_B1 and error_model._B1_MAGNITUDES.tolist() == list(np.arange(12.0, 22.0))
+
+
+def test_between_the_magnitudes_of_the_table_the_parallax_is_the_geometric_mean_of_its_neighbors_at_the_half_magnitude():
+    # the logarithm is interpolated linearly: halfway, the uncertainty is the geometric mean of the two of the table
+    halves = errors_of(np.arange(12.5, 20.5))["pi"]
+    assert halves == pytest.approx(np.sqrt(np.array(PARALLAX_B1[:-2]) * np.array(PARALLAX_B1[1:-1])), rel=1e-12)
+    assert errors_of(np.array([16.25]))["pi"][0] == pytest.approx(PARALLAX_B1[4] ** 0.75 * PARALLAX_B1[5] ** 0.25, rel=1e-12)
+
+
+def test_brighter_than_the_first_magnitude_of_the_table_the_parallax_has_the_uncertainty_of_the_first_one():
+    assert errors_of(np.array([3.5, 6.0, 11.99]))["pi"] == pytest.approx([PARALLAX_B1[0]] * 3, rel=1e-3)
+    assert errors_of(np.array([3.5]))["pi"][0] == pytest.approx(PARALLAX_B1[0], rel=1e-12)
+
+
+def test_the_parallax_does_not_depend_on_the_color_the_temperature_or_the_declination():
+    reference = errors_of(np.array([13.0, 17.0, 19.5]))["pi"]
+    for keywords in ({"g_minus_rp": 1.5}, {"teff": 6500.0}, {"dec": 70.0}):
+        np.testing.assert_array_equal(errors_of(np.array([13.0, 17.0, 19.5]), **keywords)["pi"], reference)
 
 
 @pytest.mark.parametrize("declination", [0.0, 30.0, 45.0, 60.0, -60.0, 85.0])
@@ -152,9 +191,9 @@ def test_the_parallax_and_the_proper_motion_are_within_a_factor_of_2_of_the_typi
     assert 0.5 < errors["mura"][0] / proper_motion < 2.0
 
 
-def test_at_the_magnitude_20_the_parallax_and_the_proper_motion_are_those_of_the_release_to_a_few_percent():
+def test_at_the_magnitude_20_the_parallax_is_that_of_the_release_to_ten_percent_and_the_proper_motion_to_a_few():
     errors = errors_of(np.array([20.0]))
-    assert errors["pi"][0] == pytest.approx(0.7, rel=0.05)
+    assert errors["pi"][0] == pytest.approx(0.7, rel=0.1)                                 # (0.651 of Table B.1, which the release rounds to 0.7)
     assert errors["mura"][0] == pytest.approx(1.2, rel=0.05)
 
 
@@ -170,7 +209,8 @@ def test_the_model_gives_these_standard_deviations_at_the_magnitudes_12_15_18_an
     errors = errors_of(np.array([12.0, 15.0, 18.0, 20.0]))
     assert errors["gaia__dr2_g"] == pytest.approx([0.0003158, 0.0007777, 0.003339, 0.01], rel=2e-3)
     assert errors["gaia__dr2_gbp"] == pytest.approx([0.001974, 0.005375, 0.04218, 0.2], rel=2e-3)
-    assert errors["pi"] == pytest.approx([0.04272, 0.04555, 0.1185, 0.7048], rel=2e-3)
+    assert errors["dec"] / MAS_TO_DEG == pytest.approx([0.04272, 0.04555, 0.1185, 0.7048], rel=2e-3)      # (the position)
+    assert errors["pi"] == pytest.approx([0.041, 0.038, 0.165, 0.651], rel=1e-12)                      # (the parallax: Table B.1 at 12, 15, 18, 20)
     assert errors["mura"] == pytest.approx([0.08674, 0.09582, 0.2537, 1.21], rel=2e-3)
 
 

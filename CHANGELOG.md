@@ -105,6 +105,12 @@ here only as far as they reach py-ananke, under the version that pins them.
   reads the declination `dec` of the catalogue, and `ra_Sig`, and the errors drawn from it, are larger than `dec_Sig` for a star that is not on the
   equator, as they should be. Nothing else of the model changes (the parallax, `dec`, the proper motions, the magnitudes and the radial velocity
   have the standard deviations that they had), and a model of the user is not affected.
+- The default error model of Gaia DR2 gave the parallax the standard deviation of the position, but the parallax of Gaia DR2 is less precise
+  than its position: at G = 17 and 18 the median uncertainty of the parallax is 1.2 times that of `ra` (0.094 and 0.165 mas, against 0.077
+  and 0.137; Table B.1 of Lindegren et al. 2018). `pi` now has the median uncertainty of the parallax of that table, interpolated linearly in
+  its logarithm between G = 12 and 21 (and constant below 12), where it was too small by up to 28% (at G = 18) and too large by up to 56% (at
+  G = 14), and is the formal uncertainty that the catalog gives. `ra` and `dec` keep their curve, and so do the proper motions, the magnitudes
+  and the radial velocity: each has its own step.
 
 ## [1.0.1] - 2026-12-17
 
