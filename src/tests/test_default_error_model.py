@@ -36,11 +36,13 @@ KEYS = MAGNITUDES + ASTROMETRICS + ["vr"]
 MAS_TO_DEG = 1.0 / 3.6e6
 
 
-def stars(g, g_minus_rp=0.8, teff=5000.0):
-    """A frame of stars of these magnitudes G (the color G - G_RP and the temperature may be a number or one for each star)."""
+def stars(g, g_minus_rp=0.8, teff=5000.0, dec=0.0):
+    """A frame of stars of these magnitudes G (the color G - G_RP, the temperature and the declination, in degrees, may be a number or
+    one for each star; they are on the celestial equator unless said)."""
     g = np.atleast_1d(np.asarray(g, dtype=float))
     return pd.DataFrame({"gaia__dr2_g": g, "gaia__dr2_grp": g - g_minus_rp, "gaia__dr2_gbp": g + 0.2,
-                         "teff": np.broadcast_to(np.asarray(teff, dtype=float), g.shape).copy()})
+                         "teff": np.broadcast_to(np.asarray(teff, dtype=float), g.shape).copy(),
+                         "dec": np.broadcast_to(np.asarray(dec, dtype=float), g.shape).copy()})
 
 
 def errors_of(g, **keywords):
@@ -103,10 +105,37 @@ def test_the_two_components_of_the_proper_motion_have_the_same_standard_deviatio
     assert errors["mura"].tolist() == errors["mudec"].tolist()
 
 
-def test_the_position_has_the_standard_deviation_of_the_parallax_in_degrees_instead_of_milliarcseconds():
+def test_the_position_has_the_standard_deviation_of_the_parallax_in_degrees_instead_of_milliarcseconds_on_the_equator():
     errors = errors_of(np.linspace(5.0, 20.0, 30))
     assert errors["ra"] == pytest.approx(errors["pi"] * MAS_TO_DEG, rel=1e-12)
     assert errors["dec"] == pytest.approx(errors["pi"] * MAS_TO_DEG, rel=1e-12)
+
+
+@pytest.mark.parametrize("declination", [0.0, 30.0, 45.0, 60.0, -60.0, 85.0])
+def test_the_standard_deviation_of_ra_is_that_of_the_position_on_the_sky_divided_by_the_cosine_of_the_declination(declination):
+    # the uncertainty of Gaia is that of alpha cos(delta) (its ra_error): ra is the angle, which is 1 / cos(delta) times as spread
+    g = np.linspace(5.0, 20.0, 30)
+    errors, on_the_equator = errors_of(g, dec=declination), errors_of(g)
+    assert errors["ra"] == pytest.approx(on_the_equator["ra"] / np.cos(np.radians(declination)), rel=1e-12)
+    for key in set(KEYS) - {"ra"}:                                      # (nothing else depends on the declination)
+        np.testing.assert_array_equal(errors[key], on_the_equator[key])
+
+
+def test_each_star_has_the_standard_deviation_of_ra_of_its_own_declination():
+    declinations = np.array([0.0, 30.0, 60.0, -45.0, 80.0])
+    errors = errors_of(np.full(5, 15.0), dec=declinations)
+    assert errors["ra"] / errors["dec"] == pytest.approx(1.0 / np.cos(np.radians(declinations)), rel=1e-12)
+
+
+def test_a_star_without_a_declination_has_no_standard_deviation_of_ra_and_the_others_keep_theirs():
+    errors = errors_of(np.array([12.0, 12.0]), dec=np.array([np.nan, 10.0]))
+    assert np.isnan(errors["ra"][0]) and np.isfinite(errors["ra"][1])
+    assert np.isfinite(errors["dec"]).all() and np.isfinite(errors["pi"]).all()
+
+
+def test_outside_of_the_magnitudes_of_the_model_ra_has_no_standard_deviation_whatever_the_declination():
+    errors = errors_of(np.array([2.0, 22.0]), dec=60.0)
+    assert np.isnan(errors["ra"]).all() and np.isnan(errors["dec"]).all()
 
 
 # -- the numbers of the release -----------------------------------------------------------------------------
@@ -153,7 +182,7 @@ def test_the_model_gives_these_standard_deviations_at_the_magnitudes_12_15_18_an
 def test_the_model_gives_these_radial_velocity_standard_deviations_at_the_red_magnitudes_10_12_and_13(color, teff, expected):
     g_rp = np.array([10.0, 12.0, 13.0])
     frame = pd.DataFrame({"gaia__dr2_g": g_rp + color, "gaia__dr2_grp": g_rp, "gaia__dr2_gbp": g_rp + color + 0.2,
-                          "teff": np.full(3, teff)})
+                          "teff": np.full(3, teff), "dec": np.zeros(3)})
     assert np.asarray(error_model._temp(frame)["vr"]) == pytest.approx(expected, rel=2e-3)
 
 
@@ -173,14 +202,15 @@ def test_the_radial_velocity_has_a_standard_deviation_for_the_stars_that_the_spe
     # to 14
     g_rp = np.array([8.0, 11.0, 13.0, 14.0, 14.5, 16.0, 19.0])
     errors = {k: np.asarray(v) for k, v in error_model._temp(pd.DataFrame(
-        {"gaia__dr2_g": g_rp + 0.8, "gaia__dr2_grp": g_rp, "gaia__dr2_gbp": g_rp + 1.0, "teff": np.full(7, 5000.0)})).items()}
+        {"gaia__dr2_g": g_rp + 0.8, "gaia__dr2_grp": g_rp, "gaia__dr2_gbp": g_rp + 1.0, "teff": np.full(7, 5000.0),
+         "dec": np.zeros(7)})).items()}
     assert np.isfinite(errors["vr"][:4]).all() and np.isnan(errors["vr"][4:]).all()
 
 
 def test_the_radial_velocity_never_goes_below_the_floor_of_the_systematics_and_grows_with_the_magnitude():
     g_rp = np.linspace(4.0, 13.5, 40)
     frame = pd.DataFrame({"gaia__dr2_g": g_rp + 0.8, "gaia__dr2_grp": g_rp, "gaia__dr2_gbp": g_rp + 1.0,
-                          "teff": np.full(40, 5000.0)})
+                          "teff": np.full(40, 5000.0), "dec": np.zeros(40)})
     value = np.asarray(error_model._temp(frame)["vr"])
     assert np.isfinite(value).all() and (value >= 0.11).all() and (np.diff(value) > 0.0).all()
 
@@ -191,14 +221,14 @@ def test_the_radial_velocity_is_hardly_different_on_either_side_of_the_color_whe
     value = []
     for color in (1.4 - 1e-6, 1.4 + 1e-6):
         frame = pd.DataFrame({"gaia__dr2_g": [11.0 + color], "gaia__dr2_grp": [11.0], "gaia__dr2_gbp": [12.0],
-                              "teff": [4500.0]})
+                              "teff": [4500.0], "dec": [0.0]})
         value.append(float(np.asarray(error_model._temp(frame)["vr"])[0]))
     assert value[0] == pytest.approx(value[1], rel=0.02)
 
 
 def test_at_the_same_red_magnitude_a_redder_star_is_brighter_to_the_spectrograph_and_has_the_smaller_radial_velocity_error():
     # the magnitude of the spectrograph is G_RP less 0.17 at the color 0.5, and G_RP less 0.63 at 1.4: the bluer is the fainter
-    frames = [pd.DataFrame({"gaia__dr2_g": [12.0 + color], "gaia__dr2_grp": [12.0], "gaia__dr2_gbp": [13.0], "teff": [5000.0]})
+    frames = [pd.DataFrame({"gaia__dr2_g": [12.0 + color], "gaia__dr2_grp": [12.0], "gaia__dr2_gbp": [13.0], "teff": [5000.0], "dec": [0.0]})
               for color in (0.5, 1.4)]
     bluer, redder = (float(np.asarray(error_model._temp(frame)["vr"])[0]) for frame in frames)
     assert bluer > redder > 0.0

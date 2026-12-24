@@ -175,7 +175,7 @@ def test_the_first_step_is_the_standard_deviation_that_the_default_model_gives_a
         assert sigma_star == pytest.approx(float(GENERATOR.sigma_of(CODE, [star[2]])[0]))
     # the standard deviation of ra and dec is the one of the model, in milliarcseconds
     both = GENERATOR.sigma_of(CODE, [19.0], "ra"), GENERATOR.sigma_of(CODE, [19.0], "dec")
-    parallax = CODE.model(pd.DataFrame({"gaia__dr2_g": [19.0], "gaia__dr2_grp": [18.1], "teff": [5000.0]}))["pi"]       # (in milliarcseconds)
+    parallax = CODE.model(pd.DataFrame({"gaia__dr2_g": [19.0], "gaia__dr2_grp": [18.1], "teff": [5000.0], "dec": [0.0]}))["pi"]       # (in milliarcseconds)
     assert both[0] == pytest.approx(both[1]) and both[0] == pytest.approx(parallax)
 
 

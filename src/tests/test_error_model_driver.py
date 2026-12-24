@@ -476,9 +476,9 @@ DEFAULT_MODEL = importlib.import_module("..ananke._default_error_model", __packa
 MAS_TO_DEG = 1.0 / 3.6e6
 
 
-def default_model_errors(g, g_minus_rp=0.8, teff=5000.0):
+def default_model_errors(g, g_minus_rp=0.8, teff=5000.0, dec=0.0):
     g = np.atleast_1d(np.asarray(g, dtype=float))
-    frame = pd.DataFrame({"gaia__dr2_g": g, "gaia__dr2_grp": g - g_minus_rp, "teff": np.full(g.shape, teff)})
+    frame = pd.DataFrame({"gaia__dr2_g": g, "gaia__dr2_grp": g - g_minus_rp, "teff": np.full(g.shape, teff), "dec": np.full(g.shape, dec)})
     return {key: np.asarray(value) for key, value in DEFAULT_MODEL.ph.available_photo_systems["padova/GAIA__DR2"].default_error_model(frame).items()}
 
 
@@ -517,9 +517,12 @@ def test_what_the_readme_says_of_the_shared_standard_deviations_and_the_floor_is
     section = " ".join(errors_of_the_readme().split())
     errors = default_model_errors(np.array([12.0, 16.0, 19.0]))
     assert errors["gaia__dr2_gbp"].tolist() == errors["gaia__dr2_grp"].tolist()          # (the magnitudes share one standard deviation)
-    assert errors["ra"].tolist() == errors["dec"].tolist()
-    assert errors["ra"] == pytest.approx(errors["pi"] * MAS_TO_DEG)                      # (those of the parallax, in degrees, with no cosine)
-    assert "`ra` and `dec` have that of the parallax, converted from milliarcseconds to degrees, with no factor of the cosine of the declination" in section
+    assert errors["ra"].tolist() == errors["dec"].tolist()                               # (on the equator, where the cosine is one)
+    assert errors["dec"] == pytest.approx(errors["pi"] * MAS_TO_DEG)                     # (that of the parallax, in degrees)
+    at_sixty = default_model_errors(np.array([12.0, 16.0, 19.0]), dec=60.0)
+    assert at_sixty["ra"] == pytest.approx(at_sixty["dec"] / np.cos(np.radians(60.0)))   # (and `ra` is divided by the cosine of the declination)
+    assert "`dec` has that of the parallax, converted from milliarcseconds to degrees; `ra` has the same divided by the cosine of the declination of the star" in section
+    assert "the `ra_error` of the catalogue of Gaia is that of $\\alpha \\cos\\delta$" in section
     assert "`gaia__dr2_gbp` and `gaia__dr2_grp` share one standard deviation" in section
     # the floor: even for the brightest stars of the range the radial velocity has at least 0.11 km/s
     bright = default_model_errors(np.array([8.0]), teff=5000.0)["vr"]
@@ -530,7 +533,7 @@ def test_what_the_readme_says_of_the_shared_standard_deviations_and_the_floor_is
     assert bright[0] == pytest.approx(np.hypot(c[0] + c[1] * np.exp(grvs / c[2]), 0.11), rel=1e-9)
     assert "0.11 km/s is added in quadrature" in section
     # the model reads G, G_RP and the temperature, and gives nan outside of its range
-    assert "reads the magnitudes `gaia__dr2_g` and `gaia__dr2_grp` and the effective temperature `teff`" in section
+    assert "reads the magnitudes `gaia__dr2_g` and `gaia__dr2_grp`, the effective temperature `teff` and the declination `dec`" in section
     outside = default_model_errors(np.array([2.9, 21.1]))
     assert np.isnan(outside["gaia__dr2_g"]).all() and np.isnan(outside["pi"]).all()
     assert np.isnan(default_model_errors(np.array([12.0]), teff=3000.0)["vr"]).all()

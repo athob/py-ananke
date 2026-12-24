@@ -32,13 +32,15 @@ def _temp(df: Any) -> Dict[str, NDArray]:
     Parameters
     ----------
     df : pandas.DataFrame or vaex.DataFrame
-        The stars, with their magnitudes ``gaia__dr2_g`` and ``gaia__dr2_grp`` and their effective temperature ``teff``, in Kelvin.
+        The stars, with their magnitudes ``gaia__dr2_g`` and ``gaia__dr2_grp``, their effective temperature ``teff``, in Kelvin, and their
+        declination ``dec``, in degrees.
 
     Returns
     -------
     errors : dict
         The standard deviations of the magnitudes ``gaia__dr2_g``, ``gaia__dr2_gbp`` and ``gaia__dr2_grp`` (in magnitudes), of
-        the parallax ``pi`` (in mas), of the position ``ra`` and ``dec`` (in degrees), of the proper motions ``mura`` and
+        the parallax ``pi`` (in mas), of the position ``ra`` and ``dec`` (in degrees: that of ``ra`` is the uncertainty on the sky divided
+        by the cosine of the declination of the star, see the notes), of the proper motions ``mura`` and
         ``mudec`` (in mas/yr) and of the radial velocity ``vr`` (in km/s), with one for each star, by the name of the
         property. The model covers the stars with 3 < G < 21 for the magnitudes and the astrometry, and those whose magnitude
         G_RVS (which the model derives from G and G_RP) is below 14 and whose effective temperature is from 3550 to 6900 K
@@ -51,6 +53,11 @@ def _temp(df: Any) -> Dict[str, NDArray]:
     (https://ui.adsabs.harvard.edu/abs/2018A%26A...616A...1G/abstract) and its
     Table 3 which returns uncertainty estimates in magnitudes, mas, mas/yr,
     km/s.
+
+    The uncertainty of the position that the model gives is on the sky, as that of the catalogue of Gaia: its ``ra_error`` is the
+    standard uncertainty of alpha cos(delta) (Appendix A of Lindegren et al. 2018). ``ra`` is the angle alpha itself, along a
+    parallel, whose length is cos(delta) times as small, so that the standard deviation of ``ra`` is the one of the model divided by
+    the cosine of the declination of the star: it is that of ``dec`` for a star on the equator, and it grows toward the poles.
     """
     GMAG  = 'gaia__dr2_g'
     RPMAG = 'gaia__dr2_grp'
@@ -80,6 +87,7 @@ def _temp(df: Any) -> Dict[str, NDArray]:
         c=coeffs[errtype]
         return c[0] + c[1]*np.exp(prop/c[2])
     gmag  = df[GMAG].to_numpy()
+    dec   = df[DEC].to_numpy()
     rpmag = df[RPMAG].to_numpy()
     teff  = df[TEFF].to_numpy()
     errors = {k: np.zeros_like(gmag)*np.nan for k in [GMAG, RPMAG, BPMAG, PI, RA, DEC, PMRA, PMDEC, VR]}
@@ -89,7 +97,7 @@ def _temp(df: Any) -> Dict[str, NDArray]:
     errors[RPMAG][maglims] = errors[BPMAG][maglims] = _model(gmag[maglims], 'bprpmag')
     errors[PI][maglims] = errors[RA][maglims] = errors[DEC][maglims] = _model(gmag[maglims], 'pospar')  # astrometrics (in mas)
     errors[PMRA][maglims] = errors[PMDEC][maglims] = _model(gmag[maglims], 'pm')  # proper motions (in mas/yr)
-    errors[RA][maglims] *= MAS_TO_DEG
+    errors[RA][maglims] *= MAS_TO_DEG / np.cos(np.radians(dec[maglims]))   # (the uncertainty is on the sky: the angle ra is cos(dec) times longer)
     errors[DEC][maglims] *= MAS_TO_DEG
     ################################
     grvs = grvs_from_g_rp(gmag, rpmag)

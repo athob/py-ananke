@@ -98,6 +98,13 @@ here only as far as they reach py-ananke, under the version that pins them.
   both cases in which the range it gives is not right, where it said one: a track that is bright enough up to its
   last point (the upper bound is a magnitude and not a mass), and a track whose first point is already bright enough
   (the lower bound is interpolated between the last and the first row of the track). The code is as it was.
+- The default error model of Gaia DR2 gave `ra` the standard deviation of `dec`, converted to degrees, with no factor of the cosine of the
+  declination. The uncertainties of Gaia DR2 are on the sky (the `ra_error` of the catalogue is that of alpha cos(delta), Appendix A of Lindegren
+  et al. 2018) and `ra` is the angle itself, along a parallel, so its standard deviation is that divided by the cosine of the declination of
+  the star: the scatter of `ra` was too small by that factor, which is 13% at a declination of 30 degrees, 29% at 45 and 50% at 60. The model now
+  reads the declination `dec` of the catalogue, and `ra_Sig`, and the errors drawn from it, are larger than `dec_Sig` for a star that is not on the
+  equator, as they should be. Nothing else of the model changes (the parallax, `dec`, the proper motions, the magnitudes and the radial velocity
+  have the standard deviations that they had), and a model of the user is not affected.
 
 ## [1.0.1] - 2026-12-17
 

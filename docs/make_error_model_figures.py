@@ -91,10 +91,12 @@ def load_code(error_model=None, driver=None):
 
 def sigma_of(code, magnitudes, prop="ra"):
     """The standard deviation of a property, in milliarcseconds, that the model gives to stars of these magnitudes G (nan outside
-    the range where the model holds). The model reads the magnitudes G and G_RP and the effective temperature: the two others are
-    given values that do not matter to the position."""
+    the range where the model holds). The model reads the magnitudes G and G_RP, the effective temperature and the declination: the
+    temperature and the color are given values that do not matter to the position, and the stars are on the celestial equator, where
+    the cosine of the declination is one and the standard deviation of ra is that of dec."""
     magnitudes = np.asarray(magnitudes, dtype=float)
-    frame = pd.DataFrame({"gaia__dr2_g": magnitudes, "gaia__dr2_grp": magnitudes - 0.9, "teff": np.full(magnitudes.shape, 5000.0)})
+    frame = pd.DataFrame({"gaia__dr2_g": magnitudes, "gaia__dr2_grp": magnitudes - 0.9, "teff": np.full(magnitudes.shape, 5000.0),
+                          "dec": np.zeros(magnitudes.shape)})
     return np.asarray(code.model(frame)[prop], dtype=float) * MAS_PER_DEG
 
 
