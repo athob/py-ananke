@@ -495,7 +495,7 @@ def test_the_readme_gives_the_coefficients_and_the_form_of_the_standard_deviatio
     rows = {}
     for line in section.splitlines():
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-        if line.startswith("| `") and len(cells) == 5:
+        if line.strip().startswith("| `") and len(cells) == 5:
             rows[cells[0]] = (cells[1], *map(float, cells[2:]))
     expected = {"`gaia__dr2_g`": "gmag", "`gaia__dr2_gbp` and `gaia__dr2_grp`": "bprpmag", 
                 "`vr` (with $x = G_\\text{RVS}$)": "rv"}
@@ -511,33 +511,22 @@ def test_the_readme_gives_the_coefficients_and_the_form_of_the_standard_deviatio
     assert errors["gaia__dr2_gbp"] == pytest.approx(c["bprpmag"][0] + c["bprpmag"][1] * np.exp(g / c["bprpmag"][2]))
 
 
-def test_what_the_readme_says_of_the_shared_standard_deviations_and_the_floor_is_what_the_default_model_does():
+def test_what_the_readme_says_of_the_model_of_gaia_dr2_is_what_the_default_model_does():
     section = " ".join(errors_of_the_readme().split())
     errors = default_model_errors(np.array([12.0, 16.0, 19.0]))
     assert errors["gaia__dr2_gbp"].tolist() == errors["gaia__dr2_grp"].tolist()          # (the magnitudes share one standard deviation)
+    assert "| `gaia__dr2_gbp` and `gaia__dr2_grp` | mag |" in section                     # (and the README gives them one row)
     at_sixty = default_model_errors(np.array([12.0, 16.0, 19.0]), dec=60.0)
     assert at_sixty["ra"] == pytest.approx(errors["ra"] / np.cos(np.radians(60.0)))      # (`ra` is divided by the cosine of the declination)
     assert at_sixty["dec"].tolist() == errors["dec"].tolist()                            # (and `dec` is not)
-    assert "The standard deviations of `ra` and `dec`, in milliarcseconds in the tables, are converted to degrees, and that of `ra` is divided by the cosine of the declination of the star" in section
-    assert "the `ra_error` of the catalogue of Gaia is that of $\\alpha \\cos\\delta$" in section
-    assert "every standard deviation but those of the astrometry is the same function" in section       # (the others have the curve of the table)
-    # the parallax and the declination are not of this form: they are the median uncertainties of Table B.1 of Lindegren et al., which the README gives
-    raw = errors_of_the_readme()
-    paragraph = raw[raw.index("**The astrometry.**"):].split("\n\n", 1)[0]
-    assert "Table B.1" in paragraph and "interpolated linearly in its logarithm" in paragraph
-    assert "(`parallax_error`, `ra_error`, `dec_error`, `pmra_error` and `pmdec_error`); that of `ra` is on the sky" in paragraph
-    assert "`mura` includes the cosine of the declination, as the `pmra` of Gaia does" in paragraph
-    assert "the parallax, the right ascension, the declination and the proper motions in right ascension and in declination of the sources" in paragraph
-    table = {}
-    for line in raw[raw.index("**The astrometry.**"):].splitlines():
-        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-        if line.startswith("| `") and len(cells) == 12:
-            table[cells[0]] = (cells[1], [float(cell) for cell in cells[2:]])
-    assert table == {"`pi`": ("mas", DEFAULT_MODEL._B1_PARALLAX.tolist()), "`ra`": ("mas", DEFAULT_MODEL._B1_ALPHA.tolist()),
-                     "`dec`": ("mas", DEFAULT_MODEL._B1_DELTA.tolist()), "`mura`": ("mas/yr", DEFAULT_MODEL._B1_MU_ALPHA.tolist()),
-                     "`mudec`": ("mas/yr", DEFAULT_MODEL._B1_MU_DELTA.tolist())}
-    assert "| Property | Unit | $G \\le 12$ | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 |" in raw
-    assert "`gaia__dr2_gbp` and `gaia__dr2_grp` share one standard deviation" in section
+    assert "The standard deviations of `ra` and `dec` are converted to degrees, and that of `ra` is divided by the cosine of the declination of the star" in section
+    assert "the `ra_error` of the catalog is that of $\\alpha \\cos\\delta$ (Appendix A of the same paper) and `ra` is an angle along a parallel" in section
+    # the astrometry is the median uncertainties of Table B.1 of Lindegren et al. (the values are those of the code, and a test of the model pins them)
+    assert DEFAULT_MODEL._B1_MAGNITUDES.tolist() == [float(g) for g in range(12, 22)]
+    assert "The astrometry (`pi`, `ra`, `dec`, `mura` and `mudec`) follows the median uncertainties of the catalog of Gaia given by magnitude (from $G = 12$ to 21, in mas, and in mas/yr for the proper motions) in Table B.1 of [Lindegren et al. 2018](https://scixplorer.org/abs/2018A&A...616A...2L), interpolated linearly in their logarithm" in section
+    assert "The magnitudes and the radial velocity follow $\\sigma(x) = c_0 + c_1 e^{x / c_2}$, fitted to Table 3 of the release paper" in section
+    assert "of $x = G$ for the magnitudes and of $x = G_\\text{RVS}$ for the radial velocity" in section
+    assert "$G_\\text{RVS}$ comes from $G$ and $G_\\text{RP}$ by the relations of that paper (its equations 2 and 3)" in section
     # the floor: even for the brightest stars of the range the radial velocity has at least 0.11 km/s
     bright = default_model_errors(np.array([8.0]), teff=5000.0)["vr"]
     # (for G - G_RP = 0.8 the magnitude G_RVS is that of the relations of the release paper for the colors under 1.4)
@@ -545,9 +534,9 @@ def test_what_the_readme_says_of_the_shared_standard_deviations_and_the_floor_is
     c = coefficients_of_the_code()[0]["rv"]
     grvs = grp + 0.042319 - 0.65124 * 0.8 + 1.0215 * 0.8 ** 2 - 1.3947 * 0.8 ** 3 + 0.53768 * 0.8 ** 4
     assert bright[0] == pytest.approx(np.hypot(c[0] + c[1] * np.exp(grvs / c[2]), 0.11), rel=1e-9)
-    assert "0.11 km/s is added in quadrature" in section
-    # the model reads G, G_RP and the temperature, and gives nan outside of its range
-    assert "reads the magnitudes `gaia__dr2_g` and `gaia__dr2_grp`, the effective temperature `teff` and the declination `dec`" in section
+    assert "a floor of 0.11 km/s is added in quadrature to the radial velocity" in section
+    # the model reads G, G_RP, the temperature and the declination, and gives nan outside of its range
+    assert "It reads the magnitudes `gaia__dr2_g` and `gaia__dr2_grp`, the effective temperature `teff` and the declination `dec`" in section
     outside = default_model_errors(np.array([2.9, 21.1]))
     assert np.isnan(outside["gaia__dr2_g"]).all() and np.isnan(outside["pi"]).all()
     assert np.isnan(default_model_errors(np.array([12.0]), teff=3000.0)["vr"]).all()
@@ -593,7 +582,9 @@ def test_what_the_readme_says_of_what_a_model_is_and_what_the_step_makes_is_what
 
 def test_the_readme_says_that_the_list_of_existing_models_will_receive_updates_and_has_only_the_model_of_gaia_dr2_in_it_as_the_code_does():
     section = " ".join(errors_of_the_readme().split())
-    assert "the list will receive updates. For now, only the photometric system of Gaia DR2 is in it." in section
+    assert "are listed here, and the list will receive updates." in section
+    items = [line for line in errors_of_the_readme().splitlines() if line.startswith("- ")]           # (a list, with one item for each model)
+    assert items and all(item.startswith("- **Gaia DR2** (`padova/GAIA__DR2`)") for item in items) and len(items) == 1
     systems = DEFAULT_MODEL.ph.available_photo_systems
     with_a_model = [f"{category}/{name}" for category, members in systems.items() for name, system in members.items()
                     if hasattr(system, "default_error_model")]
@@ -606,6 +597,6 @@ def test_the_readme_shows_the_figure_of_the_error_model_with_a_caption_and_no_lo
     assert re.search(r"!\[[^\]]+\]\(docs/source/_static/error_model\.svg\)\n\n\*[^\n]+\*\n", section)
     assert "coming soon" not in section
     assert [heading for heading in re.findall(r"^\*\*([^*]+)\.\*\*", section, flags=re.M)] == [
-        "The error model of `py-ananke`", "The columns of the step", "Existing models in `py-ananke`", "The astrometry", "Your own model"]
+        "The error model of `py-ananke`", "The columns of the step", "Existing models in `py-ananke`", "Your own model"]
     # (a part of the post-processing reads on its own: it does not say that it is the last)
     assert "last of the post-processing" not in section and section.startswith("\n\nThe error step gives the stars")

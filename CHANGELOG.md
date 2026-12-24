@@ -91,6 +91,12 @@ here only as far as they reach py-ananke, under the version that pins them.
   hold the submodules, which the check clones, so the wheel that is built from the sdist gets the links of the README to the two siblings
   on the commit of each, as the sdist does, and the page of PyPI is the same whichever file it takes it from. The check is run once, as
   it was; only the order of two statements changes, and the requirements that `setup()` gets are the same. A test checks the order.
+- The "Existing models in `py-ananke`" part of the "Errors" subsection of the README is a list of the models, with the model of
+  Gaia DR2 as its one item, and no longer a text with a part of its own for the astrometry. The item says where the choices of the
+  model come from (Table 3 of the release paper for the magnitudes and the radial velocity, Table B.1 of Lindegren et al. 2018 for
+  the astrometry, and the cosine of the declination for `ra`) and the range where it holds, and keeps the table of coefficients.
+  The ten values of each astrometric property of Table B.1 are no longer copied in the README: they are in the code and in the paper.
+  Tests check each sentence against the model.
 
 ### Fixed
 
