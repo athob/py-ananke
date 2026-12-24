@@ -258,10 +258,10 @@ def anatomy_of_the_readme():
     return readme.split("### Anatomy of a magnitude")[1].split("\n### ")[0]
 
 
-def test_the_anatomy_is_the_first_subsection_of_the_part_on_the_hood_and_the_errors_follow_the_extinction_at_the_end():
+def test_the_anatomy_is_the_first_subsection_of_the_part_on_the_hood_and_the_errors_follow_the_extinction_and_the_assumptions_and_limits_close_the_part():
     headings = re.findall(r"^### (.*)$", (ROOT / "README.md").read_text().split("## What's under the hood")[1].split("\n## ")[0],
                           flags=re.M)
-    assert headings == ["Anatomy of a magnitude", "Kernels", "Age windows", "Stars", "Observer and frames", "Extinction", "Errors"]
+    assert headings == ["Anatomy of a magnitude", "Kernels", "Age windows", "Stars", "Observer and frames", "Extinction", "Errors", "Assumptions and limits"]
 
 
 def test_the_readme_names_the_columns_of_the_band_as_the_code_makes_them_and_the_keywords_that_the_code_has():

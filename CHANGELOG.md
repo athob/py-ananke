@@ -40,6 +40,13 @@ here only as far as they reach py-ananke, under the version that pins them.
   names of the columns), follows five of twenty toy stars through the three steps, the standard deviation, the error drawn and the
   position with its error, each beside the column that it makes. It is tested against the file, and tests check the README
   against the default model and the driver.
+- An "Assumptions and limits" subsection closes the "What's under the hood" section of the README, with a table of six assumptions of a run
+  and where each is described: the survey is of the whole sky, the stars are single and constant, the initial mass function is that of
+  Kroupa from 0.01 to 120 solar masses with no keyword to change it, a particle takes the nearest isochrone with nothing interpolated, a
+  particle outside of the grid takes the isochrone at its edge with no warning (the grid of Gaia DR2 goes from 4 Myr to 13.2 Gyr and from
+  -2.18 to 0.30 in `feh`), and all the stars of a particle share its population, their number being rounded and not drawn. The edge of the
+  grid was not said anywhere before. A new test file checks each statement against the sources of Galaxia in the submodule, its
+  isochrone files for the grid, and its README.
 - The "Kernels" subsection of the README sends to the "What's under the hood" section of the README of `py-EnBiD-ananke` for how
   EnBiD turns the neighbors of a particle into a density (its tree, its metric and its kernel). The link goes to the section that
   EnBiD's next release has, so it resolves once that release is on its `main` branch. A test checks the sentence and the link.

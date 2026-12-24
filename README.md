@@ -329,6 +329,19 @@ ananke = an.Ananke(particles, 'my_galaxy', err_params={'ignore': True}, **survey
 
 A model may cover only some of the properties, but a property that the catalog does not have is refused. Every key is documented by the class method `Ananke.display_errormodel_docs()`.
 
+### Assumptions and limits
+
+What a catalog holds depends on a few choices that a run makes for you. These are the ones to know when you read a catalog, each with the place where it is described.
+
+| Assumption | What it means | Where |
+| --- | --- | --- |
+| The whole sky | The survey has no footprint: the stars fill a shell of distances around the observer, in every direction. | "Observer and frames", the shell |
+| Single, constant stars | No star is a binary and none varies. | "What comes next", below |
+| One initial mass function | The masses follow a [Kroupa](https://scixplorer.org/abs/2001MNRAS.322..231K) function from 0.01 to 120 solar masses for every particle, and no keyword changes it. | [`py-Galaxia-ananke`](https://github.com/athob/py-Galaxia-ananke#stellar-population-synthesis), step 3 |
+| The nearest isochrone | A particle takes the isochrone of the grid point nearest to its age and `feh`, and nothing is interpolated between isochrones. | [`py-Galaxia-ananke`](https://github.com/athob/py-Galaxia-ananke#stellar-population-synthesis), step 1 |
+| The edge of the grid | A particle outside of the grid takes the isochrone at its edge, with no warning. The grid of Gaia DR2 goes from 4 Myr to 13.2 Gyr in age and from -2.18 to 0.30 in `feh`. | [`py-Galaxia-ananke`](https://github.com/athob/py-Galaxia-ananke#stellar-population-synthesis), step 1 |
+| One population for each particle | All the stars of a particle have its age, its metallicity and its abundances, and their number is rounded from its mass, not drawn. | [`py-Galaxia-ananke`](https://github.com/athob/py-Galaxia-ananke#stellar-population-synthesis), steps 2 and 4 |
+
 ## Project genesis
 
 [![Gaia mock star survey from FIRE](https://bpb-us-e1.wpmucdn.com/sites.northwestern.edu/dist/6/84/files/2018/06/m12f-lsr1-threecolor-medfilt-crop-50-28irpjo.png)](https://fire.northwestern.edu/ananke/)
