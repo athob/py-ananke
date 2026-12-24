@@ -126,6 +126,11 @@ here only as far as they reach py-ananke, under the version that pins them.
   (Table B.1 of Lindegren et al. 2018): the curve, 0.087 to 0.090 mas/yr from G = 12 to 14, was 1.3 to 1.9 times too large at G = 12 to 15. `mura`
   now has the median uncertainty of that table, interpolated linearly in its logarithm between G = 12 and 21 as the parallax, `ra` and `dec` have.
   It needs no cosine: `mura` includes the cosine of the declination, as the `pmra` of Gaia does. `mudec` keeps its curve: it has its own step.
+- The default error model of Gaia DR2 gave `mudec` an exponential curve in the magnitude, but the median uncertainty of the proper motion in
+  declination in the catalog of Gaia falls from 0.059 mas/yr at G = 12 and brighter to 0.040 at G = 14 before it grows (Table B.1 of Lindegren
+  et al. 2018): the curve, 0.087 to 0.096 mas/yr from G = 12 to 15, was 1.5 to 2.3 times too large there. `mudec` now has the median uncertainty of
+  that table, interpolated linearly in its logarithm between G = 12 and 21, as the other four properties of the astrometry have: the astrometry has
+  no exponential curve left, and the coefficient of the proper motions, which nothing uses now, is removed.
 
 ## [1.0.1] - 2026-12-17
 

@@ -41,8 +41,10 @@ MAS_TO_DEG = 1.0 / 3.6e6
 B1 = {"pi": [0.041, 0.029, 0.028, 0.038, 0.057, 0.094, 0.165, 0.317, 0.651, 2.104],
       "ra": [0.033, 0.023, 0.023, 0.031, 0.047, 0.077, 0.137, 0.268, 0.548, 1.457],
       "dec": [0.030, 0.022, 0.020, 0.027, 0.041, 0.069, 0.123, 0.242, 0.490, 1.559],
-      "mura": [0.068, 0.047, 0.047, 0.063, 0.096, 0.158, 0.280, 0.550, 1.164, 3.114]}
-IN_THE_CODE = {"pi": error_model._B1_PARALLAX, "ra": error_model._B1_ALPHA, "dec": error_model._B1_DELTA, "mura": error_model._B1_MU_ALPHA}
+      "mura": [0.068, 0.047, 0.047, 0.063, 0.096, 0.158, 0.280, 0.550, 1.164, 3.114],
+      "mudec": [0.059, 0.042, 0.040, 0.054, 0.082, 0.137, 0.243, 0.479, 1.011, 3.374]}
+IN_THE_CODE = {"pi": error_model._B1_PARALLAX, "ra": error_model._B1_ALPHA, "dec": error_model._B1_DELTA, "mura": error_model._B1_MU_ALPHA,
+               "mudec": error_model._B1_MU_DELTA}
 
 
 def in_mas(errors, key):
@@ -100,7 +102,7 @@ def test_a_star_that_has_no_magnitude_has_no_standard_deviation():
         assert np.isnan(errors[key][1]) and np.isfinite(errors[key][[0, 2]]).all()
 
 
-@pytest.mark.parametrize("key", [key for key in KEYS[:-1] if key not in ("pi", "ra", "dec", "mura")])      # (those of Table B.1 have a dip, tested further down)
+@pytest.mark.parametrize("key", [key for key in KEYS[:-1] if key not in ("pi", "ra", "dec", "mura", "mudec")])      # (those of Table B.1 have a dip, tested further down)
 def test_the_standard_deviations_grow_with_the_magnitude(key):
     value = errors_of(np.linspace(3.5, 20.5, 60))[key]
     assert (np.diff(value) > 0.0).all()
@@ -218,7 +220,7 @@ def test_the_model_gives_these_standard_deviations_at_the_magnitudes_12_15_18_an
     assert errors["pi"] == pytest.approx([0.041, 0.038, 0.165, 0.651], rel=1e-12)                      # (the parallax: Table B.1 at 12, 15, 18, 20)
     assert errors["dec"] / MAS_TO_DEG == pytest.approx([0.030, 0.027, 0.123, 0.490], rel=1e-12)        # (the declination: Table B.1 at 12, 15, 18, 20)
     assert errors["mura"] == pytest.approx([0.068, 0.063, 0.280, 1.164], rel=1e-12)                    # (the proper motion in right ascension: Table B.1)
-    assert errors["mudec"] == pytest.approx([0.08674, 0.09582, 0.2537, 1.21], rel=2e-3)                # (in declination: the exponential curve)
+    assert errors["mudec"] == pytest.approx([0.059, 0.054, 0.243, 1.011], rel=1e-12)                   # (in declination: Table B.1)
 
 
 @pytest.mark.parametrize("color, teff, expected", [(0.8, 5000.0, [0.5234, 1.713, 3.825]),
