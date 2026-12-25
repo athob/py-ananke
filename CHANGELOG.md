@@ -45,8 +45,9 @@ here only as far as they reach py-ananke, under the version that pins them.
   Kroupa from 0.01 to 120 solar masses with no keyword to change it, a particle takes the nearest isochrone with nothing interpolated, a
   particle outside of the grid takes the isochrone at its edge with no warning (the grid of Gaia DR2 goes from 4 Myr to 13.2 Gyr and from
   -2.18 to 0.30 in `feh`), and all the stars of a particle share its population, their number being rounded and not drawn. The edge of the
-  grid was not said anywhere before. A new test file checks each statement against the sources of Galaxia in the submodule, its
-  isochrone files for the grid, and its README.
+  grid was not said anywhere before. A new test file checks the table, the places that its rows point to, and the statements against
+  the README of Galaxia and the Python package of Galaxia (the keys that a run reads, the geometry option); it does not read the
+  sources or the data of the C++ backend.
 - The "Kernels" subsection of the README sends to the "What's under the hood" section of the README of `py-EnBiD-ananke` for how
   EnBiD turns the neighbors of a particle into a density (its tree, its metric and its kernel). The link goes to the section that
   EnBiD's next release has, so it resolves once that release is on its `main` branch. A test checks the sentence and the link.

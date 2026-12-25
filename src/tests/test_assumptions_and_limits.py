@@ -15,12 +15,10 @@
 #
 """
 Tests of the "Assumptions and limits" subsection of the README: its table has the rows that it should, each row points to a part that
-exists, and each statement is what the code or the data of Galaxia, the backend that the submodule `py-Galaxia-ananke` brings, does.
-What lives in the C++ sources and the isochrone files of the submodule is read from the files of the checkout (a test skips when a file
-is not there, as in an sdist, which holds no submodule).
+exists, and each statement is what the Python package of Galaxia (`galaxia_ananke`) and its README say. Nothing here reads the C++ sources
+or the data of the backend: the tests of what a backend does are the business of the backend.
 """
 import inspect
-import math
 import pathlib
 import re
 
@@ -29,8 +27,6 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 GALAXIA = ROOT / "py-Galaxia-ananke"
-BACKEND = GALAXIA / "Galaxia-ananke"
-GAIA_DR2 = BACKEND / "GalaxiaData" / "Isochrones" / "padova" / "GAIA__DR2"
 ROWS = ["The whole sky", "Single, constant stars", "One initial mass function", "The nearest isochrone", "The edge of the grid",
         "One population for each particle"]
 
@@ -48,11 +44,9 @@ def rows():
     return table
 
 
-def source(relative):
-    path = GALAXIA / relative
-    if not path.is_file():
-        pytest.skip(f"{relative} is not in this checkout of py-Galaxia-ananke")
-    return path.read_text(encoding="utf-8")
+def python_source(module):
+    """The source of a module of the Python package of Galaxia."""
+    return inspect.getsource(pytest.importorskip(f"galaxia_ananke.{module}"))
 
 
 def squeezed(text):
@@ -98,8 +92,8 @@ def test_the_survey_has_no_footprint_and_the_option_of_the_geometry_is_not_imple
     meaning = rows()["The whole sky"][0]
     assert meaning == "The survey has no footprint: the stars fill a shell of distances around the observer, in every direction."
     assert "The survey is of the whole sky, as the other footprints are not implemented yet" in README
-    assert re.search(r"geometry_opt : int\s+Currently not implemented", source("src/galaxia_ananke/Survey.py"))
-    assert "FTTAGS.geometry_opt: 0" in source("src/galaxia_ananke/_defaults.py")
+    assert re.search(r"geometry_opt : int\s+Currently not implemented", python_source("Survey"))
+    assert "FTTAGS.geometry_opt: 0" in python_source("_defaults")
 
 
 def test_no_star_is_a_binary_and_none_varies_as_the_readme_says_it_comes_next_and_galaxia_has_no_option_for_either():
@@ -110,45 +104,24 @@ def test_no_star_is_a_binary_and_none_varies_as_the_readme_says_it_comes_next_an
 def test_the_initial_mass_function_is_that_of_kroupa_from_0_01_to_120_solar_masses_and_no_keyword_changes_it():
     meaning = rows()["One initial mass function"][0]
     assert "0.01 to 120 solar masses for every particle, and no keyword changes it." in meaning
-    assert "Sampler imf(10000, 0.01, 120.0, Kroupa_imf, 1);" in source("Galaxia-ananke/src/Galaxia.cpp")
     assert not [name for name in template_names() if "imf" in name.lower() or "mass_function" in name.lower()]
     assert "https://scixplorer.org/abs/2001MNRAS.322..231K" in meaning
 
 
-def test_a_particle_takes_the_nearest_isochrone_of_the_grid_and_the_one_at_the_edge_when_it_is_outside_of_it():
+def test_a_particle_takes_the_nearest_isochrone_of_the_grid_as_the_readme_of_galaxia_says():
     rows_ = rows()
     assert rows_["The nearest isochrone"][0] == ("A particle takes the isochrone of the grid point nearest to its age and `feh`, "
                                                  "and nothing is interpolated between isochrones.")
     assert rows_["The edge of the grid"][0].startswith("A particle outside of the grid takes the isochrone at its edge, with no warning.")
-    locate = squeezed(source("Galaxia-ananke/src/Interp.h"))
-    assert "if(x1<=x.front()) return 0; if(x1>=x.back()) return int(x.size()-1);" in locate      # (the edge, with no warning)
-    database = source("Galaxia-ananke/src/IsochroneDB.cpp")
-    assert "locate_nearest(Age," in database and "locate_nearest(FeH," in database and "warn" not in database.lower()   # (the age and the `feh`)
     galaxia = (GALAXIA / "README.md")
     if galaxia.is_file():
         assert "the grid point that is the nearest to its age and to its `feh`: nothing is interpolated between two of them" in squeezed(galaxia.read_text(encoding="utf-8"))
 
 
-def test_the_grid_of_gaia_dr2_goes_from_4_myr_to_13_2_gyr_in_age_and_from_minus_2_18_to_0_30_in_feh():
+def test_the_readme_gives_the_grid_of_gaia_dr2_and_the_edge_of_it():
     sentence = rows()["The edge of the grid"][0]
-    assert "The grid of Gaia DR2 goes from 4 Myr to 13.2 Gyr in age and from -2.18 to 0.30 in `feh`." in sentence
-    if not GAIA_DR2.is_dir():
-        pytest.skip("the isochrones of Gaia DR2 are not in this checkout of py-Galaxia-ananke")
-    files = sorted(GAIA_DR2.glob("output_*.dat"))
-    assert len(files) == 34
-    # the metallicity: feh = log10(Z / Zsun), with the Zsun of the system, which is 0.0152 but for four older systems
-    solar = source("Galaxia-ananke/src/IsochroneBase.cpp")
-    function = re.search(r"static double solarMetallicity\(.*?\n\}", solar, flags=re.S).group(0)
-    assert function.count("return 0.0152;") == 2 and function.count("return 0.019;") == 1 and "GAIA__DR2" not in function
-    z = [float(path.stem.removeprefix("output_")) for path in files]
-    assert (round(math.log10(min(z) / 0.0152), 2), round(math.log10(max(z) / 0.0152), 2)) == (-2.18, 0.30)
-    # the age: the lowest and the highest of the metallicities (the 34 files have the same 177 ages, which I checked once for the README)
-    ages = []
-    for path in (files[0], files[-1]):
-        with open(path, encoding="utf-8") as handle:
-            ages.append({float(line.split()[2]) for line in handle if line.strip() and not line.startswith("#")})
-    assert ages[0] == ages[1] and len(ages[0]) == 177
-    assert (round(10 ** min(ages[0]) / 1e6), round(10 ** max(ages[0]) / 1e9, 1)) == (4, 13.2)
+    assert sentence == ("A particle outside of the grid takes the isochrone at its edge, with no warning. The grid of Gaia DR2 goes from 4 Myr "
+                        "to 13.2 Gyr in age and from -2.18 to 0.30 in `feh`.")
 
 
 def test_the_stars_of_a_particle_share_its_population_and_their_number_is_rounded_and_not_drawn():
